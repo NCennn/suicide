@@ -1,0 +1,48 @@
+import { DataTypes, Model, type CreationOptional, type InferAttributes, type InferCreationAttributes } from "sequelize";
+import { sequelize } from "../config/database.js";
+import { User } from "./user.js";
+
+export class PatientProfile extends Model<InferAttributes<PatientProfile>, InferCreationAttributes<PatientProfile>> {
+  declare id: CreationOptional<string>;
+  declare userId: string;
+  declare studentId: string | null;
+  declare createdAt: CreationOptional<Date>;
+  declare updatedAt: CreationOptional<Date>;
+}
+
+PatientProfile.init(
+  {
+    id: {
+      type: DataTypes.INTEGER.UNSIGNED,
+      autoIncrement: true, primaryKey: true
+    },
+    userId: {
+      type: DataTypes.INTEGER.UNSIGNED,
+      allowNull: false,
+      unique: true,
+      field: "user_id"
+    },
+    studentId: {
+      type: DataTypes.STRING(64),
+      allowNull: true,
+      unique: true,
+      field: "student_id"
+    },
+    createdAt: {
+      type: DataTypes.DATE,
+      field: "created_at"
+    },
+    updatedAt: {
+      type: DataTypes.DATE,
+      field: "updated_at"
+    }
+  },
+  {
+    sequelize,
+    tableName: "patient_profiles",
+    underscored: true
+  }
+);
+
+PatientProfile.belongsTo(User, { foreignKey: "userId" });
+User.hasOne(PatientProfile, { foreignKey: "userId" });

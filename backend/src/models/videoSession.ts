@@ -1,0 +1,41 @@
+import { DataTypes, Model, type CreationOptional, type InferAttributes, type InferCreationAttributes } from "sequelize";
+import { sequelize } from "../config/database.js";
+import { User } from "./user.js";
+
+export type VideoSessionStatus = "recording" | "recorded" | "failed";
+
+export class VideoSession extends Model<InferAttributes<VideoSession>, InferCreationAttributes<VideoSession>> {
+  declare id: CreationOptional<string>;
+  declare userId: string;
+  declare status: CreationOptional<VideoSessionStatus>;
+  declare consentPolicyVersion: string;
+  declare mimeType: string | null;
+  declare durationMs: number | null;
+  declare byteSize: number | null;
+  declare storageKey: string | null;
+  declare startedAt: CreationOptional<Date>;
+  declare recordedAt: Date | null;
+  declare createdAt: CreationOptional<Date>;
+  declare updatedAt: CreationOptional<Date>;
+}
+
+VideoSession.init(
+  {
+    id: { type: DataTypes.INTEGER.UNSIGNED, autoIncrement: true, primaryKey: true },
+    userId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, field: "user_id" },
+    status: { type: DataTypes.ENUM("recording", "recorded", "failed"), allowNull: false, defaultValue: "recording" },
+    consentPolicyVersion: { type: DataTypes.STRING(40), allowNull: false, field: "consent_policy_version" },
+    mimeType: { type: DataTypes.STRING(80), allowNull: true, field: "mime_type" },
+    durationMs: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true, field: "duration_ms" },
+    byteSize: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true, field: "byte_size" },
+    storageKey: { type: DataTypes.STRING(255), allowNull: true, field: "storage_key" },
+    startedAt: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW, field: "started_at" },
+    recordedAt: { type: DataTypes.DATE, allowNull: true, field: "recorded_at" },
+    createdAt: { type: DataTypes.DATE, field: "created_at" },
+    updatedAt: { type: DataTypes.DATE, field: "updated_at" }
+  },
+  { sequelize, tableName: "video_sessions", underscored: true }
+);
+
+VideoSession.belongsTo(User, { foreignKey: "userId" });
+User.hasMany(VideoSession, { foreignKey: "userId" });

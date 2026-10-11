@@ -1,0 +1,46 @@
+import type { Request, Response } from "express";
+import { HttpError } from "../errors/httpError.js";
+import { ok } from "../utils/apiResponse.js";
+import { validateRecordedVideoInput } from "../validators/videoValidators.js";
+import { grantVideoConsent, listMyVideoSessions, recordVideoSession, startVideoSession, storeVideoMedia } from "../services/videoService.js";
+
+function requirePatient(req: Request) {
+  if (!req.user) {
+    throw new HttpError(401, "UNAUTHENTICATED", "Authentication is required");
+  }
+  if (req.user.role !== "patient") {
+    throw new HttpError(403, "FORBIDDEN", "Only patients can record video");
+  }
+  return req.user;
+}
+
+export async function consentVideo(req: Request, res: Response) {
+  const user = requirePatient(req);
+  res.status(201).json(ok({ consent: await grantVideoConsent(user.id) }));
+}
+
+export async function createVideoSession(req: Request, res: Response) {
+  const user = requirePatient(req);
+  res.status(201).json(ok({ session: await startVideoSession(user.id) }));
+}
+
+export async function recordVideo(req: Request, res: Response) {
+  const user = requirePatient(req);
+  const input = validateRecordedVideoInput(req.body);
+  res.json(ok({ session: await recordVideoSession(user.id, req.params.sessionId, input) }));
+}
+
+export async function uploadVideoMedia(req: Request, res: Response) {
+  const user = requirePatient(req);
+  const contentLength = req.header("content-length") ? Number(req.header("content-length")) : undefined;
+  if (contentLength !== undefined && (!Number.isSafeInteger(contentLength) || contentLength < 1)) {
+    throw new HttpError(400, "INVALID_VIDEO_MEDIA", "Content length is invalid");
+  }
+  const session = await storeVideoMedia(user.id, req.params.sessionId, req.header("content-type") ?? "", req, contentLength);
+  res.status(201).json(ok({ session: { id: session.id, status: session.status, byteSize: session.byteSize } }));
+}
+
+export async function myVideoSessions(req: Request, res: Response) {
+  const user = requirePatient(req);
+  res.json(ok({ sessions: await listMyVideoSessions(user.id) }));
+}

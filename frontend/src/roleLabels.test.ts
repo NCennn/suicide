@@ -1,0 +1,11 @@
+import { describe, expect, it } from "vitest";
+import { dashboardTitle } from "./roleLabels";
+
+describe("dashboardTitle", () => {
+  it("maps known roles and defaults to patient", () => {
+    expect(dashboardTitle("admin")).toBe("Dashboard Admin");
+    expect(dashboardTitle("lecturer")).toBe("Dashboard Dosen");
+    expect(dashboardTitle("psychologist")).toBe("Dashboard Psikolog");
+    expect(dashboardTitle(undefined)).toBe("Dashboard Pasien");
+  });
+});

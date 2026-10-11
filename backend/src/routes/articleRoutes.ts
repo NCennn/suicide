@@ -1,0 +1,19 @@
+import { Router } from "express";
+import { authenticate } from "../middleware/authenticate.js";
+import { authorize } from "../middleware/authorize.js";
+import { asyncHandler } from "../middleware/asyncHandler.js";
+import {
+  createArticleController,
+  listMyArticlesController,
+  listPublishedArticlesController,
+  publishedArticleDetailController,
+  updateArticleController
+} from "../controllers/articleController.js";
+
+export const articleRoutes = Router();
+
+articleRoutes.get("/", asyncHandler(listPublishedArticlesController));
+articleRoutes.get("/mine", authenticate, authorize(["admin", "lecturer", "psychologist"]), asyncHandler(listMyArticlesController));
+articleRoutes.post("/", authenticate, authorize(["admin", "lecturer", "psychologist"]), asyncHandler(createArticleController));
+articleRoutes.patch("/:articleId", authenticate, authorize(["admin", "lecturer", "psychologist"]), asyncHandler(updateArticleController));
+articleRoutes.get("/:slug", asyncHandler(publishedArticleDetailController));
