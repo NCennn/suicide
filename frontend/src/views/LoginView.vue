@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { useRouter } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
+import AppAlert from "../components/AppAlert.vue";
+import GoogleSignInButton from "../components/GoogleSignInButton.vue";
 import { useAuthStore } from "../stores/auth";
 
 const router = useRouter();
@@ -9,25 +11,34 @@ const email = ref("");
 const password = ref("");
 
 async function submit() {
-  await auth.login(email.value, password.value);
-  await router.push("/dashboard");
+  try {
+    await auth.login(email.value, password.value);
+    await router.push("/dashboard");
+  } catch {
+    // Pesan kesalahan sudah tersedia di auth.error.
+  }
 }
 </script>
 
 <template>
-  <section class="auth-panel" aria-labelledby="login-title">
-    <h1 id="login-title">Login Kalbu</h1>
-    <form @submit.prevent="submit">
-      <label>
-        Email
-        <input v-model="email" type="email" autocomplete="email" required />
-      </label>
-      <label>
-        Password
-        <input v-model="password" type="password" autocomplete="current-password" required />
-      </label>
-      <p v-if="auth.error" class="error" role="alert">{{ auth.error }}</p>
-      <button type="submit" :disabled="auth.loading">{{ auth.loading ? "Memproses..." : "Login" }}</button>
+  <section class="mx-auto w-full max-w-md px-4 py-12 sm:py-16" aria-labelledby="login-title">
+    <h1 id="login-title" class="page-title">Masuk ke Cemilan Kalbu</h1>
+    <p class="page-lead">Gunakan email dan password akunmu.</p>
+    <form class="card mt-8 space-y-5 p-6 sm:p-8" @submit.prevent="submit">
+      <div class="field">
+        <label for="login-email" class="field-label">Email</label>
+        <input id="login-email" v-model="email" class="input" type="email" autocomplete="email" required />
+      </div>
+      <div class="field">
+        <label for="login-password" class="field-label">Password</label>
+        <input id="login-password" v-model="password" class="input" type="password" autocomplete="current-password" required />
+      </div>
+      <AppAlert v-if="auth.error" tone="danger">{{ auth.error }}</AppAlert>
+      <button class="btn-primary w-full" type="submit" :disabled="auth.loading">{{ auth.loading ? "Memproses…" : "Masuk" }}</button>
     </form>
+    <GoogleSignInButton text="signin_with" />
+    <p class="mt-6 text-center text-body-md text-neutral-600">
+      Belum punya akun? <RouterLink to="/register" class="text-label-md text-primary-800 underline-offset-4 hover:underline">Daftar sebagai pasien</RouterLink>
+    </p>
   </section>
 </template>

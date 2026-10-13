@@ -1,10 +1,20 @@
 import { HttpError } from "../errors/httpError.js";
+import { parseId } from "./ids.js";
 
 export function requireId(value: unknown, field: string): string {
-  if (typeof value !== "string" || value.length < 1 || value.length > 80) {
-    throw new HttpError(400, "INVALID_INPUT", `${field} is required`);
-  }
-  return value;
+  return String(parseId(value, field));
+}
+
+export function optionalSearch(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  if (trimmed.length > 80) throw new HttpError(400, "VALIDATION_ERROR", "search is too long");
+  return trimmed || undefined;
+}
+
+export function validateStartConversation(body: unknown) {
+  if (!body || typeof body !== "object") throw new HttpError(400, "VALIDATION_ERROR", "Request body is invalid");
+  return { participantId: requireId((body as Record<string, unknown>).participantId, "participantId") };
 }
 
 export function validateAssignmentInput(body: unknown) {

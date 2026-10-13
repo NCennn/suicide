@@ -1,8 +1,18 @@
 import type { Request, Response } from "express";
 import { HttpError } from "../errors/httpError.js";
 import { ok } from "../utils/apiResponse.js";
-import { validateAssignmentInput, validateMessageInput, requireId } from "../validators/collaborationValidators.js";
-import { createAssignment, listAssignments, listMessages, listMyConversations, listNotifications, sendMessage } from "../services/collaborationService.js";
+import { optionalSearch, requireId, validateAssignmentInput, validateMessageInput, validateStartConversation } from "../validators/collaborationValidators.js";
+import {
+  closeAssignment,
+  createAssignment,
+  listAssignments,
+  listContacts,
+  listMessages,
+  listMyConversations,
+  listNotifications,
+  sendMessage,
+  startConversation
+} from "../services/collaborationService.js";
 
 function user(req: Request) {
   if (!req.user) throw new HttpError(401, "UNAUTHENTICATED", "Authentication is required");
@@ -20,8 +30,23 @@ export async function listAssignmentsController(req: Request, res: Response) {
   res.json(ok({ assignments: await listAssignments(user(req)) }));
 }
 
+export async function closeAssignmentController(req: Request, res: Response) {
+  const current = user(req);
+  if (current.role !== "admin") throw new HttpError(403, "FORBIDDEN", "Only admins can close assignments");
+  res.json(ok({ assignment: await closeAssignment(current.id, requireId(req.params.assignmentId, "assignmentId")) }));
+}
+
+export async function listContactsController(req: Request, res: Response) {
+  res.json(ok({ contacts: await listContacts(user(req), optionalSearch(req.query.search)) }));
+}
+
+export async function startConversationController(req: Request, res: Response) {
+  const result = await startConversation(user(req), validateStartConversation(req.body).participantId);
+  res.status(result.created ? 201 : 200).json(ok(result));
+}
+
 export async function listConversationsController(req: Request, res: Response) {
-  res.json(ok({ conversations: await listMyConversations(user(req).id) }));
+  res.json(ok({ conversations: await listMyConversations(user(req).id, optionalSearch(req.query.search)) }));
 }
 
 export async function listMessagesController(req: Request, res: Response) {

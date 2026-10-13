@@ -6,6 +6,10 @@ export class PatientProfile extends Model<InferAttributes<PatientProfile>, Infer
   declare id: CreationOptional<string>;
   declare userId: string;
   declare studentId: string | null;
+  declare university: CreationOptional<string | null>;
+  declare sex: CreationOptional<"male" | "female" | null>;
+  declare phone: CreationOptional<string | null>;
+  declare parentWhatsapp: CreationOptional<string | null>;
   declare createdAt: CreationOptional<Date>;
   declare updatedAt: CreationOptional<Date>;
 }
@@ -27,6 +31,24 @@ PatientProfile.init(
       allowNull: true,
       unique: true,
       field: "student_id"
+    },
+    university: {
+      type: DataTypes.STRING(160),
+      allowNull: true
+    },
+    sex: {
+      type: DataTypes.ENUM("male", "female"),
+      allowNull: true
+    },
+    phone: {
+      type: DataTypes.STRING(32),
+      allowNull: true
+    },
+    // Wajib untuk pasien (divalidasi di aplikasi); null hanya untuk akun lama/Google yang belum melengkapi.
+    parentWhatsapp: {
+      type: DataTypes.STRING(20),
+      allowNull: true,
+      field: "parent_whatsapp"
     },
     createdAt: {
       type: DataTypes.DATE,

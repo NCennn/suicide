@@ -1,8 +1,9 @@
 import { HttpError } from "../errors/httpError.js";
+import { parseId } from "./ids.js";
 
 export type SubmitAnswersInput = {
   answers: Array<{
-    questionId: string;
+    questionId: number;
     value: number;
   }>;
 };
@@ -21,14 +22,12 @@ export function validateSubmitAnswers(body: unknown): SubmitAnswersInput {
         throw new HttpError(400, "VALIDATION_ERROR", "answer is invalid");
       }
       const record = answer as Record<string, unknown>;
-      if (typeof record.questionId !== "string" || !record.questionId) {
-        throw new HttpError(400, "VALIDATION_ERROR", "questionId is required");
-      }
+      const questionId = parseId(record.questionId, "questionId");
       const value = record.value;
       if (typeof value !== "number" || !Number.isInteger(value)) {
         throw new HttpError(400, "VALIDATION_ERROR", "answer value must be an integer");
       }
-      return { questionId: record.questionId, value };
+      return { questionId, value };
     })
   };
 }

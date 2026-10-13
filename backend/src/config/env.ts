@@ -10,6 +10,8 @@ export type AppEnv = {
   jwtSecret: string;
   jwtExpiresIn: string;
   corsOrigin: string;
+  googleClientId: string | null;
+  whatsappWorkerToken: string | null;
 };
 
 function requireEnv(name: string): string {
@@ -47,9 +49,17 @@ export const env: AppEnv = {
   mediaMaxUploadBytes: parsePositiveInteger(process.env.MEDIA_MAX_UPLOAD_BYTES, 100 * 1024 * 1024),
   jwtSecret: requireEnv("JWT_SECRET"),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? "1h",
-  corsOrigin: process.env.CORS_ORIGIN ?? "http://localhost:5173"
+  corsOrigin: process.env.CORS_ORIGIN ?? "http://localhost:5173",
+  // Kosong = login Google nonaktif.
+  googleClientId: process.env.GOOGLE_CLIENT_ID || null,
+  // Token bersama untuk worker WhatsApp; kosong = endpoint antrean WhatsApp nonaktif.
+  whatsappWorkerToken: process.env.WHATSAPP_WORKER_TOKEN || null
 };
 
 if (env.jwtSecret.length < 32) {
   throw new Error("JWT_SECRET must be at least 32 characters");
+}
+
+if (env.whatsappWorkerToken !== null && env.whatsappWorkerToken.length < 32) {
+  throw new Error("WHATSAPP_WORKER_TOKEN must be at least 32 characters");
 }

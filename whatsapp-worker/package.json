@@ -1,0 +1,17 @@
+{
+  "name": "@kalbu/whatsapp-worker",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Mengirim antrean WhatsApp Kalbu ke orang tua lewat whatsapp-web.js. Sengaja bukan workspace agar Chromium tidak ikut terpasang di backend.",
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file=.env worker.mjs"
+  },
+  "dependencies": {
+    "qrcode-terminal": "^0.12.0",
+    "whatsapp-web.js": "^1.34.7"
+  },
+  "engines": {
+    "node": ">=20.6"
+  }
+}

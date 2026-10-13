@@ -10,6 +10,8 @@ export class Article extends Model<InferAttributes<Article>, InferCreationAttrib
   declare title: string;
   declare slug: string;
   declare excerpt: string;
+  declare coverImageUrl: string | null;
+  declare sourceName: string | null;
   declare body: string;
   declare status: CreationOptional<ArticleStatus>;
   declare publishedAt: Date | null;
@@ -24,6 +26,8 @@ Article.init(
     title: { type: DataTypes.STRING(180), allowNull: false },
     slug: { type: DataTypes.STRING(200), allowNull: false, unique: true },
     excerpt: { type: DataTypes.TEXT, allowNull: false },
+    coverImageUrl: { type: DataTypes.STRING(255), allowNull: true, field: "cover_image_url" },
+    sourceName: { type: DataTypes.STRING(120), allowNull: true, field: "source_name" },
     body: { type: DataTypes.TEXT, allowNull: false },
     status: { type: DataTypes.ENUM("draft", "published"), allowNull: false, defaultValue: "draft" },
     publishedAt: { type: DataTypes.DATE, allowNull: true, field: "published_at" },

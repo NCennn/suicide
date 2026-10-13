@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import argon2 from "argon2";
 import jwt, { type SignOptions } from "jsonwebtoken";
 import { UniqueConstraintError } from "sequelize";
@@ -5,7 +6,8 @@ import { sequelize, PatientProfile, User, type Role } from "../models/index.js";
 import { env } from "../config/env.js";
 import { HttpError } from "../errors/httpError.js";
 import { writeAudit } from "./auditService.js";
-import type { LoginInput, RegisterInput } from "../validators/authValidators.js";
+import { verifyGoogleIdToken } from "./googleIdToken.js";
+import type { LoginInput, RegisterInput, StaffInput } from "../validators/authValidators.js";
 
 export type SafeUser = {
   id: string;
@@ -46,12 +48,29 @@ export async function registerPatient(input: RegisterInput): Promise<{ user: Saf
         },
         { transaction }
       );
-      await PatientProfile.create({ userId: created.id, studentId: input.studentId ?? null }, { transaction });
+      await PatientProfile.create(
+        { userId: created.id, studentId: input.studentId ?? null, parentWhatsapp: input.parentWhatsapp ?? null },
+        { transaction }
+      );
       return created;
     });
 
     await writeAudit({ actorUserId: user.id, action: "auth.register", targetType: "user", targetId: user.id });
     return { user: toSafeUser(user), token: signToken(user) };
+  } catch (error) {
+    if (error instanceof UniqueConstraintError) {
+      throw new HttpError(409, "EMAIL_ALREADY_USED", "Email is already registered");
+    }
+    throw error;
+  }
+}
+
+export async function createStaffAccount(adminId: string, input: StaffInput): Promise<SafeUser> {
+  try {
+    const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
+    const user = await User.create({ email: input.email, passwordHash, fullName: input.fullName, role: input.role });
+    await writeAudit({ actorUserId: adminId, action: "admin.user.created", targetType: "user", targetId: user.id, metadata: { role: input.role } });
+    return toSafeUser(user);
   } catch (error) {
     if (error instanceof UniqueConstraintError) {
       throw new HttpError(409, "EMAIL_ALREADY_USED", "Email is already registered");
@@ -71,6 +90,24 @@ export async function login(input: LoginInput): Promise<{ user: SafeUser; token:
 
   await writeAudit({ actorUserId: user.id, action: "auth.login", targetType: "user", targetId: user.id });
   return { user: toSafeUser(user), token: signToken(user) };
+}
+
+/** Login/daftar dengan Google: email terverifikasi Google dicocokkan ke akun yang ada, atau dibuat akun pasien baru. */
+export async function loginWithGoogle(credential: string): Promise<{ user: SafeUser; token: string; created: boolean }> {
+  if (!env.googleClientId) throw new HttpError(404, "GOOGLE_LOGIN_DISABLED", "Google sign-in is not enabled");
+  const identity = await verifyGoogleIdToken(credential, env.googleClientId);
+  let user = await User.findOne({ where: { email: identity.email } });
+  const created = !user;
+  if (!user) {
+    // Akun Google tidak punya password; hash dari rahasia acak membuat login password tidak mungkin sampai user menyetelnya.
+    const result = await registerPatient({ email: identity.email, fullName: identity.fullName, password: randomBytes(32).toString("base64url") });
+    user = await User.findByPk(result.user.id);
+    if (!user) throw new HttpError(500, "REGISTRATION_FAILED", "Registration failed");
+  }
+  if (user.status !== "active") throw new HttpError(403, "ACCOUNT_INACTIVE", "Account is inactive");
+
+  await writeAudit({ actorUserId: user.id, action: "auth.login.google", targetType: "user", targetId: user.id });
+  return { user: toSafeUser(user), token: signToken(user), created };
 }
 
 export async function getSafeUserById(id: string): Promise<SafeUser | null> {

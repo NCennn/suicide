@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import { HttpError } from "../errors/httpError.js";
 import { ok } from "../utils/apiResponse.js";
 import { validateArticleInput } from "../validators/articleValidators.js";
-import { createArticle, getPublishedArticle, listMyArticles, listPublishedArticles, updateArticle } from "../services/articleService.js";
+import { createArticle, deleteArticle, getPublishedArticle, listMyArticles, listPublishedArticles, updateArticle } from "../services/articleService.js";
 
 function requireUser(req: Request) {
   if (!req.user) throw new HttpError(401, "UNAUTHENTICATED", "Authentication is required");
@@ -18,7 +18,7 @@ export async function publishedArticleDetailController(req: Request, res: Respon
 }
 
 export async function listMyArticlesController(req: Request, res: Response) {
-  res.json(ok({ articles: await listMyArticles(requireUser(req).id) }));
+  res.json(ok({ articles: await listMyArticles(requireUser(req)) }));
 }
 
 export async function createArticleController(req: Request, res: Response) {
@@ -28,5 +28,10 @@ export async function createArticleController(req: Request, res: Response) {
 
 export async function updateArticleController(req: Request, res: Response) {
   const current = requireUser(req);
-  res.json(ok({ article: await updateArticle(current.id, req.params.articleId, validateArticleInput(req.body)) }));
+  res.json(ok({ article: await updateArticle(current, req.params.articleId, validateArticleInput(req.body)) }));
+}
+
+export async function deleteArticleController(req: Request, res: Response) {
+  await deleteArticle(requireUser(req), req.params.articleId);
+  res.json(ok({ deleted: true }));
 }

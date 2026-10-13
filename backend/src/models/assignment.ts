@@ -9,7 +9,7 @@ export class Assignment extends Model<InferAttributes<Assignment>, InferCreation
   declare patientId: string;
   declare professionalId: string;
   declare conversationId: string;
-  declare assignedBy: string;
+  declare assignedBy: string | null;
   declare status: CreationOptional<AssignmentStatus>;
   declare notes: string | null;
   declare createdAt: CreationOptional<Date>;
@@ -22,7 +22,7 @@ Assignment.init(
     patientId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, field: "patient_id" },
     professionalId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, field: "professional_id" },
     conversationId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, field: "conversation_id" },
-    assignedBy: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, field: "assigned_by" },
+    assignedBy: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true, field: "assigned_by" },
     status: { type: DataTypes.ENUM("active", "closed"), allowNull: false, defaultValue: "active" },
     notes: { type: DataTypes.TEXT, allowNull: true },
     createdAt: { type: DataTypes.DATE, field: "created_at" },

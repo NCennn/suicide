@@ -10,9 +10,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@remixicon/vue": "^4.9.0",
-    "pinia": "^2.2.4",
+    "@fontsource/poppins": "^5.3.0",
     "@remixicon/vue": "^4.6.0",
+    "pinia": "^2.2.4",
     "vue": "^3.5.10",
     "vue-router": "^4.4.5"
   },

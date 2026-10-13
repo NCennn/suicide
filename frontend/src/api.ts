@@ -1,4 +1,22 @@
-import type { Article, QuestionnaireReport, QuestionnaireVersion, SafeUser, VideoSession } from "./types";
+import type { TranscriptEngine } from "./speech";
+import type {
+  AdminUser,
+  Article,
+  Assignment,
+  CarePatientSummary,
+  ChatMessage,
+  Contact,
+  ConversationSummary,
+  FollowUpNote,
+  FollowUpStatus,
+  PatientProfileData,
+  Consultation,
+  PatientRecord,
+  QuestionnaireReport,
+  QuestionnaireVersion,
+  SafeUser,
+  VideoSession
+} from "./types";
 
 const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4000/api/v1";
 
@@ -31,6 +49,15 @@ export type AuthResponse = {
   token: string;
 };
 
+export type ArticlePayload = {
+  title: string;
+  excerpt: string;
+  body: string;
+  coverImageUrl: string;
+  sourceName: string;
+  status: "draft" | "published";
+};
+
 export const api = {
   login(email: string, password: string) {
     return request<AuthResponse>("/auth/login", {
@@ -38,7 +65,10 @@ export const api = {
       body: JSON.stringify({ email, password })
     });
   },
-  register(payload: { email: string; password: string; fullName: string; studentId?: string }) {
+  googleLogin(credential: string) {
+    return request<AuthResponse>("/auth/google", { method: "POST", body: JSON.stringify({ credential }) });
+  },
+  register(payload: { email: string; password: string; fullName: string; studentId?: string; parentWhatsapp: string }) {
     return request<AuthResponse>("/auth/register", {
       method: "POST",
       body: JSON.stringify(payload)
@@ -59,7 +89,7 @@ export const api = {
   startQuestionnaireSession(token: string) {
     return request<{ session: { id: string; status: string } }>("/questionnaires/sessions", { method: "POST" }, token);
   },
-  submitQuestionnaire(token: string, sessionId: string, answers: Array<{ questionId: string; value: number }>) {
+  submitQuestionnaire(token: string, sessionId: string, answers: Array<{ questionId: string | number; value: number }>) {
     return request<{ report: QuestionnaireReport }>(
       `/questionnaires/sessions/${sessionId}/submit`,
       {
@@ -72,13 +102,31 @@ export const api = {
   myQuestionnaireReports(token: string) {
     return request<{ reports: QuestionnaireReport[] }>("/questionnaires/reports", {}, token);
   },
+  myQuestionnaireReport(token: string, reportId: string) {
+    return request<{ report: QuestionnaireReport }>(`/questionnaires/reports/${encodeURIComponent(reportId)}`, {}, token);
+  },
+  profile(token: string) {
+    return request<{ user: SafeUser; profile: PatientProfileData | null }>("/profile", {}, token);
+  },
+  updateProfile(token: string, payload: Partial<PatientProfileData> & { fullName?: string }) {
+    return request<{ user: SafeUser; profile: PatientProfileData | null }>("/profile", { method: "PATCH", body: JSON.stringify(payload) }, token);
+  },
+  changePassword(token: string, payload: { currentPassword: string; newPassword: string }) {
+    return request<{ success: boolean }>("/profile/password", { method: "PUT", body: JSON.stringify(payload) }, token);
+  },
   grantVideoConsent(token: string) {
     return request<{ consent: unknown }>("/videos/consent", { method: "POST" }, token);
   },
   startVideoSession(token: string) {
     return request<{ session: VideoSession }>("/videos/sessions", { method: "POST" }, token);
   },
-  recordVideoSession(token: string, sessionId: string, metadata: { mimeType: string; durationMs: number; byteSize: number }) {
+  recordVideoSession(token: string, sessionId: string, metadata: {
+    mimeType: string;
+    durationMs: number;
+    byteSize: number;
+    transcript: string;
+    transcriptEngine: TranscriptEngine | null;
+  }) {
     return request<{ session: VideoSession }>(
       `/videos/sessions/${sessionId}/recorded`,
       { method: "PATCH", body: JSON.stringify(metadata) },
@@ -93,22 +141,55 @@ export const api = {
     );
   },
   assignments(token: string) {
-    return request<{ assignments: Array<{ id: string; patientId: string; professionalId: string; conversationId: string; status: string; notes: string | null }> }>("/collaboration/assignments", {}, token);
+    return request<{ assignments: Assignment[] }>("/collaboration/assignments", {}, token);
   },
   createAssignment(token: string, payload: { patientId: string; professionalId: string; notes?: string }) {
-    return request<{ assignment: unknown; conversation: unknown }>("/collaboration/assignments", { method: "POST", body: JSON.stringify(payload) }, token);
+    return request<{ assignment: Assignment; conversationId: string }>("/collaboration/assignments", { method: "POST", body: JSON.stringify(payload) }, token);
   },
-  conversations(token: string) {
-    return request<{ conversations: Array<{ id: string; subject: string | null }> }>("/collaboration/conversations", {}, token);
+  closeAssignment(token: string, assignmentId: string) {
+    return request<{ assignment: Assignment }>(`/collaboration/assignments/${assignmentId}/close`, { method: "PATCH" }, token);
+  },
+  contacts(token: string, search = "") {
+    return request<{ contacts: Contact[] }>(`/collaboration/contacts${search ? `?search=${encodeURIComponent(search)}` : ""}`, {}, token);
+  },
+  startConversation(token: string, participantId: string) {
+    return request<{ conversationId: string; created: boolean }>("/collaboration/conversations", { method: "POST", body: JSON.stringify({ participantId }) }, token);
+  },
+  conversations(token: string, search = "") {
+    return request<{ conversations: ConversationSummary[] }>(`/collaboration/conversations${search ? `?search=${encodeURIComponent(search)}` : ""}`, {}, token);
   },
   messages(token: string, conversationId: string) {
-    return request<{ messages: Array<{ id: string; senderId: string; body: string; createdAt: string }> }>(`/collaboration/conversations/${conversationId}/messages`, {}, token);
+    return request<{ messages: ChatMessage[] }>(`/collaboration/conversations/${conversationId}/messages`, {}, token);
   },
   sendMessage(token: string, conversationId: string, body: string) {
-    return request<{ message: unknown }>(`/collaboration/conversations/${conversationId}/messages`, {
+    return request<{ message: ChatMessage }>(`/collaboration/conversations/${conversationId}/messages`, {
       method: "POST",
       body: JSON.stringify({ body, clientMessageId: crypto.randomUUID() })
     }, token);
+  },
+  carePatients(token: string) {
+    return request<{ patients: CarePatientSummary[] }>("/care/patients", {}, token);
+  },
+  patientRecord(token: string, patientId: string) {
+    return request<PatientRecord>(`/care/patients/${encodeURIComponent(patientId)}`, {}, token);
+  },
+  createFollowUp(token: string, reportId: string, payload: { status: FollowUpStatus; note: string }) {
+    return request<{ followUp: FollowUpNote }>(`/care/reports/${reportId}/follow-ups`, { method: "POST", body: JSON.stringify(payload) }, token);
+  },
+  updateFollowUp(token: string, followUpId: string, payload: { status: FollowUpStatus; note: string }) {
+    return request<{ followUp: FollowUpNote }>(`/care/follow-ups/${followUpId}`, { method: "PUT", body: JSON.stringify(payload) }, token);
+  },
+  recommendPsychologist(token: string, flowId: string) {
+    return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/recommend-psychologist`, { method: "POST" }, token);
+  },
+  completeConsultation(token: string, flowId: string) {
+    return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/complete`, { method: "POST" }, token);
+  },
+  adminUsers(token: string) {
+    return request<{ users: AdminUser[] }>("/admin/users", {}, token);
+  },
+  createStaffUser(token: string, payload: { fullName: string; email: string; password: string; role: "lecturer" | "psychologist" }) {
+    return request<{ user: AdminUser }>("/admin/users", { method: "POST", body: JSON.stringify(payload) }, token);
   },
   articles() {
     return request<{ articles: Article[] }>("/articles");
@@ -119,10 +200,13 @@ export const api = {
   myArticles(token: string) {
     return request<{ articles: Article[] }>("/articles/mine", {}, token);
   },
-  createArticle(token: string, payload: { title: string; excerpt: string; body: string; status: "draft" | "published" }) {
+  createArticle(token: string, payload: ArticlePayload) {
     return request<{ article: Article }>("/articles", { method: "POST", body: JSON.stringify(payload) }, token);
   },
-  updateArticle(token: string, articleId: number, payload: { title: string; excerpt: string; body: string; status: "draft" | "published" }) {
+  deleteArticle(token: string, articleId: number) {
+    return request<{ deleted: boolean }>(`/articles/${articleId}`, { method: "DELETE" }, token);
+  },
+  updateArticle(token: string, articleId: number, payload: ArticlePayload) {
     return request<{ article: Article }>(`/articles/${articleId}`, { method: "PATCH", body: JSON.stringify(payload) }, token);
   }
 };

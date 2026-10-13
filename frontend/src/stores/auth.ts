@@ -31,7 +31,21 @@ export const useAuthStore = defineStore("auth", {
         this.loading = false;
       }
     },
-    async register(payload: { email: string; password: string; fullName: string; studentId?: string }) {
+    async loginWithGoogle(credential: string) {
+      this.loading = true;
+      this.error = null;
+      try {
+        const result = await api.googleLogin(credential);
+        this.token = result.token;
+        this.user = result.user;
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : "Login Google gagal";
+        throw error;
+      } finally {
+        this.loading = false;
+      }
+    },
+    async register(payload: { email: string; password: string; fullName: string; studentId?: string; parentWhatsapp: string }) {
       this.loading = true;
       this.error = null;
       try {

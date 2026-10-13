@@ -2,6 +2,7 @@ import { Op } from "sequelize";
 import { HttpError } from "../errors/httpError.js";
 import {
   Consent,
+  PatientProfile,
   QuestionnaireAnswer,
   QuestionnaireQuestion,
   QuestionnaireReport,
@@ -10,15 +11,60 @@ import {
   sequelize
 } from "../models/index.js";
 import { writeAudit } from "./auditService.js";
+import { assignLecturerForFlow, createFlow, listFlowsByReportIds, presentConsultation } from "./consultationFlowService.js";
 import { scoreBySubscale, type ScoreAnswer } from "./questionnaireScoringService.js";
+import { interpretScores, predictDepressionClass, readScoringConfig } from "./questionnaireInterpretation.js";
 
 const questionnaireConsentPolicy = "kalbu-questionnaire-consent-v0.1";
 const screeningDisclaimer = "Hasil kuesioner adalah skrining awal, bukan diagnosis klinis. Hubungi tenaga profesional jika membutuhkan bantuan.";
 
 function scoringMultiplier(version: QuestionnaireVersion): number {
-  const value = version.scoringConfig.multiplier;
-  return typeof value === "number" ? value : 1;
+  return readScoringConfig(version.scoringConfig).multiplier;
 }
+
+async function itemCountsByVersion(versionIds: string[]) {
+  const unique = [...new Set(versionIds.map(String))];
+  const counts = new Map<string, Record<string, number>>();
+  if (unique.length === 0) return counts;
+  const questions = await QuestionnaireQuestion.findAll({ where: { versionId: { [Op.in]: unique } }, attributes: ["versionId", "subscale"] });
+  for (const question of questions) {
+    const key = String(question.versionId);
+    const bucket = counts.get(key) ?? {};
+    bucket[question.subscale] = (bucket[question.subscale] ?? 0) + 1;
+    counts.set(key, bucket);
+  }
+  return counts;
+}
+
+type ReportWithVersion = QuestionnaireReport & { QuestionnaireVersion?: QuestionnaireVersion | null };
+
+// Bentuk laporan yang dikirim ke klien: skor mentah + interpretasi dari versi instrumen.
+async function presentReports(reports: ReportWithVersion[]) {
+  const [counts, flows] = await Promise.all([
+    itemCountsByVersion(reports.map((report) => report.versionId)),
+    listFlowsByReportIds(reports.map((report) => report.id))
+  ]);
+  return reports.map((report) => {
+    const version = report.QuestionnaireVersion ?? null;
+    const config = readScoringConfig(version?.scoringConfig);
+    const results = interpretScores(report.scores, config, counts.get(String(report.versionId)));
+    return {
+      id: report.id,
+      sessionId: report.sessionId,
+      status: report.status,
+      scores: report.scores,
+      scoringVersion: report.scoringVersion,
+      createdAt: report.createdAt,
+      instrumentTitle: version?.title ?? null,
+      disclaimer: version?.disclaimer ?? report.limitations,
+      results,
+      prediction: predictDepressionClass(results),
+      consultation: flows.has(String(report.id)) ? presentConsultation(flows.get(String(report.id))!) : null
+    };
+  });
+}
+
+const reportVersionInclude = { model: QuestionnaireVersion, attributes: ["id", "title", "instrumentVersion", "disclaimer", "scoringConfig"] };
 
 export async function grantQuestionnaireConsent(userId: string) {
   const consent = await Consent.create({
@@ -52,6 +98,12 @@ export async function startQuestionnaireSession(userId: string) {
     throw new HttpError(403, "CONSENT_REQUIRED", "Questionnaire consent is required");
   }
 
+  // Setiap perubahan tahap konsultasi dikirim ke WhatsApp orang tua, jadi nomornya wajib ada lebih dulu.
+  const profile = await PatientProfile.findOne({ where: { userId }, attributes: ["parentWhatsapp"] });
+  if (!profile?.parentWhatsapp) {
+    throw new HttpError(409, "PARENT_WHATSAPP_REQUIRED", "Parent WhatsApp number is required before the questionnaire");
+  }
+
   const version = await getActiveQuestionnaire();
   if (!version) {
     throw new HttpError(409, "QUESTIONNAIRE_NOT_ACTIVE", "No active questionnaire version is available");
@@ -63,7 +115,7 @@ export async function startQuestionnaireSession(userId: string) {
 }
 
 export async function submitQuestionnaireSession(userId: string, sessionId: string, answers: ScoreAnswer[]) {
-  return sequelize.transaction(async (transaction) => {
+  const { report, flow, label } = await sequelize.transaction(async (transaction) => {
     const session = await QuestionnaireSession.findOne({ where: { id: sessionId, userId }, transaction });
     if (!session) {
       throw new HttpError(404, "SESSION_NOT_FOUND", "Questionnaire session not found");
@@ -80,7 +132,7 @@ export async function submitQuestionnaireSession(userId: string, sessionId: stri
     const scores = scoreBySubscale(questions, answers, scoringMultiplier(version));
 
     await QuestionnaireAnswer.bulkCreate(
-      answers.map((answer) => ({ sessionId: session.id, questionId: answer.questionId, value: answer.value })),
+      answers.map((answer) => ({ sessionId: session.id, questionId: String(answer.questionId), value: answer.value })),
       { transaction }
     );
     await session.update({ status: "completed", submittedAt: new Date() }, { transaction });
@@ -96,28 +148,55 @@ export async function submitQuestionnaireSession(userId: string, sessionId: stri
       { transaction }
     );
     await writeAudit({ actorUserId: userId, action: "questionnaire.report.created", targetType: "questionnaire_report", targetId: report.id });
-    return report;
+
+    // Alur konsultasi dibuat dalam transaksi yang sama dengan laporan.
+    const itemCounts: Record<string, number> = {};
+    for (const question of questions) itemCounts[question.subscale] = (itemCounts[question.subscale] ?? 0) + 1;
+    const prediction = predictDepressionClass(interpretScores(scores, readScoringConfig(version.scoringConfig), itemCounts));
+    const flow = prediction ? await createFlow(Number(report.id), Number(userId), prediction.track, transaction) : null;
+    return { report, flow, label: prediction?.label ?? "" };
   });
+
+  // Setelah laporan tersimpan: penugasan otomatis ke dosen. Kegagalan tidak membatalkan laporan.
+  if (flow) {
+    try {
+      await assignLecturerForFlow(flow, label);
+    } catch {
+      console.error("Auto-assignment failed");
+    }
+  }
+  return report;
 }
 
-export async function listMyQuestionnaireReports(userId: string) {
-  return QuestionnaireReport.findAll({
-    where: { userId },
-    attributes: ["id", "sessionId", "status", "scores", "scoringVersion", "createdAt"],
+// Pemanggil wajib memastikan hak akses ke patientId (pemilik atau profesional yang ditugaskan).
+export async function listQuestionnaireReportsForPatient(patientId: string) {
+  const reports = await QuestionnaireReport.findAll({
+    where: { userId: patientId },
+    include: [reportVersionInclude],
     order: [["createdAt", "DESC"]]
   });
+  return presentReports(reports as ReportWithVersion[]);
 }
 
-export async function getMyQuestionnaireReport(userId: string, reportId: string) {
+export function listMyQuestionnaireReports(userId: string) {
+  return listQuestionnaireReportsForPatient(userId);
+}
+
+export async function getQuestionnaireReportForPatient(actorUserId: string, patientId: string, reportId: string) {
   const report = await QuestionnaireReport.findOne({
-    where: { id: reportId, userId },
-    include: [{ model: QuestionnaireVersion, attributes: ["title", "instrumentVersion", "disclaimer"] }]
+    where: { id: reportId, userId: patientId },
+    include: [reportVersionInclude]
   });
   if (!report) {
     throw new HttpError(404, "REPORT_NOT_FOUND", "Questionnaire report not found");
   }
-  await writeAudit({ actorUserId: userId, action: "questionnaire.report.read", targetType: "questionnaire_report", targetId: report.id });
-  return report;
+  await writeAudit({ actorUserId, action: "questionnaire.report.read", targetType: "questionnaire_report", targetId: report.id });
+  const [presented] = await presentReports([report as ReportWithVersion]);
+  return presented;
+}
+
+export function getMyQuestionnaireReport(userId: string, reportId: string) {
+  return getQuestionnaireReportForPatient(userId, userId, reportId);
 }
 
 export async function listMyQuestionnaireSessions(userId: string) {

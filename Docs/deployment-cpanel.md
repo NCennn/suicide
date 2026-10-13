@@ -64,3 +64,12 @@ Rollback memakai migration undo yang telah diuji, bukan `sequelize.sync({ alter:
 ## Go/No-Go
 
 Rilis ditahan bila kredensial belum berada di environment variables, HTTPS/WSS belum aktif, storage privat belum diverifikasi, backup/restore belum diuji, atau dukungan WebSocket/resource hosting belum cukup untuk fitur yang akan diaktifkan.
+
+## Worker WhatsApp orang tua
+Backend hanya menyimpan antrean (`whatsapp_outbox`); pengiriman dilakukan `whatsapp-worker/` (whatsapp-web.js + Chromium headless). Folder ini sengaja bukan workspace npm agar Chromium tidak ikut terpasang di aplikasi backend.
+
+1. Isi `WHATSAPP_WORKER_TOKEN` (acak, ≥ 32 karakter) di environment Setup Node.js App backend, lalu restart.
+2. Di mesin worker: `cd whatsapp-worker && cp .env.example .env`, isi `KALBU_API_URL` (URL HTTPS API termasuk `/api/v1`) dan token yang sama, lalu `npm install && npm start`. Scan QR yang muncul dari WhatsApp nomor pengirim khusus (Perangkat tertaut).
+3. Worker harus tetap berjalan (PM2/systemd/cron yang menjalankan ulang). Folder sesi `.wwebjs_auth/` adalah kredensial akun WhatsApp: simpan privat, jangan di-commit, cadangkan dengan aman.
+
+**Verifikasi hosting dulu.** Shared hosting cPanel umumnya tidak dapat menjalankan Chromium terus-menerus (library sistem, batas RAM/proses, proses idle dimatikan). Jika gagal, jalankan worker di VPS/mesin lain; worker hanya butuh akses HTTPS ke API, tidak butuh akses database. Selama worker mati, pesan tetap aman di antrean dan alur konsultasi tetap berjalan. Untuk development, `WHATSAPP_DRY_RUN=true` hanya menandai pesan terkirim (mock).

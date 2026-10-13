@@ -1,0 +1,43 @@
+import { DataTypes, Model, type CreationOptional, type InferAttributes, type InferCreationAttributes } from "sequelize";
+import { sequelize } from "../config/database.js";
+import { QuestionnaireReport } from "./questionnaireReport.js";
+import { User } from "./user.js";
+
+export const consultationTracks = ["lecturer_only", "lecturer_then_psychologist"] as const;
+export type ConsultationTrack = (typeof consultationTracks)[number];
+export const consultationStatuses = ["with_lecturer", "with_psychologist", "completed"] as const;
+export type ConsultationStatus = (typeof consultationStatuses)[number];
+
+export class ConsultationFlow extends Model<InferAttributes<ConsultationFlow>, InferCreationAttributes<ConsultationFlow>> {
+  declare id: CreationOptional<number>;
+  declare reportId: number;
+  declare patientId: number;
+  declare track: ConsultationTrack;
+  declare status: CreationOptional<ConsultationStatus>;
+  declare recommendedBy: CreationOptional<number | null>;
+  declare recommendedAt: CreationOptional<Date | null>;
+  declare completedBy: CreationOptional<number | null>;
+  declare completedAt: CreationOptional<Date | null>;
+  declare createdAt: CreationOptional<Date>;
+  declare updatedAt: CreationOptional<Date>;
+}
+
+ConsultationFlow.init(
+  {
+    id: { type: DataTypes.INTEGER.UNSIGNED, autoIncrement: true, primaryKey: true },
+    reportId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, unique: true, field: "report_id" },
+    patientId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, field: "patient_id" },
+    track: { type: DataTypes.ENUM(...consultationTracks), allowNull: false },
+    status: { type: DataTypes.ENUM(...consultationStatuses), allowNull: false, defaultValue: "with_lecturer" },
+    recommendedBy: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true, field: "recommended_by" },
+    recommendedAt: { type: DataTypes.DATE, allowNull: true, field: "recommended_at" },
+    completedBy: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true, field: "completed_by" },
+    completedAt: { type: DataTypes.DATE, allowNull: true, field: "completed_at" },
+    createdAt: { type: DataTypes.DATE, field: "created_at" },
+    updatedAt: { type: DataTypes.DATE, field: "updated_at" }
+  },
+  { sequelize, tableName: "consultation_flows", underscored: true }
+);
+
+ConsultationFlow.belongsTo(QuestionnaireReport, { foreignKey: "reportId" });
+ConsultationFlow.belongsTo(User, { foreignKey: "patientId", as: "patient" });

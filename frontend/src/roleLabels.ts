@@ -1,4 +1,4 @@
-import type { Role } from "./types";
+import type { FollowUpStatus, Role } from "./types";
 
 export function dashboardTitle(role: Role | undefined): string {
   switch (role) {
@@ -12,3 +12,18 @@ export function dashboardTitle(role: Role | undefined): string {
       return "Dashboard Pasien";
   }
 }
+
+export const roleNames: Record<Role, string> = {
+  patient: "Pasien",
+  lecturer: "Dosen",
+  psychologist: "Psikolog",
+  admin: "Admin"
+};
+
+export const followUpStatusLabels: Record<FollowUpStatus, string> = {
+  no_action: "Belum ada tindakan",
+  periodic_monitoring: "Pemantauan berkala",
+  external_psychologist: "Pendampingan psikolog eksternal",
+  psychiatrist_referral: "Pendampingan psikiater",
+  completed: "Selesai"
+};

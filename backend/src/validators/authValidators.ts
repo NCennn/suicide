@@ -1,4 +1,5 @@
 import { HttpError } from "../errors/httpError.js";
+import { parseWhatsappNumber } from "./profileValidators.js";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -7,6 +8,8 @@ export type RegisterInput = {
   password: string;
   fullName: string;
   studentId?: string;
+  // Wajib saat daftar mandiri; akun dari Google melengkapinya di profil sebelum mengisi kuesioner.
+  parentWhatsapp?: string;
 };
 
 export type LoginInput = {
@@ -22,6 +25,11 @@ function stringField(value: unknown, name: string): string {
 }
 
 export function validateRegisterInput(body: unknown): RegisterInput {
+  const account = validateAccountInput(body);
+  return { ...account, parentWhatsapp: parseWhatsappNumber((body as Record<string, unknown>).parentWhatsapp, "parentWhatsapp") };
+}
+
+function validateAccountInput(body: unknown): RegisterInput {
   if (!body || typeof body !== "object") {
     throw new HttpError(400, "VALIDATION_ERROR", "Request body is invalid");
   }
@@ -57,4 +65,15 @@ export function validateLoginInput(body: unknown): LoginInput {
   }
 
   return { email, password };
+}
+
+export type StaffInput = RegisterInput & { role: "lecturer" | "psychologist" };
+
+export function validateStaffInput(body: unknown): StaffInput {
+  const base = validateAccountInput(body);
+  const role = (body as Record<string, unknown>).role;
+  if (role !== "lecturer" && role !== "psychologist") {
+    throw new HttpError(400, "VALIDATION_ERROR", "role must be lecturer or psychologist");
+  }
+  return { email: base.email, password: base.password, fullName: base.fullName, role };
 }

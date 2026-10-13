@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateLoginInput, validateRegisterInput } from "../src/validators/authValidators.js";
+import { validateLoginInput, validateRegisterInput, validateStaffInput } from "../src/validators/authValidators.js";
 import { HttpError } from "../src/errors/httpError.js";
 
 describe("auth validators", () => {
@@ -8,6 +8,7 @@ describe("auth validators", () => {
       email: " Patient@Kalbu.Test ",
       password: "ChangeMe123!",
       fullName: " Pasien Demo ",
+      parentWhatsapp: "0812-3456-7890",
       role: "admin"
     });
 
@@ -15,8 +16,17 @@ describe("auth validators", () => {
       email: "patient@kalbu.test",
       password: "ChangeMe123!",
       fullName: "Pasien Demo",
-      studentId: undefined
+      studentId: undefined,
+      parentWhatsapp: "6281234567890"
     });
+  });
+
+  it("requires a valid parent WhatsApp number to register", () => {
+    const base = { email: "a@kalbu.test", password: "ChangeMe123!", fullName: "A" };
+    expect(() => validateRegisterInput(base)).toThrow("parentWhatsapp is required");
+    expect(() => validateRegisterInput({ ...base, parentWhatsapp: "12ab" })).toThrow("parentWhatsapp format is invalid");
+    expect(() => validateRegisterInput({ ...base, parentWhatsapp: "0812" })).toThrow("parentWhatsapp format is invalid");
+    expect(validateRegisterInput({ ...base, parentWhatsapp: "+62 812 3456 7890" }).parentWhatsapp).toBe("6281234567890");
   });
 
   it("rejects weak passwords", () => {
@@ -25,5 +35,20 @@ describe("auth validators", () => {
 
   it("validates login email format", () => {
     expect(() => validateLoginInput({ email: "bad", password: "ChangeMe123!" })).toThrow(HttpError);
+  });
+});
+
+describe("validateStaffInput", () => {
+  const base = { email: "dosen@kampus.ac.id", password: "a-long-password-1", fullName: "Dosen Baru" };
+
+  it("accepts lecturer and psychologist accounts", () => {
+    expect(validateStaffInput({ ...base, role: "lecturer" }).role).toBe("lecturer");
+    expect(validateStaffInput({ ...base, role: "psychologist" }).role).toBe("psychologist");
+  });
+
+  it("refuses to create patient or admin accounts", () => {
+    expect(() => validateStaffInput({ ...base, role: "admin" })).toThrow(HttpError);
+    expect(() => validateStaffInput({ ...base, role: "patient" })).toThrow(HttpError);
+    expect(() => validateStaffInput({ ...base })).toThrow(HttpError);
   });
 });

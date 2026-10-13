@@ -1,0 +1,93 @@
+// Worker WhatsApp Kalbu: mengambil antrean dari API backend lalu mengirimnya lewat whatsapp-web.js.
+// Tidak mencatat nomor tujuan maupun isi pesan ke log.
+import qrcode from "qrcode-terminal";
+import whatsapp from "whatsapp-web.js";
+
+const { Client, LocalAuth } = whatsapp;
+
+function requireEnv(name) {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is required`);
+  return value;
+}
+
+const apiUrl = requireEnv("KALBU_API_URL").replace(/\/$/, "");
+const token = requireEnv("WHATSAPP_WORKER_TOKEN");
+const pollIntervalMs = Number(process.env.POLL_INTERVAL_MS ?? 30000);
+// MOCK (development): pesan tidak dikirim, hanya ditandai terkirim.
+const dryRun = process.env.WHATSAPP_DRY_RUN === "true";
+
+async function api(path, init = {}) {
+  const response = await fetch(`${apiUrl}${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }
+  });
+  if (!response.ok) throw new Error(`API ${path} -> HTTP ${response.status}`);
+  return (await response.json()).data;
+}
+
+async function send(client, message) {
+  if (dryRun) return;
+  const chatId = await client.getNumberId(message.to);
+  if (!chatId) throw new Error("number is not registered on WhatsApp");
+  await client.sendMessage(chatId._serialized, message.body);
+}
+
+async function poll(client) {
+  const { messages } = await api("/whatsapp-outbox/pending?limit=10");
+  for (const message of messages) {
+    let result;
+    try {
+      await send(client, message);
+      result = { sent: true };
+      console.log(`${dryRun ? "[MOCK] " : ""}outbox #${message.id} sent`);
+    } catch (error) {
+      result = { sent: false, error: error instanceof Error ? error.message : String(error) };
+      console.error(`outbox #${message.id} failed: ${result.error}`);
+    }
+    await api(`/whatsapp-outbox/${message.id}/result`, { method: "POST", body: JSON.stringify(result) });
+    // Jeda antarpesan agar tidak terlihat seperti spam oleh WhatsApp.
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+  }
+}
+
+function startPolling(client) {
+  const loop = async () => {
+    try {
+      await poll(client);
+    } catch (error) {
+      console.error(`poll failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    setTimeout(loop, pollIntervalMs);
+  };
+  loop();
+}
+
+if (dryRun) {
+  console.log("[MOCK] WHATSAPP_DRY_RUN=true: messages are not sent");
+  startPolling(null);
+} else {
+  const client = new Client({
+    // Folder sesi = kredensial akun WhatsApp; simpan privat, jangan di-commit.
+    authStrategy: new LocalAuth({ dataPath: process.env.WHATSAPP_SESSION_PATH ?? "./.wwebjs_auth" }),
+    puppeteer: { headless: true, args: process.env.PUPPETEER_NO_SANDBOX === "true" ? ["--no-sandbox", "--disable-setuid-sandbox"] : [] }
+  });
+  client.on("qr", (qr) => {
+    console.log("Scan QR ini dari WhatsApp > Perangkat tertaut:");
+    qrcode.generate(qr, { small: true });
+  });
+  client.on("ready", () => {
+    console.log("WhatsApp ready");
+    startPolling(client);
+  });
+  client.on("auth_failure", () => {
+    console.error("WhatsApp authentication failed; delete the session folder and scan again");
+    process.exit(1);
+  });
+  // Keluar agar process manager (PM2/cron) menjalankan ulang worker.
+  client.on("disconnected", (reason) => {
+    console.error(`WhatsApp disconnected: ${reason}`);
+    process.exit(1);
+  });
+  client.initialize();
+}

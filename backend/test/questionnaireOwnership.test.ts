@@ -5,8 +5,10 @@ const findOne = vi.fn();
 
 vi.mock("../src/models/index.js", () => ({
   Consent: {},
+  ConsultationFlow: { findAll: vi.fn().mockResolvedValue([]) },
+  PatientProfile: {},
   QuestionnaireAnswer: {},
-  QuestionnaireQuestion: {},
+  QuestionnaireQuestion: { findAll: vi.fn().mockResolvedValue([]) },
   QuestionnaireReport: { findOne },
   QuestionnaireSession: {},
   QuestionnaireVersion: {},
@@ -19,7 +21,7 @@ const { getMyQuestionnaireReport } = await import("../src/services/questionnaire
 
 describe("questionnaire report ownership", () => {
   it("queries reports with the authenticated user id", async () => {
-    findOne.mockResolvedValue({ id: "report-1" });
+    findOne.mockResolvedValue({ id: "report-1", versionId: "v1", scores: {} });
 
     await getMyQuestionnaireReport("patient-a", "report-1");
 

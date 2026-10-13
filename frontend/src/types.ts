@@ -16,13 +16,32 @@ export type QuestionnaireQuestion = {
   maxScore: number;
 };
 
+export type AnswerOption = { value: number; label: string };
+export type CategoryBand = { label: string; min: number; max: number | null };
+
+export type ScoringConfig = {
+  multiplier?: number;
+  options?: AnswerOption[];
+  subscales?: Array<{ key: string; label: string }>;
+  categories?: Record<string, CategoryBand[]>;
+};
+
 export type QuestionnaireVersion = {
   id: string;
   title: string;
   instrumentVersion: string;
   scoringVersion: string;
+  scoringConfig: ScoringConfig;
   disclaimer: string;
   questions: QuestionnaireQuestion[];
+};
+
+export type SubscaleResult = {
+  key: string;
+  label: string;
+  score: number;
+  maxScore: number | null;
+  category: string | null;
 };
 
 export type QuestionnaireReport = {
@@ -32,7 +51,87 @@ export type QuestionnaireReport = {
   scores: Record<string, number>;
   scoringVersion: string;
   createdAt: string;
+  instrumentTitle: string | null;
+  disclaimer: string;
+  results: SubscaleResult[];
+  prediction: { label: string; track: ConsultationTrack } | null;
+  consultation: Consultation | null;
 };
+
+export type ConsultationTrack = "lecturer_only" | "lecturer_then_psychologist";
+export type ConsultationStepState = "done" | "current" | "upcoming" | "skipped";
+
+export type Consultation = {
+  id: string;
+  track: ConsultationTrack;
+  status: "with_lecturer" | "with_psychologist" | "completed";
+  steps: Array<{ label: string; state: ConsultationStepState }>;
+  recommendedAt: string | null;
+  completedAt: string | null;
+  updatedAt: string;
+};
+
+export type PatientProfileData = {
+  studentId: string | null;
+  university: string | null;
+  sex: "male" | "female" | null;
+  phone: string | null;
+  // Hanya dikirim ke pemilik profil.
+  parentWhatsapp?: string | null;
+};
+
+export type Person = { id: string; fullName: string; role: Role };
+
+export type Contact = Person & { conversationId: string | null };
+
+export type ConversationSummary = {
+  id: string;
+  subject: string | null;
+  participants: Person[];
+  lastMessage: { body: string; senderId: string; createdAt: string } | null;
+  lastActivityAt: string;
+};
+
+export type ChatMessage = { id: string; senderId: string; body: string; createdAt: string };
+
+export type Assignment = {
+  id: string;
+  status: "active" | "closed";
+  notes: string | null;
+  conversationId: string;
+  createdAt: string;
+  patient: { id: string; fullName: string } | null;
+  professional: Person | null;
+};
+
+export type FollowUpStatus = "no_action" | "periodic_monitoring" | "external_psychologist" | "psychiatrist_referral" | "completed";
+
+export type FollowUpNote = {
+  id: string;
+  reportId: string;
+  status: FollowUpStatus;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+  author: Person | null;
+};
+
+export type CarePatientSummary = {
+  assignmentId: string;
+  assignedAt: string;
+  patient: { id: string; fullName: string; studentId: string | null; university: string | null };
+  lastReportAt: string | null;
+  latestResults: SubscaleResult[] | null;
+  reportCount: number;
+};
+
+export type PatientRecord = {
+  patient: { id: string; fullName: string; email: string } & PatientProfileData;
+  reports: QuestionnaireReport[];
+  followUps: FollowUpNote[];
+};
+
+export type AdminUser = { id: string; email: string; fullName: string; role: Role; status: string };
 
 export type VideoSession = {
   id: string;
@@ -49,6 +148,8 @@ export type Article = {
   title: string;
   slug: string;
   excerpt: string;
+  coverImageUrl: string | null;
+  sourceName: string | null;
   body?: string;
   status?: "draft" | "published";
   publishedAt: string | null;

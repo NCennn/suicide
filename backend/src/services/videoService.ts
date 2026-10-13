@@ -10,7 +10,8 @@ import { Consent, VideoSession } from "../models/index.js";
 import { writeAudit } from "./auditService.js";
 import type { RecordedVideoInput } from "../validators/videoValidators.js";
 
-const videoConsentPolicy = "kalbu-video-consent-v0.1";
+// v0.2: persetujuan mencakup transkrip suara (on-device, atau layanan cloud browser bila tidak tersedia).
+const videoConsentPolicy = "kalbu-video-consent-v0.2";
 
 export async function grantVideoConsent(userId: string) {
   const consent = await Consent.create({

@@ -3,6 +3,7 @@ import { sequelize } from "../config/database.js";
 import { User } from "./user.js";
 
 export type VideoSessionStatus = "recording" | "recorded" | "failed";
+export type TranscriptEngine = "on-device" | "cloud";
 
 export class VideoSession extends Model<InferAttributes<VideoSession>, InferCreationAttributes<VideoSession>> {
   declare id: CreationOptional<string>;
@@ -13,6 +14,8 @@ export class VideoSession extends Model<InferAttributes<VideoSession>, InferCrea
   declare durationMs: number | null;
   declare byteSize: number | null;
   declare storageKey: string | null;
+  declare transcript: CreationOptional<string | null>;
+  declare transcriptEngine: CreationOptional<TranscriptEngine | null>;
   declare startedAt: CreationOptional<Date>;
   declare recordedAt: Date | null;
   declare createdAt: CreationOptional<Date>;
@@ -29,6 +32,8 @@ VideoSession.init(
     durationMs: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true, field: "duration_ms" },
     byteSize: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true, field: "byte_size" },
     storageKey: { type: DataTypes.STRING(255), allowNull: true, field: "storage_key" },
+    transcript: { type: DataTypes.TEXT("medium"), allowNull: true },
+    transcriptEngine: { type: DataTypes.ENUM("on-device", "cloud"), allowNull: true, field: "transcript_engine" },
     startedAt: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW, field: "started_at" },
     recordedAt: { type: DataTypes.DATE, allowNull: true, field: "recorded_at" },
     createdAt: { type: DataTypes.DATE, field: "created_at" },

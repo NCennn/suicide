@@ -26,6 +26,8 @@ Kalbu adalah aplikasi web skrining awal kesejahteraan psikologis mahasiswa. Fond
 
 4. Isi `DATABASE_URL` dan `JWT_SECRET` di `backend/.env`.
 
+   Opsional, login/daftar dengan Google: buat OAuth Client ID tipe *Web application* di Google Cloud Console, tambahkan origin frontend (mis. `http://localhost:5173` dan domain produksi) ke *Authorized JavaScript origins*, lalu isi Client ID yang sama di `GOOGLE_CLIENT_ID` (`backend/.env`) dan `VITE_GOOGLE_CLIENT_ID` (`frontend/.env`, dibaca saat build). Kosongkan keduanya untuk menonaktifkan tombol Google.
+
    Contoh format:
 
    ```bash
@@ -84,6 +86,9 @@ Semua endpoint memakai prefix `/api/v1`.
 - `POST /api/v1/collaboration/assignments` — admin membuat assignment pasien-profesional.
 - `GET /api/v1/collaboration/conversations` — conversation yang diikuti pengguna.
 - `GET/POST /api/v1/collaboration/conversations/:conversationId/messages` — baca/kirim pesan anggota conversation.
+- `POST /api/v1/care/consultations/:flowId/recommend-psychologist` — dosen yang ditugaskan merujuk pasien sedang-berat ke psikolog.
+- `POST /api/v1/care/consultations/:flowId/complete` — profesional di tahap aktif menutup tahapnya.
+- `GET /api/v1/whatsapp-outbox/pending`, `POST /api/v1/whatsapp-outbox/:id/result` — khusus worker WhatsApp (token `WHATSAPP_WORKER_TOKEN`), lihat `Docs/04-chat-penugasan-dan-dashboard.md`.
 
 Token dikirim dengan header:
 

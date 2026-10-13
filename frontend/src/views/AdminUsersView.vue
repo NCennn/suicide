@@ -1,0 +1,109 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref } from "vue";
+import { RiUserAddLine } from "@remixicon/vue";
+import AppAlert from "../components/AppAlert.vue";
+import { api } from "../api";
+import { formatDate } from "../format";
+import { roleNames } from "../roleLabels";
+import { useAuthStore } from "../stores/auth";
+import type { AdminUser } from "../types";
+
+const auth = useAuthStore();
+const users = ref<(AdminUser & { createdAt?: string })[]>([]);
+const loading = ref(true);
+const saving = ref(false);
+const message = ref<{ tone: "success" | "danger"; text: string } | null>(null);
+const form = reactive({ fullName: "", email: "", role: "psychologist" as "lecturer" | "psychologist", password: "" });
+
+async function load() {
+  if (!auth.token) return;
+  try {
+    users.value = (await api.adminUsers(auth.token)).users;
+  } catch (caught) {
+    message.value = { tone: "danger", text: caught instanceof Error ? caught.message : "Daftar pengguna tidak dapat dimuat." };
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function create() {
+  if (!auth.token) return;
+  saving.value = true;
+  message.value = null;
+  try {
+    const { user } = await api.createStaffUser(auth.token, { ...form });
+    message.value = { tone: "success", text: `Akun ${user.fullName} dibuat. Berikan password awal secara langsung dan minta ia menggantinya di halaman Profil.` };
+    Object.assign(form, { fullName: "", email: "", password: "" });
+    await load();
+  } catch (caught) {
+    message.value = { tone: "danger", text: caught instanceof Error ? caught.message : "Akun gagal dibuat." };
+  } finally {
+    saving.value = false;
+  }
+}
+
+onMounted(load);
+</script>
+
+<template>
+  <section class="page max-w-4xl" aria-labelledby="users-title">
+    <h1 id="users-title" class="page-title">Pengguna</h1>
+    <p class="page-lead">Buat akun dosen dan psikolog. Pasien mendaftar sendiri melalui halaman Daftar.</p>
+
+    <AppAlert v-if="message" class="mt-6" :tone="message.tone">{{ message.text }}</AppAlert>
+
+    <form class="card mt-8 space-y-5 p-6" aria-labelledby="create-user-title" @submit.prevent="create">
+      <h2 id="create-user-title" class="section-title">Tambah dosen atau psikolog</h2>
+      <div class="grid gap-5 sm:grid-cols-2">
+        <div class="field">
+          <label for="staff-name" class="field-label">Nama lengkap</label>
+          <input id="staff-name" v-model="form.fullName" class="input" maxlength="120" autocomplete="off" required />
+        </div>
+        <div class="field">
+          <label for="staff-email" class="field-label">Email</label>
+          <input id="staff-email" v-model="form.email" class="input" type="email" autocomplete="off" required />
+        </div>
+        <div class="field">
+          <label for="staff-role" class="field-label">Peran</label>
+          <select id="staff-role" v-model="form.role" class="input">
+            <option value="psychologist">Psikolog</option>
+            <option value="lecturer">Dosen</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="staff-password" class="field-label">Password awal</label>
+          <input id="staff-password" v-model="form.password" class="input" type="password" autocomplete="new-password" minlength="12" aria-describedby="staff-password-hint" required />
+          <p id="staff-password-hint" class="field-hint">Minimal 12 karakter.</p>
+        </div>
+      </div>
+      <button class="btn-primary" type="submit" :disabled="saving"><RiUserAddLine aria-hidden="true" />{{ saving ? "Membuat…" : "Buat akun" }}</button>
+    </form>
+
+    <section class="mt-10" aria-labelledby="user-list-title">
+      <h2 id="user-list-title" class="section-title">Semua pengguna</h2>
+      <p v-if="loading" class="mt-4 text-body-lg text-neutral-500" role="status">Memuat…</p>
+      <div v-else class="card mt-4 overflow-x-auto">
+        <table class="w-full min-w-[36rem] text-left text-body-md">
+          <thead class="border-b border-neutral-100 text-label-md text-neutral-600">
+            <tr>
+              <th scope="col" class="px-5 py-3">Nama</th>
+              <th scope="col" class="px-5 py-3">Email</th>
+              <th scope="col" class="px-5 py-3">Peran</th>
+              <th scope="col" class="px-5 py-3">Status</th>
+              <th scope="col" class="px-5 py-3">Terdaftar</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-neutral-100 text-neutral-800">
+            <tr v-for="user in users" :key="user.id">
+              <td class="px-5 py-3 text-label-md text-neutral-950">{{ user.fullName }}</td>
+              <td class="px-5 py-3">{{ user.email }}</td>
+              <td class="px-5 py-3">{{ roleNames[user.role] }}</td>
+              <td class="px-5 py-3">{{ user.status === "active" ? "Aktif" : "Nonaktif" }}</td>
+              <td class="px-5 py-3">{{ formatDate(user.createdAt, "-") }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </section>
+</template>

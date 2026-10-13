@@ -1,0 +1,118 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Token dan pola komponen mengikuti Docs/DESIGN.md. */
+
+@layer base {
+  html {
+    @apply bg-white font-sans text-body-lg text-neutral-950 antialiased;
+  }
+
+  body {
+    @apply min-h-screen;
+  }
+
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-primary;
+  }
+
+  ::selection {
+    @apply bg-primary-200 text-primary-950;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .page {
+    @apply mx-auto w-full max-w-page px-4 py-10 sm:px-6 md:py-12 lg:px-8;
+  }
+
+  .page-title {
+    @apply text-headline-md text-neutral-950 md:text-headline-lg;
+  }
+
+  .page-lead {
+    @apply mt-2 max-w-reading text-body-lg text-neutral-600;
+  }
+
+  .section-title {
+    @apply text-headline-sm text-neutral-950;
+  }
+
+  /* Tombol: tinggi 44–48px, state hover/active/focus/disabled konsisten. */
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-5 py-2.5 text-label-lg transition-colors duration-150 disabled:cursor-not-allowed;
+  }
+
+  .btn svg {
+    @apply h-5 w-5 shrink-0;
+  }
+
+  .btn-primary {
+    @apply btn bg-primary text-white hover:bg-primary-800 active:bg-primary-900 disabled:bg-neutral-200 disabled:text-neutral-500;
+  }
+
+  .btn-outline {
+    @apply btn border border-primary-200 bg-white text-primary-800 hover:border-primary-300 hover:bg-primary-light active:bg-primary-100 disabled:border-neutral-100 disabled:text-neutral-400;
+  }
+
+  .btn-ghost {
+    @apply btn text-primary-800 hover:bg-primary-light active:bg-primary-100 disabled:text-neutral-400;
+  }
+
+  .btn-sm {
+    @apply min-h-10 px-4 py-2 text-label-md;
+  }
+
+  .icon-btn {
+    @apply inline-flex h-11 w-11 items-center justify-center rounded-control text-neutral-700 transition-colors duration-150 hover:bg-neutral-light hover:text-neutral-950 active:bg-neutral-100;
+  }
+
+  .icon-btn svg {
+    @apply h-6 w-6;
+  }
+
+  .text-link {
+    @apply inline-flex items-center gap-1 text-label-lg text-primary-800 underline-offset-4 hover:underline;
+  }
+
+  .card {
+    @apply rounded-surface border border-neutral-100 bg-white;
+  }
+
+  /* Formulir: label di atas input, fokus primary, error danger. */
+  .field {
+    @apply flex flex-col gap-1.5;
+  }
+
+  .field-label {
+    @apply text-label-md text-neutral-800;
+  }
+
+  .field-hint {
+    @apply text-body-md text-neutral-500;
+  }
+
+  .input {
+    @apply w-full rounded-control border border-neutral-200 bg-white px-4 py-3 text-body-lg text-neutral-950 transition-colors duration-150 placeholder:text-neutral-400 hover:border-neutral-300 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-200 aria-[invalid=true]:border-danger disabled:bg-neutral-light;
+  }
+
+  textarea.input {
+    @apply min-h-32 resize-y;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-label-sm;
+  }
+}

@@ -6,8 +6,8 @@
 Kalbu adalah aplikasi web skrining awal kondisi psikologis mahasiswa melalui kuesioner DASS-21 dan analisis video. Laporan kuesioner dan laporan video ditampilkan terpisah. Sistem bukan alat diagnosis definitif.
 
 ## Peran
-- Pasien/mahasiswa: registrasi, consent, kuesioner, rekaman video, laporan milik sendiri, chat.
-- Psikolog: melihat pasien/laporan yang diizinkan, berkomunikasi dan melakukan tindak lanjut.
+- Pasien/mahasiswa: registrasi, profil, consent, kuesioner, rekaman video, laporan milik sendiri, chat dengan dosen/psikolog mana pun yang aktif (keputusan 2026-10-12).
+- Psikolog: melihat pasien/laporan sesuai assignment aktif, berkomunikasi, dan mencatat hasil pendampingan.
 - Dosen: melihat data sesuai kewenangan/assignment.
 - Admin: mengelola akun dan konfigurasi dengan prinsip akses minimum.
 
@@ -63,7 +63,7 @@ Semua endpoint memakai `/api/v1`, validasi payload di backend, pagination, dan e
 5. Hardening, test, deployment cPanel tanpa Docker, backup, rollback, Go/No-Go.
 
 ## Risiko dan keputusan terbuka
-Dukungan WebSocket/storage privat/resource hosting; versi instrumen dan kebijakan klinis; format dan validasi model; retensi; kapasitas media; serta kebutuhan layanan eksternal jika shared hosting tidak memadai.
+Dukungan WebSocket/storage privat/resource hosting; versi instrumen dan kebijakan klinis (mapping DASS-21 `kalbu-v1` meniru web lama dan perlu ditinjau psikolog, lihat Docs/02); siapa yang boleh membaca catatan pendampingan (saat ini hanya profesional yang ditugaskan); penyimpanan kontak orang tua/dosen pembimbing dan notifikasi email/WhatsApp (ditunda); format dan validasi model; retensi; kapasitas media; serta kebutuhan layanan eksternal jika shared hosting tidak memadai.
 
 ## Definition of Done
 Acceptance criteria dan test terpenuhi; akses lintas pasien diuji; tidak ada secret/data sensitif di source/log; database MySQL/MariaDB dan prasyarat hosting diverifikasi; risiko residual tercatat.

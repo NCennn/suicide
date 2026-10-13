@@ -1,14 +1,50 @@
-import { Op } from "sequelize";
+import { Op, fn, col, type Transaction } from "sequelize";
 import { HttpError } from "../errors/httpError.js";
 import { Assignment, Conversation, ConversationMember, Message, Notification, User, sequelize } from "../models/index.js";
 import { writeAudit } from "./auditService.js";
+
+const professionalRoles = ["lecturer", "psychologist"];
+
+type CurrentUser = { id: string; role: string };
 
 async function requireMember(userId: string, conversationId: string) {
   const member = await ConversationMember.findOne({ where: { userId, conversationId } });
   if (!member) throw new HttpError(404, "CONVERSATION_NOT_FOUND", "Conversation not found");
 }
 
-export async function createAssignment(assignedBy: string, patientId: string, professionalId: string, notes?: string) {
+// Percakapan langsung = percakapan yang anggotanya tepat dua orang ini.
+async function findDirectConversationId(userA: string, userB: string, transaction?: Transaction): Promise<string | null> {
+  const mine = await ConversationMember.findAll({ where: { userId: userA }, attributes: ["conversationId"], transaction });
+  if (mine.length === 0) return null;
+  const shared = await ConversationMember.findAll({
+    where: { userId: userB, conversationId: { [Op.in]: mine.map((member) => member.conversationId) } },
+    attributes: ["conversationId"],
+    transaction
+  });
+  for (const member of shared) {
+    const size = await ConversationMember.count({ where: { conversationId: member.conversationId }, transaction });
+    if (size === 2) return String(member.conversationId);
+  }
+  return null;
+}
+
+async function findOrCreateDirectConversation(createdBy: string, userA: string, userB: string, transaction: Transaction) {
+  const existingId = await findDirectConversationId(userA, userB, transaction);
+  if (existingId) return { conversationId: existingId, created: false };
+  const conversation = await Conversation.create({ createdBy, subject: null }, { transaction });
+  await ConversationMember.bulkCreate(
+    [{ conversationId: conversation.id, userId: userA }, { conversationId: conversation.id, userId: userB }],
+    { transaction }
+  );
+  return { conversationId: String(conversation.id), created: true };
+}
+
+async function hasActiveAssignment(patientId: string, professionalId: string) {
+  return (await Assignment.count({ where: { patientId, professionalId, status: "active" } })) > 0;
+}
+
+// assignedBy null = penugasan otomatis oleh sistem.
+export async function createAssignment(assignedBy: string | null, patientId: string, professionalId: string, notes?: string) {
   if (patientId === professionalId) throw new HttpError(400, "INVALID_ASSIGNMENT", "Patient and professional must differ");
   const [patient, professional] = await Promise.all([User.findByPk(patientId), User.findByPk(professionalId)]);
   if (!patient || patient.role !== "patient") throw new HttpError(400, "INVALID_ASSIGNMENT", "Patient account is invalid");
@@ -16,39 +52,187 @@ export async function createAssignment(assignedBy: string, patientId: string, pr
     throw new HttpError(400, "INVALID_ASSIGNMENT", "Professional account is invalid");
   }
 
+  if (!professional || professional.status !== "active") throw new HttpError(400, "INVALID_ASSIGNMENT", "Professional account is invalid");
+  const duplicate = await Assignment.findOne({ where: { patientId, professionalId, status: "active" } });
+  if (duplicate) throw new HttpError(409, "ASSIGNMENT_EXISTS", "This patient is already assigned to this professional");
+
   return sequelize.transaction(async (transaction) => {
-    const conversation = await Conversation.create({ createdBy: assignedBy, subject: "Kalbu follow-up" }, { transaction });
-    await ConversationMember.bulkCreate(
-      [{ conversationId: conversation.id, userId: patientId }, { conversationId: conversation.id, userId: professionalId }],
-      { transaction }
-    );
+    // Penugasan memakai ulang percakapan langsung yang sudah ada agar riwayat chat tidak terpecah.
+    const { conversationId } = await findOrCreateDirectConversation(assignedBy ?? patientId, patientId, professionalId, transaction);
     const assignment = await Assignment.create(
-      { patientId, professionalId, assignedBy, conversationId: conversation.id, notes: notes ?? null },
+      { patientId, professionalId, assignedBy, conversationId, notes: notes ?? null },
       { transaction }
     );
     await Notification.bulkCreate(
       [patientId, professionalId].map((userId) => ({
         userId,
         type: "assignment.created",
-        payload: { assignmentId: assignment.id, conversationId: conversation.id }
+        payload: { assignmentId: assignment.id, conversationId }
       })),
       { transaction }
     );
     await writeAudit({ actorUserId: assignedBy, action: "assignment.created", targetType: "assignment", targetId: assignment.id });
-    return { assignment, conversation };
+    return { assignment, conversationId };
   });
 }
 
-export function listAssignments(user: { id: string; role: string }) {
-  const where = user.role === "patient" ? { patientId: user.id } : user.role === "admin" ? {} : { professionalId: user.id };
-  return Assignment.findAll({ where, order: [["createdAt", "DESC"]] });
+// Menugaskan pasien ke profesional dengan peran sesuai prediksi, memilih yang penugasan aktifnya paling sedikit.
+// Penugasan yang sudah ada tidak ditutup; admin yang memutuskan.
+export async function autoAssignByRole(patientId: string, role: "lecturer" | "psychologist", reason: string) {
+  const active = await Assignment.findAll({
+    where: { patientId, status: "active" },
+    include: [{ model: User, as: "professional", attributes: ["role"] }]
+  });
+  if (active.some((assignment) => (assignment as Assignment & { professional?: User }).professional?.role === role)) return null;
+
+  const candidates = await User.findAll({ where: { role, status: "active" }, attributes: ["id"], order: [["id", "ASC"]] });
+  if (candidates.length === 0) return null;
+  const loads = await Promise.all(candidates.map((user) => Assignment.count({ where: { professionalId: user.id, status: "active" } })));
+  const chosen = candidates[loads.indexOf(Math.min(...loads))];
+  return createAssignment(null, patientId, String(chosen.id), reason);
 }
 
-export function listMyConversations(userId: string) {
-  return Conversation.findAll({
-    include: [{ model: ConversationMember, where: { userId }, attributes: [] }],
+export async function closeAssignment(closedBy: string, assignmentId: string) {
+  const assignment = await Assignment.findByPk(assignmentId);
+  if (!assignment) throw new HttpError(404, "ASSIGNMENT_NOT_FOUND", "Assignment not found");
+  if (assignment.status === "closed") return assignment;
+  await assignment.update({ status: "closed" });
+  await writeAudit({ actorUserId: closedBy, action: "assignment.closed", targetType: "assignment", targetId: assignment.id });
+  return assignment;
+}
+
+export async function listAssignments(user: CurrentUser) {
+  const where = user.role === "patient" ? { patientId: user.id } : user.role === "admin" ? {} : { professionalId: user.id };
+  const assignments = await Assignment.findAll({
+    where,
+    include: [
+      { model: User, as: "patient", attributes: ["id", "fullName"] },
+      { model: User, as: "professional", attributes: ["id", "fullName", "role"] }
+    ],
     order: [["createdAt", "DESC"]]
   });
+  return assignments.map((assignment) => {
+    const related = assignment as Assignment & { patient?: User; professional?: User };
+    return {
+      id: assignment.id,
+      status: assignment.status,
+      notes: assignment.notes,
+      conversationId: assignment.conversationId,
+      createdAt: assignment.createdAt,
+      patient: related.patient ? { id: related.patient.id, fullName: related.patient.fullName } : null,
+      professional: related.professional
+        ? { id: related.professional.id, fullName: related.professional.fullName, role: related.professional.role }
+        : null
+    };
+  });
+}
+
+function nameMatches(fullName: string, search?: string) {
+  return !search || fullName.toLocaleLowerCase("id-ID").includes(search.toLocaleLowerCase("id-ID"));
+}
+
+// Kontak yang boleh dihubungi: pasien -> semua dosen aktif + psikolog yang ditugaskan (setelah rekomendasi dosen);
+// profesional -> pasien yang ditugaskan.
+export async function listContacts(user: CurrentUser, search?: string) {
+  let contacts: User[] = [];
+  if (user.role === "patient") {
+    const assigned = await Assignment.findAll({ where: { patientId: user.id, status: "active" }, attributes: ["professionalId"] });
+    contacts = await User.findAll({
+      where: {
+        status: "active",
+        [Op.or]: [{ role: "lecturer" }, { role: "psychologist", id: { [Op.in]: assigned.map((assignment) => assignment.professionalId) } }]
+      },
+      attributes: ["id", "fullName", "role"],
+      order: [["fullName", "ASC"]]
+    });
+  } else if (professionalRoles.includes(user.role)) {
+    const assignments = await Assignment.findAll({ where: { professionalId: user.id, status: "active" }, attributes: ["patientId"] });
+    const ids = [...new Set(assignments.map((assignment) => assignment.patientId))];
+    contacts = ids.length
+      ? await User.findAll({ where: { id: { [Op.in]: ids }, status: "active" }, attributes: ["id", "fullName", "role"], order: [["fullName", "ASC"]] })
+      : [];
+  }
+  const filtered = contacts.filter((contact) => nameMatches(contact.fullName, search));
+  return Promise.all(
+    filtered.map(async (contact) => ({
+      id: contact.id,
+      fullName: contact.fullName,
+      role: contact.role,
+      conversationId: await findDirectConversationId(user.id, String(contact.id))
+    }))
+  );
+}
+
+export async function startConversation(user: CurrentUser, participantId: string) {
+  if (String(participantId) === String(user.id)) throw new HttpError(400, "INVALID_PARTICIPANT", "Cannot start a conversation with yourself");
+  const participant = await User.findByPk(participantId, { attributes: ["id", "role", "status"] });
+  if (!participant || participant.status !== "active") throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
+
+  if (user.role === "patient") {
+    if (!professionalRoles.includes(participant.role)) throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
+    if (participant.role === "psychologist" && !(await hasActiveAssignment(user.id, participantId))) {
+      throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
+    }
+  } else if (professionalRoles.includes(user.role)) {
+    const existing = participant.role === "patient" ? await findDirectConversationId(user.id, participantId) : null;
+    if (existing) return { conversationId: existing, created: false };
+    if (participant.role !== "patient" || !(await hasActiveAssignment(participantId, user.id))) {
+      throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
+    }
+  } else {
+    throw new HttpError(403, "FORBIDDEN", "Your role cannot start conversations");
+  }
+
+  const result = await sequelize.transaction((transaction) => findOrCreateDirectConversation(user.id, user.id, participantId, transaction));
+  if (result.created) {
+    await writeAudit({ actorUserId: user.id, action: "conversation.created", targetType: "conversation", targetId: result.conversationId });
+  }
+  return result;
+}
+
+export async function listMyConversations(userId: string, search?: string) {
+  const memberships = await ConversationMember.findAll({ where: { userId }, attributes: ["conversationId"] });
+  const ids = memberships.map((member) => member.conversationId);
+  if (ids.length === 0) return [];
+
+  const [conversations, members, latestIds] = await Promise.all([
+    Conversation.findAll({ where: { id: { [Op.in]: ids } }, attributes: ["id", "subject", "createdAt"] }),
+    ConversationMember.findAll({
+      where: { conversationId: { [Op.in]: ids }, userId: { [Op.ne]: userId } },
+      include: [{ model: User, attributes: ["id", "fullName", "role"] }]
+    }),
+    Message.findAll({
+      where: { conversationId: { [Op.in]: ids } },
+      attributes: [[fn("MAX", col("id")), "id"]],
+      group: ["conversation_id"],
+      raw: true
+    }) as unknown as Promise<Array<{ id: number }>>
+  ]);
+  const latestMessages = latestIds.length
+    ? await Message.findAll({ where: { id: { [Op.in]: latestIds.map((row) => row.id) } }, attributes: ["id", "conversationId", "senderId", "body", "createdAt"] })
+    : [];
+  const lastByConversation = new Map(latestMessages.map((message) => [String(message.conversationId), message]));
+
+  return conversations
+    .map((conversation) => {
+      const participants = members
+        .filter((member) => String(member.conversationId) === String(conversation.id))
+        .map((member) => (member as ConversationMember & { User?: User }).User)
+        .filter((participant): participant is User => Boolean(participant))
+        .map((participant) => ({ id: participant.id, fullName: participant.fullName, role: participant.role }));
+      const last = lastByConversation.get(String(conversation.id));
+      return {
+        id: conversation.id,
+        subject: conversation.subject,
+        participants,
+        lastMessage: last
+          ? { body: last.body.length > 140 ? `${last.body.slice(0, 140)}…` : last.body, senderId: last.senderId, createdAt: last.createdAt }
+          : null,
+        lastActivityAt: last?.createdAt ?? conversation.createdAt
+      };
+    })
+    .filter((conversation) => !search || conversation.participants.some((participant) => nameMatches(participant.fullName, search)))
+    .sort((a, b) => new Date(b.lastActivityAt).valueOf() - new Date(a.lastActivityAt).valueOf());
 }
 
 export async function listMessages(userId: string, conversationId: string, before?: string) {
@@ -68,7 +252,7 @@ export async function sendMessage(userId: string, conversationId: string, body: 
   if (clientMessageId) {
     const existing = await Message.findOne({ where: { clientMessageId } });
     if (existing) {
-      if (existing.conversationId !== conversationId || existing.senderId !== userId) {
+      if (String(existing.conversationId) !== String(conversationId) || String(existing.senderId) !== String(userId)) {
         throw new HttpError(409, "MESSAGE_ID_REUSED", "clientMessageId was already used");
       }
       return existing;
@@ -78,7 +262,7 @@ export async function sendMessage(userId: string, conversationId: string, body: 
   const members = await ConversationMember.findAll({ where: { conversationId } });
   await Notification.bulkCreate(
     members
-      .filter((member) => member.userId !== userId)
+      .filter((member) => String(member.userId) !== String(userId))
       .map((member) => ({ userId: member.userId, type: "message.created", payload: { conversationId, messageId: message.id } }))
   );
   await writeAudit({ actorUserId: userId, action: "message.created", targetType: "message", targetId: message.id });

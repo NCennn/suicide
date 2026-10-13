@@ -23,3 +23,10 @@ Jangan log jawaban sensitif. Pasien hanya melihat laporan sendiri. Skor cocok de
 
 ## Keputusan terbuka
 Versi/terjemahan instrumen, wording, pilihan jawaban, skoring, kategori, dan teks interpretasi harus disahkan, bukan dikarang.
+
+## Versi `kalbu-v1` (dari web lama)
+Pemilik proyek menyatakan redaksi 21 butir, label jawaban (Tidak pernah, Kadang-kadang, Sering, Hampir selalu), dan tabel kategori web lama kalbu.my.id sudah disetujui (2026-10-12). Semuanya ada di `backend/seeders/20261012000100-dass21-kalbu-v1.cjs` dan disimpan di `scoring_config`; label kategori dihitung server dari konfigurasi tersebut, bukan dari kode.
+
+**Mapping dan skoring (diambil dari data web lama 2026-10-13):** web lama memetakan butir per *nomor* seperti DASS-21 standar (Depresi 3,5,10,13,16,17,21; Kecemasan 2,4,7,9,15,19,20; Stres 1,6,8,11,12,14,18), skor = jumlah × 2. Diverifikasi: jawaban hasil lama menghasilkan skor yang sama (16/22/24).
+
+**Perlu ditinjau psikolog:** karena redaksi web lama tidak berurutan standar, beberapa butir dihitung ke subskala yang tidak sesuai isinya, misalnya butir 8 "tidak punya harapan untuk masa depan" (Stres), 12 "hidup tidak berarti" (Stres), 17 "jantung berdebar-debar" (Depresi), 19 "hidup saya tidak berarti" (Kecemasan). Butir 12 dan 19 juga hampir identik. Versi `kalbu-v1` sengaja meniru web lama apa adanya.

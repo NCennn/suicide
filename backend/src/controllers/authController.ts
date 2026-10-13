@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { ok } from "../utils/apiResponse.js";
 import { validateLoginInput, validateRegisterInput } from "../validators/authValidators.js";
-import { getSafeUserById, login, registerPatient } from "../services/authService.js";
+import { getSafeUserById, login, loginWithGoogle, registerPatient } from "../services/authService.js";
 import { writeAudit } from "../services/auditService.js";
 import { HttpError } from "../errors/httpError.js";
 
@@ -13,6 +13,15 @@ export async function register(req: Request, res: Response) {
 export async function loginUser(req: Request, res: Response) {
   const result = await login(validateLoginInput(req.body));
   res.json(ok(result));
+}
+
+export async function googleLogin(req: Request, res: Response) {
+  const credential = (req.body as { credential?: unknown } | undefined)?.credential;
+  if (typeof credential !== "string" || !credential || credential.length > 4096) {
+    throw new HttpError(400, "VALIDATION_ERROR", "credential is required");
+  }
+  const { created, ...result } = await loginWithGoogle(credential);
+  res.status(created ? 201 : 200).json(ok(result));
 }
 
 export async function logout(req: Request, res: Response) {

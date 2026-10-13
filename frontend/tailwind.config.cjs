@@ -54,6 +54,33 @@ module.exports = {
       },
       fontFamily: {
         sans: ["Poppins", "sans-serif"]
+      },
+      // Skala tipografi Docs/DESIGN.md §4.2: [size, { lineHeight, letterSpacing, fontWeight }]
+      fontSize: {
+        "display-lg": ["64px", { lineHeight: "72px", letterSpacing: "0", fontWeight: "400" }],
+        "display-md": ["48px", { lineHeight: "56px", letterSpacing: "0", fontWeight: "400" }],
+        "display-sm": ["40px", { lineHeight: "48px", letterSpacing: "0", fontWeight: "400" }],
+        "headline-lg": ["32px", { lineHeight: "40px", letterSpacing: "0", fontWeight: "600" }],
+        "headline-md": ["24px", { lineHeight: "36px", letterSpacing: "0", fontWeight: "600" }],
+        "headline-sm": ["20px", { lineHeight: "32px", letterSpacing: "0", fontWeight: "600" }],
+        "title-lg": ["20px", { lineHeight: "28px", letterSpacing: "0.4px", fontWeight: "500" }],
+        "title-md": ["16px", { lineHeight: "24px", letterSpacing: "0.16px", fontWeight: "700" }],
+        "title-sm": ["14px", { lineHeight: "20px", letterSpacing: "0.12px", fontWeight: "700" }],
+        "label-lg": ["16px", { lineHeight: "24px", letterSpacing: "0.2px", fontWeight: "500" }],
+        "label-md": ["14px", { lineHeight: "20px", letterSpacing: "0.4px", fontWeight: "500" }],
+        "label-sm": ["12px", { lineHeight: "16px", letterSpacing: "0.6px", fontWeight: "500" }],
+        "body-lg": ["16px", { lineHeight: "24px", letterSpacing: "0", fontWeight: "400" }],
+        "body-md": ["14px", { lineHeight: "20px", letterSpacing: "0.08px", fontWeight: "400" }],
+        "body-sm": ["12px", { lineHeight: "16px", letterSpacing: "0.2px", fontWeight: "400" }]
+      },
+      // Dua tingkat radius: kontrol (tombol, input) dan permukaan (kartu, panel)
+      borderRadius: {
+        control: "12px",
+        surface: "16px"
+      },
+      maxWidth: {
+        page: "72rem",
+        reading: "42rem"
       }
     }
   },

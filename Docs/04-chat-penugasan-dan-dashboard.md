@@ -19,3 +19,35 @@ Validasi ukuran/tipe file; jangan simpan media di `public_html/`; gunakan endpoi
 
 ## Kriteria penerimaan
 Pesan tersimpan dan diterima anggota yang berhak; akses lintas percakapan ditolak; reconnect tidak menyebabkan duplikasi tampak; media terlindungi; dashboard mematuhi RBAC/assignment; test socket/media lulus.
+
+## Keputusan 2026-10-12: chat bebas pilih kontak
+Mengikuti web lama, pasien boleh memulai chat dengan dosen aktif mana pun. **Diperbarui 2026-10-13:** chat ke psikolog hanya untuk psikolog yang ditugaskan (setelah rekomendasi dosen, lihat alur konsultasi berurutan di bawah) (`GET /collaboration/contacts`, `POST /collaboration/conversations`). Profesional hanya dapat memulai chat dengan pasien yang ditugaskan kepadanya, tetapi tetap dapat membalas percakapan yang dimulai pasien. Percakapan dua orang dipakai ulang, termasuk saat admin membuat assignment.
+
+Chat **tidak** memberi akses ke laporan: profesional hanya membaca hasil kuesioner dan catatan pendampingan pasien dengan assignment aktif (`/care/*`). Menutup assignment (`PATCH /collaboration/assignments/:id/close`) mencabut akses laporan; riwayat chat tetap tersimpan bagi anggotanya.
+
+Belum real-time: halaman chat mengambil pesan baru setiap 10 detik saat tab terlihat. Socket.IO tetap pekerjaan berikutnya setelah dukungan WebSocket hosting diverifikasi.
+
+## Catatan pendampingan
+Tabel `follow_up_notes` (status: belum ada tindakan, pemantauan berkala, pendampingan psikolog eksternal, pendampingan psikiater, selesai). Hanya profesional dengan assignment aktif yang dapat membaca/menambah; hanya penulis yang dapat mengubah. Isi catatan tidak ditulis ke audit log. Pasien dan admin belum dapat melihat catatan; ini keputusan terbuka.
+
+## Keputusan 2026-10-13: prediksi kelas dan penugasan otomatis
+Setiap laporan DASS-21 memuat prediksi kelas dari kategori Depresi: Normal → "Tidak depresi", Ringan → "Depresi ringan", Sedang/Berat/Sangat berat → "Depresi sedang - berat". **Diganti oleh alur konsultasi berurutan di bawah.** Semula: setelah laporan tersimpan, pasien otomatis ditugaskan ke dosen (tidak depresi/ringan) atau psikolog (sedang-berat) yang penugasan aktifnya paling sedikit (`assigned_by` NULL = otomatis). Penugasan yang sudah ada tidak ditutup; jika pasien memburuk, psikolog ditambahkan dan dosen tetap terhubung sampai admin mengakhirinya. Jika tidak ada profesional aktif dengan peran itu, laporan tetap tersimpan tanpa penugasan.
+
+## Keputusan 2026-10-13: alur konsultasi berurutan dan WhatsApp orang tua
+Ditetapkan pemilik proyek. Setiap laporan DASS-21 baru membuat satu `consultation_flows` dalam transaksi yang sama dengan laporan:
+
+| Prediksi | Jalur (`track`) | Tahapan stepper |
+|---|---|---|
+| Tidak depresi, Depresi ringan | `lecturer_only` | Hasil skrining → Konsultasi dosen → Selesai |
+| Depresi sedang - berat | `lecturer_then_psychologist` | Hasil skrining → Konsultasi dosen → Rekomendasi dosen → Konsultasi psikolog → Selesai |
+
+- Pasien selalu ditugaskan otomatis ke dosen (paling sedikit penugasan aktif). Psikolog hanya ditugaskan saat dosen dengan assignment aktif memanggil `POST /care/consultations/:flowId/recommend-psychologist`, dan hanya untuk jalur `lecturer_then_psychologist` (jalur ringan ditolak 409). Jika belum ada psikolog aktif, rekomendasi ditolak 409 dan status tidak berubah.
+- `POST /care/consultations/:flowId/complete`: dosen menutup tahap dosen (pada jalur sedang-berat berarti "selesai tanpa rujukan"; tahap rujukan ditandai *tidak diperlukan*), psikolog menutup tahap psikolog. Transisi memakai update bersyarat pada status lama sehingga aksi bersamaan tidak ganda.
+- Pasien hanya dapat memulai chat dengan psikolog yang ditugaskan kepadanya.
+- Laporan lama (sebelum migrasi) tidak punya alur dan tidak menampilkan stepper; tidak ada backfill.
+
+**WhatsApp orang tua.** Nomor WhatsApp orang tua/wali (`patient_profiles.parent_whatsapp`, digit berawalan kode negara) wajib saat registrasi dan sebelum memulai kuesioner (akun Google/lama diminta melengkapi di profil). Setiap perubahan status alur (dibuat, ke psikolog, selesai) menambah baris `whatsapp_outbox` dalam transaksi yang sama. Isi pesan menyebut nama pasien dan nama tahap ("Tahap saat ini: Konsultasi psikolog (tahap 4 dari 5)"), tanpa skor maupun label hasil skrining. Pemberitahuan ini ditampilkan di form registrasi dan profil.
+
+Pengiriman dilakukan worker terpisah `whatsapp-worker/` (whatsapp-web.js, login scan QR) yang menarik antrean lewat `GET /whatsapp-outbox/pending` dan melapor lewat `POST /whatsapp-outbox/:id/result` dengan token bersama `WHATSAPP_WORKER_TOKEN`. Gagal dicoba ulang pada polling berikutnya hingga 5 kali lalu ditandai `failed`. Worker tidak memakai kredensial database.
+
+Risiko yang diterima pemilik proyek: status pendampingan kesehatan mental mahasiswa (data pribadi spesifik menurut UU PDP) dikirim ke orang tua tanpa opsi menolak; whatsapp-web.js tidak resmi sehingga nomor pengirim dapat diblokir WhatsApp (gunakan nomor khusus).

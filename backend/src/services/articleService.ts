@@ -1,7 +1,12 @@
-import { Article, type ArticleStatus } from "../models/index.js";
+import { Article, type ArticleStatus, type Role } from "../models/index.js";
 import { HttpError } from "../errors/httpError.js";
 import { writeAudit } from "./auditService.js";
 import type { ArticleInput } from "../validators/articleValidators.js";
+
+type Editor = { id: string; role: Role };
+
+// Admin mengelola semua artikel; penulis lain hanya artikelnya sendiri.
+const editableBy = (editor: Editor) => (editor.role === "admin" ? {} : { authorId: editor.id });
 
 function slugify(title: string) {
   const base = title
@@ -31,8 +36,8 @@ async function uniqueSlug(title: string, excludedId?: number) {
 export function listPublishedArticles(limit = 12) {
   return Article.findAll({
     where: { status: "published" as ArticleStatus },
-    attributes: ["id", "title", "slug", "excerpt", "publishedAt", "createdAt"],
-    order: [["publishedAt", "DESC"]],
+    attributes: ["id", "title", "slug", "excerpt", "coverImageUrl", "sourceName", "publishedAt", "createdAt"],
+    order: [["publishedAt", "DESC"], ["id", "ASC"]],
     limit
   });
 }
@@ -43,8 +48,8 @@ export async function getPublishedArticle(slug: string) {
   return article;
 }
 
-export function listMyArticles(authorId: string) {
-  return Article.findAll({ where: { authorId }, order: [["updatedAt", "DESC"]] });
+export function listMyArticles(editor: Editor) {
+  return Article.findAll({ where: editableBy(editor), order: [["updatedAt", "DESC"]] });
 }
 
 export async function createArticle(authorId: string, input: ArticleInput) {
@@ -59,14 +64,21 @@ export async function createArticle(authorId: string, input: ArticleInput) {
   return article;
 }
 
-export async function updateArticle(authorId: string, articleId: string, input: ArticleInput) {
-  const article = await Article.findOne({ where: { id: articleId, authorId } });
+export async function updateArticle(editor: Editor, articleId: string, input: ArticleInput) {
+  const article = await Article.findOne({ where: { id: articleId, ...editableBy(editor) } });
   if (!article) throw new HttpError(404, "ARTICLE_NOT_FOUND", "Article not found");
   await article.update({
     ...input,
     slug: await uniqueSlug(input.title, article.id),
     publishedAt: input.status === "published" ? article.publishedAt ?? new Date() : null
   });
-  await writeAudit({ actorUserId: authorId, action: "article.updated", targetType: "article", targetId: String(article.id) });
+  await writeAudit({ actorUserId: editor.id, action: "article.updated", targetType: "article", targetId: String(article.id) });
   return article;
+}
+
+export async function deleteArticle(editor: Editor, articleId: string) {
+  const article = await Article.findOne({ where: { id: articleId, ...editableBy(editor) } });
+  if (!article) throw new HttpError(404, "ARTICLE_NOT_FOUND", "Article not found");
+  await article.destroy();
+  await writeAudit({ actorUserId: editor.id, action: "article.deleted", targetType: "article", targetId: String(article.id) });
 }

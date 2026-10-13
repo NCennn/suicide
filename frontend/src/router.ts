@@ -5,23 +5,51 @@ import RegisterView from "./views/RegisterView.vue";
 import DashboardView from "./views/DashboardView.vue";
 import QuestionnaireView from "./views/QuestionnaireView.vue";
 import VideoView from "./views/VideoView.vue";
-import CollaborationView from "./views/CollaborationView.vue";
+import ChatView from "./views/ChatView.vue";
+import ResultsView from "./views/ResultsView.vue";
+import ResultDetailView from "./views/ResultDetailView.vue";
+import ProfileView from "./views/ProfileView.vue";
+import PatientsView from "./views/PatientsView.vue";
+import PatientDetailView from "./views/PatientDetailView.vue";
+import AssignmentsView from "./views/AssignmentsView.vue";
+import AdminUsersView from "./views/AdminUsersView.vue";
 import LandingView from "./views/LandingView.vue";
 import ArticlesView from "./views/ArticlesView.vue";
 import ArticleDetailView from "./views/ArticleDetailView.vue";
+import ManageArticlesView from "./views/ManageArticlesView.vue";
+import ArticleEditorView from "./views/ArticleEditorView.vue";
 
 export const router = createRouter({
   history: createWebHistory(),
+  scrollBehavior(to, _from, savedPosition) {
+    if (savedPosition) return savedPosition;
+    if (to.hash) return { el: to.hash, top: 80, behavior: "smooth" };
+    return { top: 0 };
+  },
   routes: [
     { path: "/", component: LandingView },
     { path: "/edukasi", component: ArticlesView },
     { path: "/edukasi/:slug", component: ArticleDetailView },
+    { path: "/kelola-artikel", component: ManageArticlesView, meta: { requiresAuth: true, roles: ["admin", "lecturer", "psychologist"] } },
+    {
+      path: "/kelola-artikel/:id(\\d+|baru)",
+      component: ArticleEditorView,
+      meta: { requiresAuth: true, roles: ["admin", "lecturer", "psychologist"], fullscreen: true }
+    },
     { path: "/login", component: LoginView, meta: { guestOnly: true } },
     { path: "/register", component: RegisterView, meta: { guestOnly: true } },
     { path: "/dashboard", component: DashboardView, meta: { requiresAuth: true } },
-    { path: "/questionnaire", component: QuestionnaireView, meta: { requiresAuth: true } },
-    { path: "/video", component: VideoView, meta: { requiresAuth: true } },
-    { path: "/collaboration", component: CollaborationView, meta: { requiresAuth: true } }
+    { path: "/questionnaire", component: QuestionnaireView, meta: { requiresAuth: true, roles: ["patient"] } },
+    { path: "/video", component: VideoView, meta: { requiresAuth: true, roles: ["patient"] } },
+    { path: "/hasil", component: ResultsView, meta: { requiresAuth: true, roles: ["patient"] } },
+    { path: "/hasil/:id", component: ResultDetailView, meta: { requiresAuth: true, roles: ["patient"] } },
+    { path: "/profil", component: ProfileView, meta: { requiresAuth: true } },
+    { path: "/chat", component: ChatView, meta: { requiresAuth: true } },
+    { path: "/collaboration", redirect: "/chat" },
+    { path: "/pasien", component: PatientsView, meta: { requiresAuth: true, roles: ["lecturer", "psychologist"] } },
+    { path: "/pasien/:id", component: PatientDetailView, meta: { requiresAuth: true, roles: ["lecturer", "psychologist"] } },
+    { path: "/penugasan", component: AssignmentsView, meta: { requiresAuth: true, roles: ["admin"] } },
+    { path: "/pengguna", component: AdminUsersView, meta: { requiresAuth: true, roles: ["admin"] } }
   ]
 });
 
@@ -29,6 +57,11 @@ router.beforeEach((to) => {
   const auth = useAuthStore();
   if (to.meta.requiresAuth && !auth.user) {
     return "/login";
+  }
+  // Pembatasan peran di klien hanya untuk navigasi; otorisasi sebenarnya ada di server.
+  const roles = to.meta.roles as string[] | undefined;
+  if (roles && auth.user && !roles.includes(auth.user.role)) {
+    return "/dashboard";
   }
   if (to.meta.guestOnly && auth.user) {
     return "/dashboard";

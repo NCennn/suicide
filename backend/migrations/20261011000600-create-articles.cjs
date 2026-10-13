@@ -1,11 +1,22 @@
 "use strict";
 
+// Tipe FK mengikuti tipe aktual kolom induk (INT UNSIGNED pada instalasi baru;
+// database lama bisa berbeda), agar constraint selalu kompatibel.
+async function referencedIdType(queryInterface, Sequelize, table) {
+  const [[column]] = await queryInterface.sequelize.query(
+    "SELECT DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table AND COLUMN_NAME = 'id'",
+    { replacements: { table } }
+  );
+  return column && column.DATA_TYPE === "bigint" ? Sequelize.BIGINT.UNSIGNED : Sequelize.INTEGER.UNSIGNED;
+}
+
 module.exports = {
   async up(queryInterface, Sequelize) {
+    const userIdType = await referencedIdType(queryInterface, Sequelize, "users");
     await queryInterface.createTable("articles", {
       id: { type: Sequelize.INTEGER.UNSIGNED, allowNull: false, autoIncrement: true, primaryKey: true },
       author_id: {
-        type: Sequelize.INTEGER.UNSIGNED,
+        type: userIdType,
         allowNull: false,
         references: { model: "users", key: "id" },
         onUpdate: "CASCADE",
