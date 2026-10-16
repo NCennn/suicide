@@ -13,7 +13,7 @@ const users = ref<(AdminUser & { createdAt?: string })[]>([]);
 const loading = ref(true);
 const saving = ref(false);
 const message = ref<{ tone: "success" | "danger"; text: string } | null>(null);
-const form = reactive({ fullName: "", email: "", role: "psychologist" as "lecturer" | "psychologist", password: "" });
+const form = reactive({ fullName: "", email: "", role: "psychologist" as "lecturer" | "psychologist" | "psychiatrist", password: "" });
 
 async function load() {
   if (!auth.token) return;
@@ -67,6 +67,7 @@ onMounted(load);
           <label for="staff-role" class="field-label">Peran</label>
           <select id="staff-role" v-model="form.role" class="input">
             <option value="psychologist">Psikolog</option>
+            <option value="psychiatrist">Psikiater</option>
             <option value="lecturer">Dosen</option>
           </select>
         </div>

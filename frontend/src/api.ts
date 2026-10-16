@@ -126,6 +126,8 @@ export const api = {
     byteSize: number;
     transcript: string;
     transcriptEngine: TranscriptEngine | null;
+    questionSetVersion: string | null;
+    questionTimeline: { index: number; shownAtMs: number }[] | null;
   }) {
     return request<{ session: VideoSession }>(
       `/videos/sessions/${sessionId}/recorded`,
@@ -182,13 +184,16 @@ export const api = {
   recommendPsychologist(token: string, flowId: string) {
     return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/recommend-psychologist`, { method: "POST" }, token);
   },
+  recommendPsychiatrist(token: string, flowId: string) {
+    return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/recommend-psychiatrist`, { method: "POST" }, token);
+  },
   completeConsultation(token: string, flowId: string) {
     return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/complete`, { method: "POST" }, token);
   },
   adminUsers(token: string) {
     return request<{ users: AdminUser[] }>("/admin/users", {}, token);
   },
-  createStaffUser(token: string, payload: { fullName: string; email: string; password: string; role: "lecturer" | "psychologist" }) {
+  createStaffUser(token: string, payload: { fullName: string; email: string; password: string; role: "lecturer" | "psychologist" | "psychiatrist" }) {
     return request<{ user: AdminUser }>("/admin/users", { method: "POST", body: JSON.stringify(payload) }, token);
   },
   articles() {

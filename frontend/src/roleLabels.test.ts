@@ -6,6 +6,7 @@ describe("dashboardTitle", () => {
     expect(dashboardTitle("admin")).toBe("Dashboard Admin");
     expect(dashboardTitle("lecturer")).toBe("Dashboard Dosen");
     expect(dashboardTitle("psychologist")).toBe("Dashboard Psikolog");
+    expect(dashboardTitle("psychiatrist")).toBe("Dashboard Psikiater");
     expect(dashboardTitle(undefined)).toBe("Dashboard Pasien");
   });
 });

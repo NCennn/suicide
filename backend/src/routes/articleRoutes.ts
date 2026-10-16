@@ -14,8 +14,8 @@ import {
 export const articleRoutes = Router();
 
 articleRoutes.get("/", asyncHandler(listPublishedArticlesController));
-articleRoutes.get("/mine", authenticate, authorize(["admin", "lecturer", "psychologist"]), asyncHandler(listMyArticlesController));
-articleRoutes.post("/", authenticate, authorize(["admin", "lecturer", "psychologist"]), asyncHandler(createArticleController));
-articleRoutes.patch("/:articleId", authenticate, authorize(["admin", "lecturer", "psychologist"]), asyncHandler(updateArticleController));
+articleRoutes.get("/mine", authenticate, authorize(["admin", "lecturer", "psychologist", "psychiatrist"]), asyncHandler(listMyArticlesController));
+articleRoutes.post("/", authenticate, authorize(["admin", "lecturer", "psychologist", "psychiatrist"]), asyncHandler(createArticleController));
+articleRoutes.patch("/:articleId", authenticate, authorize(["admin", "lecturer", "psychologist", "psychiatrist"]), asyncHandler(updateArticleController));
 articleRoutes.delete("/:articleId", authenticate, authorize(["admin"]), asyncHandler(deleteArticleController));
 articleRoutes.get("/:slug", asyncHandler(publishedArticleDetailController));

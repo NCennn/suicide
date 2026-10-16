@@ -14,7 +14,7 @@ const auth = useAuthStore();
 const title = computed(() => dashboardTitle(auth.user?.role));
 const role = computed(() => auth.user?.role ?? "");
 
-const isProfessional = computed(() => ["lecturer", "psychologist"].includes(role.value));
+const isProfessional = computed(() => ["lecturer", "psychologist", "psychiatrist"].includes(role.value));
 
 const actions = computed(() =>
   [
@@ -47,7 +47,7 @@ onMounted(async () => {
       const patients = active.filter((user) => user.role === "patient");
       stats.value = [
         { label: "Pasien aktif", value: patients.length },
-        { label: "Dosen dan psikolog aktif", value: active.filter((user) => ["lecturer", "psychologist"].includes(user.role)).length },
+        { label: "Profesional aktif", value: active.filter((user) => ["lecturer", "psychologist", "psychiatrist"].includes(user.role)).length },
         { label: "Penugasan aktif", value: assigned.size },
         { label: "Pasien belum didampingi", value: patients.filter((user) => !assigned.has(String(user.id))).length }
       ];

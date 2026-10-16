@@ -39,14 +39,16 @@ Ditetapkan pemilik proyek. Setiap laporan DASS-21 baru membuat satu `consultatio
 | Prediksi | Jalur (`track`) | Tahapan stepper |
 |---|---|---|
 | Tidak depresi, Depresi ringan | `lecturer_only` | Hasil skrining → Konsultasi dosen → Selesai |
-| Depresi sedang - berat | `lecturer_then_psychologist` | Hasil skrining → Konsultasi dosen → Rekomendasi dosen → Konsultasi psikolog → Selesai |
+| Depresi sedang - berat | `lecturer_then_psychologist` | Hasil skrining → Konsultasi dosen → Rekomendasi dosen → Konsultasi psikolog → Rekomendasi psikolog → Konsultasi psikiater → Selesai |
 
 - Pasien selalu ditugaskan otomatis ke dosen (paling sedikit penugasan aktif). Psikolog hanya ditugaskan saat dosen dengan assignment aktif memanggil `POST /care/consultations/:flowId/recommend-psychologist`, dan hanya untuk jalur `lecturer_then_psychologist` (jalur ringan ditolak 409). Jika belum ada psikolog aktif, rekomendasi ditolak 409 dan status tidak berubah.
 - `POST /care/consultations/:flowId/complete`: dosen menutup tahap dosen (pada jalur sedang-berat berarti "selesai tanpa rujukan"; tahap rujukan ditandai *tidak diperlukan*), psikolog menutup tahap psikolog. Transisi memakai update bersyarat pada status lama sehingga aksi bersamaan tidak ganda.
-- Pasien hanya dapat memulai chat dengan psikolog yang ditugaskan kepadanya.
+- Pasien hanya dapat memulai chat dengan psikolog/psikiater yang ditugaskan kepadanya.
+
+**Diperbarui 2026-10-14: tahap psikiater.** Role baru `psychiatrist` (Psikiater), dibuat admin seperti akun staf lain; aksesnya sama dengan psikolog (data pasien hanya lewat assignment aktif). Hanya psikolog internal yang ditugaskan dapat merujuk ke psikiater lewat `POST /care/consultations/:flowId/recommend-psychiatrist`, dan hanya saat status `with_psychologist` (status menjadi `with_psychiatrist`, kolom `psychiatrist_recommended_by/at`). Jika belum ada psikiater aktif, ditolak 409 `NO_PSYCHIATRIST_AVAILABLE`. Hanya profesional di tahap aktif (dosen, psikolog, psikiater) yang dapat menutup alur; pasien tidak dapat menutup sendiri. Alur boleh selesai di tahap mana pun bila pasien dinilai tidak memerlukan konsultasi lanjutan; tahap yang tidak dilalui ditandai *tidak diperlukan* di stepper. Nama track `lecturer_then_psychologist` dipertahankan agar data lama tidak perlu dimigrasi. Migration: `20261014000100-add-psychiatrist-stage.cjs`.
 - Laporan lama (sebelum migrasi) tidak punya alur dan tidak menampilkan stepper; tidak ada backfill.
 
-**WhatsApp orang tua.** Nomor WhatsApp orang tua/wali (`patient_profiles.parent_whatsapp`, digit berawalan kode negara) wajib saat registrasi dan sebelum memulai kuesioner (akun Google/lama diminta melengkapi di profil). Setiap perubahan status alur (dibuat, ke psikolog, selesai) menambah baris `whatsapp_outbox` dalam transaksi yang sama. Isi pesan menyebut nama pasien dan nama tahap ("Tahap saat ini: Konsultasi psikolog (tahap 4 dari 5)"), tanpa skor maupun label hasil skrining. Pemberitahuan ini ditampilkan di form registrasi dan profil.
+**WhatsApp orang tua.** Nomor WhatsApp orang tua/wali (`patient_profiles.parent_whatsapp`, digit berawalan kode negara) wajib saat registrasi dan sebelum memulai kuesioner (akun Google/lama diminta melengkapi di profil). Setiap perubahan status alur (dibuat, ke psikolog, ke psikiater, selesai) menambah baris `whatsapp_outbox` dalam transaksi yang sama. Isi pesan menyebut nama pasien dan nama tahap ("Tahap saat ini: Konsultasi psikolog (tahap 4 dari 7)"), tanpa skor maupun label hasil skrining. Pemberitahuan ini ditampilkan di form registrasi dan profil.
 
 Pengiriman dilakukan worker terpisah `whatsapp-worker/` (whatsapp-web.js, login scan QR) yang menarik antrean lewat `GET /whatsapp-outbox/pending` dan melapor lewat `POST /whatsapp-outbox/:id/result` dengan token bersama `WHATSAPP_WORKER_TOKEN`. Gagal dicoba ulang pada polling berikutnya hingga 5 kali lalu ditandai `failed`. Worker tidak memakai kredensial database.
 

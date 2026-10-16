@@ -3,7 +3,9 @@ import { HttpError } from "../errors/httpError.js";
 import { Assignment, Conversation, ConversationMember, Message, Notification, User, sequelize } from "../models/index.js";
 import { writeAudit } from "./auditService.js";
 
-const professionalRoles = ["lecturer", "psychologist"];
+const professionalRoles = ["lecturer", "psychologist", "psychiatrist"];
+// Psikolog dan psikiater hanya dapat dihubungi pasien setelah ada penugasan aktif (rujukan).
+const referralRoles = ["psychologist", "psychiatrist"];
 
 type CurrentUser = { id: string; role: string };
 
@@ -48,7 +50,7 @@ export async function createAssignment(assignedBy: string | null, patientId: str
   if (patientId === professionalId) throw new HttpError(400, "INVALID_ASSIGNMENT", "Patient and professional must differ");
   const [patient, professional] = await Promise.all([User.findByPk(patientId), User.findByPk(professionalId)]);
   if (!patient || patient.role !== "patient") throw new HttpError(400, "INVALID_ASSIGNMENT", "Patient account is invalid");
-  if (!professional || !["lecturer", "psychologist"].includes(professional.role)) {
+  if (!professional || !professionalRoles.includes(professional.role)) {
     throw new HttpError(400, "INVALID_ASSIGNMENT", "Professional account is invalid");
   }
 
@@ -78,7 +80,7 @@ export async function createAssignment(assignedBy: string | null, patientId: str
 
 // Menugaskan pasien ke profesional dengan peran sesuai prediksi, memilih yang penugasan aktifnya paling sedikit.
 // Penugasan yang sudah ada tidak ditutup; admin yang memutuskan.
-export async function autoAssignByRole(patientId: string, role: "lecturer" | "psychologist", reason: string) {
+export async function autoAssignByRole(patientId: string, role: "lecturer" | "psychologist" | "psychiatrist", reason: string) {
   const active = await Assignment.findAll({
     where: { patientId, status: "active" },
     include: [{ model: User, as: "professional", attributes: ["role"] }]
@@ -131,7 +133,7 @@ function nameMatches(fullName: string, search?: string) {
   return !search || fullName.toLocaleLowerCase("id-ID").includes(search.toLocaleLowerCase("id-ID"));
 }
 
-// Kontak yang boleh dihubungi: pasien -> semua dosen aktif + psikolog yang ditugaskan (setelah rekomendasi dosen);
+// Kontak yang boleh dihubungi: pasien -> semua dosen aktif + psikolog/psikiater yang ditugaskan (setelah rujukan);
 // profesional -> pasien yang ditugaskan.
 export async function listContacts(user: CurrentUser, search?: string) {
   let contacts: User[] = [];
@@ -140,7 +142,7 @@ export async function listContacts(user: CurrentUser, search?: string) {
     contacts = await User.findAll({
       where: {
         status: "active",
-        [Op.or]: [{ role: "lecturer" }, { role: "psychologist", id: { [Op.in]: assigned.map((assignment) => assignment.professionalId) } }]
+        [Op.or]: [{ role: "lecturer" }, { role: { [Op.in]: referralRoles }, id: { [Op.in]: assigned.map((assignment) => assignment.professionalId) } }]
       },
       attributes: ["id", "fullName", "role"],
       order: [["fullName", "ASC"]]
@@ -170,7 +172,7 @@ export async function startConversation(user: CurrentUser, participantId: string
 
   if (user.role === "patient") {
     if (!professionalRoles.includes(participant.role)) throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
-    if (participant.role === "psychologist" && !(await hasActiveAssignment(user.id, participantId))) {
+    if (referralRoles.includes(participant.role) && !(await hasActiveAssignment(user.id, participantId))) {
       throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
     }
   } else if (professionalRoles.includes(user.role)) {

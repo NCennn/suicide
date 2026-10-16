@@ -5,6 +5,7 @@ const users = [
   ["admin@kalbu.test", "Admin Demo", "admin"],
   ["lecturer@kalbu.test", "Dosen Demo", "lecturer"],
   ["psychologist@kalbu.test", "Psikolog Demo", "psychologist"],
+  ["psychiatrist@kalbu.test", "Psikiater Demo", "psychiatrist"],
   ["patient@kalbu.test", "Pasien Demo", "patient"]
 ];
 

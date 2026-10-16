@@ -86,26 +86,39 @@ async function saveNote() {
 }
 
 // Aksi tahap hanya untuk profesional di tahap aktif; server tetap memvalidasi ulang.
-function canRecommend(consultation: Consultation) {
-  return auth.user?.role === "lecturer" && consultation.track === "lecturer_then_psychologist" && consultation.status === "with_lecturer";
+// Rujukan berjenjang: dosen -> psikolog (hanya hasil sedang-berat), psikolog -> psikiater.
+function nextStage(consultation: Consultation): "psikolog" | "psikiater" | null {
+  if (auth.user?.role === "lecturer" && consultation.track === "lecturer_then_psychologist" && consultation.status === "with_lecturer") return "psikolog";
+  if (auth.user?.role === "psychologist" && consultation.status === "with_psychologist") return "psikiater";
+  return null;
 }
 
+function canRecommend(consultation: Consultation) {
+  return nextStage(consultation) !== null;
+}
+
+const stageByRole: Partial<Record<string, Consultation["status"]>> = {
+  lecturer: "with_lecturer",
+  psychologist: "with_psychologist",
+  psychiatrist: "with_psychiatrist"
+};
+
 function canComplete(consultation: Consultation) {
-  const stage = auth.user?.role === "lecturer" ? "with_lecturer" : "with_psychologist";
-  return consultation.status === stage;
+  return consultation.status === stageByRole[auth.user?.role ?? ""];
 }
 
 async function advance(consultation: Consultation, action: "recommend" | "complete") {
   if (!auth.token) return;
   const question =
     action === "recommend"
-      ? "Rekomendasikan pasien ini ke psikolog? Pasien dan orang tua/wali akan diberi tahu."
-      : "Tandai tahap konsultasi ini selesai? Pasien dan orang tua/wali akan diberi tahu.";
+      ? `Rekomendasikan pasien ini ke ${nextStage(consultation)}? Pasien dan orang tua/wali akan diberi tahu.`
+      : "Tandai konsultasi selesai? Alur berakhir di tahap ini (tidak dirujuk lebih lanjut). Pasien dan orang tua/wali akan diberi tahu.";
   if (!window.confirm(question)) return;
   saving.value = true;
   actionError.value = null;
   try {
-    if (action === "recommend") await api.recommendPsychologist(auth.token, consultation.id);
+    if (action === "recommend" && nextStage(consultation) === "psikiater") await api.recommendPsychiatrist(auth.token, consultation.id);
+    else if (action === "recommend") await api.recommendPsychologist(auth.token, consultation.id);
     else await api.completeConsultation(auth.token, consultation.id);
     await load();
   } catch (caught) {
@@ -183,7 +196,7 @@ onMounted(load);
                 :disabled="saving"
                 @click="advance(report.consultation, 'recommend')"
               >
-                Rekomendasikan ke psikolog
+                Rekomendasikan ke {{ nextStage(report.consultation) }}
               </button>
               <button
                 v-if="canComplete(report.consultation)"

@@ -115,4 +115,20 @@
   .badge {
     @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-label-sm;
   }
+
+  /* Sorot singkat saat pertanyaan rekaman berganti; dimatikan oleh aturan reduced-motion di atas. */
+  .question-highlight {
+    animation: question-highlight 1.2s ease-out;
+  }
+}
+
+@keyframes question-highlight {
+  0% {
+    transform: scale(1.04);
+    box-shadow: 0 0 0 12px rgb(181 68 255 / 0.55);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 4px rgb(181 68 255 / 0.35);
+  }
 }

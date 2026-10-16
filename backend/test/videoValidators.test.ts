@@ -9,8 +9,34 @@ describe("video metadata validator", () => {
       durationMs: 1200,
       byteSize: 2048,
       transcript: null,
-      transcriptEngine: null
+      transcriptEngine: null,
+      questionSetVersion: null,
+      questionTimeline: null
     });
+  });
+
+  it("accepts a question timeline together with its version and strips extra fields", () => {
+    const base = { mimeType: "video/webm", durationMs: 5000, byteSize: 2048, questionSetVersion: "kalbu-video-questions-v1" };
+    expect(
+      validateRecordedVideoInput({ ...base, questionTimeline: [{ index: 0, shownAtMs: 0, text: "x" }, { index: 1, shownAtMs: 4000 }] })
+    ).toMatchObject({ questionSetVersion: "kalbu-video-questions-v1", questionTimeline: [{ index: 0, shownAtMs: 0 }, { index: 1, shownAtMs: 4000 }] });
+  });
+
+  it("rejects inconsistent question timelines", () => {
+    const base = { mimeType: "video/webm", durationMs: 5000, byteSize: 2048, questionSetVersion: "v1" };
+    const bad = [
+      [{ index: 0, shownAtMs: 3000 }, { index: 1, shownAtMs: 1000 }], // waktu mundur
+      [{ index: 0, shownAtMs: 0 }, { index: 0, shownAtMs: 1000 }], // index ganda
+      [{ index: 0, shownAtMs: 6000 }], // melewati durasi
+      [{ index: -1, shownAtMs: 0 }],
+      [],
+      "0:0"
+    ];
+    for (const questionTimeline of bad) expect(() => validateRecordedVideoInput({ ...base, questionTimeline })).toThrow(HttpError);
+    expect(() => validateRecordedVideoInput({ ...base, questionTimeline: undefined })).toThrow(HttpError);
+    expect(() =>
+      validateRecordedVideoInput({ mimeType: "video/webm", durationMs: 5000, byteSize: 1, questionTimeline: [{ index: 0, shownAtMs: 0 }] })
+    ).toThrow(HttpError);
   });
 
   it("accepts an optional transcript and its engine", () => {

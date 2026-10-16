@@ -59,6 +59,7 @@ Seeder membuat akun demo non-pribadi dengan password `ChangeMe123!`:
 - `admin@kalbu.test`
 - `lecturer@kalbu.test`
 - `psychologist@kalbu.test`
+- `psychiatrist@kalbu.test`
 - `patient@kalbu.test`
 
 ## API Awal
@@ -87,7 +88,8 @@ Semua endpoint memakai prefix `/api/v1`.
 - `GET /api/v1/collaboration/conversations` — conversation yang diikuti pengguna.
 - `GET/POST /api/v1/collaboration/conversations/:conversationId/messages` — baca/kirim pesan anggota conversation.
 - `POST /api/v1/care/consultations/:flowId/recommend-psychologist` — dosen yang ditugaskan merujuk pasien sedang-berat ke psikolog.
-- `POST /api/v1/care/consultations/:flowId/complete` — profesional di tahap aktif menutup tahapnya.
+- `POST /api/v1/care/consultations/:flowId/recommend-psychiatrist` — psikolog yang ditugaskan merujuk pasien ke psikiater.
+- `POST /api/v1/care/consultations/:flowId/complete` — profesional di tahap aktif (dosen/psikolog/psikiater) menutup alur.
 - `GET /api/v1/whatsapp-outbox/pending`, `POST /api/v1/whatsapp-outbox/:id/result` — khusus worker WhatsApp (token `WHATSAPP_WORKER_TOKEN`), lihat `Docs/04-chat-penugasan-dan-dashboard.md`.
 
 Token dikirim dengan header:

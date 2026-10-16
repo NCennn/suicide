@@ -24,7 +24,7 @@ const router = useRouter();
 const route = useRoute();
 // Editor artikel memakai layar penuh tanpa header/footer aplikasi.
 const fullscreen = computed(() => route.meta.fullscreen === true);
-const isEditor = computed(() => ["admin", "lecturer", "psychologist"].includes(auth.user?.role ?? ""));
+const isEditor = computed(() => ["admin", "lecturer", "psychologist", "psychiatrist"].includes(auth.user?.role ?? ""));
 
 async function logout() {
   await auth.logout();
@@ -46,6 +46,7 @@ const tabs = computed(() => {
       return [home, { to: "/questionnaire", label: "Kuesioner", icon: RiFileList3Line }, { to: "/hasil", label: "Hasil", icon: RiBarChartBoxLine }, { to: "/chat", label: "Chat", icon: RiChat3Line }, profile];
     case "lecturer":
     case "psychologist":
+    case "psychiatrist":
       return [home, { to: "/pasien", label: "Pasien", icon: RiUserHeartLine }, { to: "/chat", label: "Chat", icon: RiChat3Line }, manageArticles, profile];
     case "admin":
       return [home, { to: "/pengguna", label: "Pengguna", icon: RiUserStarLine }, { to: "/penugasan", label: "Penugasan", icon: RiTeamLine }, manageArticles, profile];

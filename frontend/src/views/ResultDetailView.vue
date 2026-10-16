@@ -73,7 +73,7 @@ onMounted(async () => {
         <p class="mt-1 text-body-md text-neutral-600">
           {{
             report.consultation.track === "lecturer_then_psychologist"
-              ? "Kamu didampingi dosen terlebih dahulu. Jika dosen merekomendasikan, kamu akan diteruskan ke psikolog."
+              ? "Kamu didampingi dosen terlebih dahulu. Jika diperlukan, dosen dapat meneruskan ke psikolog, lalu psikolog ke psikiater. Konsultasi dapat selesai di tahap mana pun."
               : "Kamu akan didampingi oleh dosen pendamping."
           }}
         </p>

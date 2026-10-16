@@ -8,6 +8,7 @@ Kalbu adalah aplikasi web skrining awal kondisi psikologis mahasiswa melalui kue
 ## Peran
 - Pasien/mahasiswa: registrasi, profil, consent, kuesioner, rekaman video, laporan milik sendiri, chat dengan dosen/psikolog mana pun yang aktif (keputusan 2026-10-12).
 - Psikolog: melihat pasien/laporan sesuai assignment aktif, berkomunikasi, dan mencatat hasil pendampingan.
+- Psikiater (2026-10-14): akses sama dengan psikolog; menerima rujukan dari psikolog internal pada alur depresi sedang-berat (lihat Docs/04).
 - Dosen: melihat data sesuai kewenangan/assignment.
 - Admin: mengelola akun dan konfigurasi dengan prinsip akses minimum.
 

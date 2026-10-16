@@ -3,9 +3,10 @@ import { sequelize } from "../config/database.js";
 import { QuestionnaireReport } from "./questionnaireReport.js";
 import { User } from "./user.js";
 
+// "lecturer_then_psychologist" juga mencakup rujukan lanjutan ke psikiater (nama dipertahankan agar data lama tidak perlu dimigrasi).
 export const consultationTracks = ["lecturer_only", "lecturer_then_psychologist"] as const;
 export type ConsultationTrack = (typeof consultationTracks)[number];
-export const consultationStatuses = ["with_lecturer", "with_psychologist", "completed"] as const;
+export const consultationStatuses = ["with_lecturer", "with_psychologist", "with_psychiatrist", "completed"] as const;
 export type ConsultationStatus = (typeof consultationStatuses)[number];
 
 export class ConsultationFlow extends Model<InferAttributes<ConsultationFlow>, InferCreationAttributes<ConsultationFlow>> {
@@ -16,6 +17,8 @@ export class ConsultationFlow extends Model<InferAttributes<ConsultationFlow>, I
   declare status: CreationOptional<ConsultationStatus>;
   declare recommendedBy: CreationOptional<number | null>;
   declare recommendedAt: CreationOptional<Date | null>;
+  declare psychiatristRecommendedBy: CreationOptional<number | null>;
+  declare psychiatristRecommendedAt: CreationOptional<Date | null>;
   declare completedBy: CreationOptional<number | null>;
   declare completedAt: CreationOptional<Date | null>;
   declare createdAt: CreationOptional<Date>;
@@ -31,6 +34,8 @@ ConsultationFlow.init(
     status: { type: DataTypes.ENUM(...consultationStatuses), allowNull: false, defaultValue: "with_lecturer" },
     recommendedBy: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true, field: "recommended_by" },
     recommendedAt: { type: DataTypes.DATE, allowNull: true, field: "recommended_at" },
+    psychiatristRecommendedBy: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true, field: "psychiatrist_recommended_by" },
+    psychiatristRecommendedAt: { type: DataTypes.DATE, allowNull: true, field: "psychiatrist_recommended_at" },
     completedBy: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true, field: "completed_by" },
     completedAt: { type: DataTypes.DATE, allowNull: true, field: "completed_at" },
     createdAt: { type: DataTypes.DATE, field: "created_at" },

@@ -4,7 +4,7 @@ import { ok } from "../utils/apiResponse.js";
 import { validateFollowUpInput } from "../validators/careValidators.js";
 import { requireId } from "../validators/collaborationValidators.js";
 import { createFollowUp, getPatientRecord, listMyPatients, updateFollowUp } from "../services/careService.js";
-import { completeConsultation, recommendPsychologist } from "../services/consultationFlowService.js";
+import { completeConsultation, recommendPsychiatrist, recommendPsychologist } from "../services/consultationFlowService.js";
 
 function requireUser(req: Request) {
   if (!req.user) throw new HttpError(401, "UNAUTHENTICATED", "Authentication is required");
@@ -31,6 +31,10 @@ export async function updateFollowUpController(req: Request, res: Response) {
 
 export async function recommendPsychologistController(req: Request, res: Response) {
   res.json(ok({ consultation: await recommendPsychologist(requireUser(req), requireId(req.params.flowId, "flowId")) }));
+}
+
+export async function recommendPsychiatristController(req: Request, res: Response) {
+  res.json(ok({ consultation: await recommendPsychiatrist(requireUser(req), requireId(req.params.flowId, "flowId")) }));
 }
 
 export async function completeConsultationController(req: Request, res: Response) {

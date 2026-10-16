@@ -30,11 +30,11 @@ export const router = createRouter({
     { path: "/", component: LandingView },
     { path: "/edukasi", component: ArticlesView },
     { path: "/edukasi/:slug", component: ArticleDetailView },
-    { path: "/kelola-artikel", component: ManageArticlesView, meta: { requiresAuth: true, roles: ["admin", "lecturer", "psychologist"] } },
+    { path: "/kelola-artikel", component: ManageArticlesView, meta: { requiresAuth: true, roles: ["admin", "lecturer", "psychologist", "psychiatrist"] } },
     {
       path: "/kelola-artikel/:id(\\d+|baru)",
       component: ArticleEditorView,
-      meta: { requiresAuth: true, roles: ["admin", "lecturer", "psychologist"], fullscreen: true }
+      meta: { requiresAuth: true, roles: ["admin", "lecturer", "psychologist", "psychiatrist"], fullscreen: true }
     },
     { path: "/login", component: LoginView, meta: { guestOnly: true } },
     { path: "/register", component: RegisterView, meta: { guestOnly: true } },
@@ -46,8 +46,8 @@ export const router = createRouter({
     { path: "/profil", component: ProfileView, meta: { requiresAuth: true } },
     { path: "/chat", component: ChatView, meta: { requiresAuth: true } },
     { path: "/collaboration", redirect: "/chat" },
-    { path: "/pasien", component: PatientsView, meta: { requiresAuth: true, roles: ["lecturer", "psychologist"] } },
-    { path: "/pasien/:id", component: PatientDetailView, meta: { requiresAuth: true, roles: ["lecturer", "psychologist"] } },
+    { path: "/pasien", component: PatientsView, meta: { requiresAuth: true, roles: ["lecturer", "psychologist", "psychiatrist"] } },
+    { path: "/pasien/:id", component: PatientDetailView, meta: { requiresAuth: true, roles: ["lecturer", "psychologist", "psychiatrist"] } },
     { path: "/penugasan", component: AssignmentsView, meta: { requiresAuth: true, roles: ["admin"] } },
     { path: "/pengguna", component: AdminUsersView, meta: { requiresAuth: true, roles: ["admin"] } }
   ]

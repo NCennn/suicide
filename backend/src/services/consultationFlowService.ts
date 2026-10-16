@@ -20,22 +20,42 @@ export type StepState = "done" | "current" | "upcoming" | "skipped";
 // Tahapan alur konsultasi; dipakai stepper dan pesan WhatsApp ke orang tua.
 export const consultationSteps: Record<ConsultationTrack, string[]> = {
   lecturer_only: ["Hasil skrining", "Konsultasi dosen", "Selesai"],
-  lecturer_then_psychologist: ["Hasil skrining", "Konsultasi dosen", "Rekomendasi dosen", "Konsultasi psikolog", "Selesai"]
+  lecturer_then_psychologist: [
+    "Hasil skrining",
+    "Konsultasi dosen",
+    "Rekomendasi dosen",
+    "Konsultasi psikolog",
+    "Rekomendasi psikolog",
+    "Konsultasi psikiater",
+    "Selesai"
+  ]
+};
+
+const stageSteps: Record<Exclude<ConsultationStatus, "completed">, string> = {
+  with_lecturer: "Konsultasi dosen",
+  with_psychologist: "Konsultasi psikolog",
+  with_psychiatrist: "Konsultasi psikiater"
 };
 
 export function currentStepIndex(track: ConsultationTrack, status: ConsultationStatus): number {
   const steps = consultationSteps[track];
   if (status === "completed") return steps.length - 1;
-  return steps.indexOf(status === "with_psychologist" ? "Konsultasi psikolog" : "Konsultasi dosen");
+  return steps.indexOf(stageSteps[status]);
 }
 
-export function stepStates(flow: Pick<ConsultationFlow, "track" | "status" | "recommendedAt">): Array<{ label: string; state: StepState }> {
+type StepFlow = Pick<ConsultationFlow, "track" | "status" | "recommendedAt"> & { psychiatristRecommendedAt?: Date | null };
+
+export function stepStates(flow: StepFlow): Array<{ label: string; state: StepState }> {
+  const steps = consultationSteps[flow.track];
   const current = currentStepIndex(flow.track, flow.status);
-  // Dosen menutup alur tanpa merujuk: tahap rujukan dan psikolog dilewati.
-  const skippedReferral = flow.status === "completed" && flow.track === "lecturer_then_psychologist" && !flow.recommendedAt;
-  return consultationSteps[flow.track].map((label, index) => {
-    if (skippedReferral && (label === "Rekomendasi dosen" || label === "Konsultasi psikolog")) return { label, state: "skipped" };
-    if (flow.status === "completed" || index < current) return { label, state: "done" };
+  // Alur ditutup sebelum rujukan berikutnya: tahap setelah konsultasi terakhir dilewati.
+  const lastReached =
+    flow.track === "lecturer_only" || flow.psychiatristRecommendedAt
+      ? steps.length - 2
+      : steps.indexOf(flow.recommendedAt ? "Konsultasi psikolog" : "Konsultasi dosen");
+  return steps.map((label, index) => {
+    if (flow.status === "completed") return { label, state: index > lastReached && index < steps.length - 1 ? "skipped" : "done" };
+    if (index < current) return { label, state: "done" };
     return { label, state: index === current ? "current" : "upcoming" };
   });
 }
@@ -58,6 +78,7 @@ export function presentConsultation(flow: ConsultationFlow) {
     status: flow.status,
     steps: stepStates(flow),
     recommendedAt: flow.recommendedAt ?? null,
+    psychiatristRecommendedAt: flow.psychiatristRecommendedAt ?? null,
     completedAt: flow.completedAt ?? null,
     updatedAt: flow.updatedAt
   };
@@ -117,6 +138,19 @@ async function transition(flow: ConsultationFlow, from: ConsultationStatus, chan
   return flow;
 }
 
+// Menugaskan profesional tahap berikutnya; null dari autoAssignByRole juga berarti pasien sudah punya profesional aktif dengan peran itu.
+async function assignNextStage(patientId: number, role: "psychologist" | "psychiatrist", reason: string) {
+  if (await autoAssignByRole(String(patientId), role, reason)) return;
+  const existing = await Assignment.findOne({
+    where: { patientId, status: "active" },
+    include: [{ model: User, as: "professional", attributes: ["role"], where: { role } }]
+  });
+  if (!existing) {
+    const code = role === "psychologist" ? "NO_PSYCHOLOGIST_AVAILABLE" : "NO_PSYCHIATRIST_AVAILABLE";
+    throw new HttpError(409, code, `No ${role} is available yet`);
+  }
+}
+
 export async function recommendPsychologist(professional: Professional, flowId: string) {
   if (professional.role !== "lecturer") throw new HttpError(403, "FORBIDDEN", "Only lecturers can recommend a psychologist");
   const flow = await requireFlowForProfessional(professional, flowId);
@@ -125,25 +159,37 @@ export async function recommendPsychologist(professional: Professional, flowId: 
   }
   if (flow.status !== "with_lecturer") throw new HttpError(409, "CONSULTATION_STATUS_CHANGED", "Consultation status has already changed");
 
-  const assigned = await autoAssignByRole(String(flow.patientId), "psychologist", "Rekomendasi dosen pendamping");
-  if (!assigned) {
-    // null juga berarti pasien sudah punya psikolog aktif; selain itu tidak ada psikolog yang tersedia.
-    const existing = await Assignment.findOne({
-      where: { patientId: flow.patientId, status: "active" },
-      include: [{ model: User, as: "professional", attributes: ["role"], where: { role: "psychologist" } }]
-    });
-    if (!existing) throw new HttpError(409, "NO_PSYCHOLOGIST_AVAILABLE", "No psychologist is available yet");
-  }
-
+  await assignNextStage(flow.patientId, "psychologist", "Rekomendasi dosen pendamping");
   await transition(flow, "with_lecturer", { status: "with_psychologist", recommendedBy: Number(professional.id), recommendedAt: new Date() });
   await writeAudit({ actorUserId: professional.id, action: "consultation.psychologist_recommended", targetType: "consultation_flow", targetId: String(flow.id) });
   return presentConsultation(flow);
 }
 
+// Hanya psikolog internal yang dapat merujuk ke psikiater, dan hanya setelah tahap psikolog berjalan.
+export async function recommendPsychiatrist(professional: Professional, flowId: string) {
+  if (professional.role !== "psychologist") throw new HttpError(403, "FORBIDDEN", "Only psychologists can recommend a psychiatrist");
+  const flow = await requireFlowForProfessional(professional, flowId);
+  if (flow.status !== "with_psychologist") throw new HttpError(409, "CONSULTATION_STATUS_CHANGED", "Consultation status has already changed");
+
+  await assignNextStage(flow.patientId, "psychiatrist", "Rekomendasi psikolog pendamping");
+  await transition(flow, "with_psychologist", {
+    status: "with_psychiatrist",
+    psychiatristRecommendedBy: Number(professional.id),
+    psychiatristRecommendedAt: new Date()
+  });
+  await writeAudit({ actorUserId: professional.id, action: "consultation.psychiatrist_recommended", targetType: "consultation_flow", targetId: String(flow.id) });
+  return presentConsultation(flow);
+}
+
 export async function completeConsultation(professional: Professional, flowId: string) {
   const flow = await requireFlowForProfessional(professional, flowId);
-  const from: ConsultationStatus | null =
-    professional.role === "lecturer" ? "with_lecturer" : professional.role === "psychologist" ? "with_psychologist" : null;
+  // Profesional di tahap aktif boleh menutup alur kapan saja (pasien dinilai tidak perlu konsultasi lanjutan).
+  const stageByRole: Record<string, ConsultationStatus> = {
+    lecturer: "with_lecturer",
+    psychologist: "with_psychologist",
+    psychiatrist: "with_psychiatrist"
+  };
+  const from: ConsultationStatus | null = stageByRole[professional.role] ?? null;
   if (!from || flow.status !== from) {
     throw new HttpError(409, "CONSULTATION_STATUS_CHANGED", "This consultation is not at your stage");
   }

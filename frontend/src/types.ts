@@ -1,4 +1,4 @@
-export type Role = "patient" | "lecturer" | "psychologist" | "admin";
+export type Role = "patient" | "lecturer" | "psychologist" | "psychiatrist" | "admin";
 
 export type SafeUser = {
   id: string;
@@ -64,9 +64,10 @@ export type ConsultationStepState = "done" | "current" | "upcoming" | "skipped";
 export type Consultation = {
   id: string;
   track: ConsultationTrack;
-  status: "with_lecturer" | "with_psychologist" | "completed";
+  status: "with_lecturer" | "with_psychologist" | "with_psychiatrist" | "completed";
   steps: Array<{ label: string; state: ConsultationStepState }>;
   recommendedAt: string | null;
+  psychiatristRecommendedAt: string | null;
   completedAt: string | null;
   updatedAt: string;
 };

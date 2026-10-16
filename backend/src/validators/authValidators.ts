@@ -67,13 +67,13 @@ export function validateLoginInput(body: unknown): LoginInput {
   return { email, password };
 }
 
-export type StaffInput = RegisterInput & { role: "lecturer" | "psychologist" };
+export type StaffInput = RegisterInput & { role: "lecturer" | "psychologist" | "psychiatrist" };
 
 export function validateStaffInput(body: unknown): StaffInput {
   const base = validateAccountInput(body);
   const role = (body as Record<string, unknown>).role;
-  if (role !== "lecturer" && role !== "psychologist") {
-    throw new HttpError(400, "VALIDATION_ERROR", "role must be lecturer or psychologist");
+  if (role !== "lecturer" && role !== "psychologist" && role !== "psychiatrist") {
+    throw new HttpError(400, "VALIDATION_ERROR", "role must be lecturer, psychologist, or psychiatrist");
   }
   return { email: base.email, password: base.password, fullName: base.fullName, role };
 }
