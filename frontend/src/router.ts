@@ -8,6 +8,7 @@ import VideoView from "./views/VideoView.vue";
 import ChatView from "./views/ChatView.vue";
 import ResultsView from "./views/ResultsView.vue";
 import ResultDetailView from "./views/ResultDetailView.vue";
+import VideoResultView from "./views/VideoResultView.vue";
 import ProfileView from "./views/ProfileView.vue";
 import PatientsView from "./views/PatientsView.vue";
 import PatientDetailView from "./views/PatientDetailView.vue";
@@ -43,6 +44,7 @@ export const router = createRouter({
     { path: "/video", component: VideoView, meta: { requiresAuth: true, roles: ["patient"] } },
     { path: "/hasil", component: ResultsView, meta: { requiresAuth: true, roles: ["patient"] } },
     { path: "/hasil/:id", component: ResultDetailView, meta: { requiresAuth: true, roles: ["patient"] } },
+    { path: "/hasil/video/:id", component: VideoResultView, meta: { requiresAuth: true, roles: ["patient"] } },
     { path: "/profil", component: ProfileView, meta: { requiresAuth: true } },
     { path: "/chat", component: ChatView, meta: { requiresAuth: true } },
     { path: "/collaboration", redirect: "/chat" },

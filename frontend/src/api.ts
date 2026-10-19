@@ -15,7 +15,10 @@ import type {
   QuestionnaireReport,
   QuestionnaireVersion,
   SafeUser,
-  VideoSession
+  VideoScreening,
+  VideoSession,
+  VideoSessionDetail,
+  ExpressionSummary
 } from "./types";
 
 const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4000/api/v1";
@@ -128,6 +131,7 @@ export const api = {
     transcriptEngine: TranscriptEngine | null;
     questionSetVersion: string | null;
     questionTimeline: { index: number; shownAtMs: number }[] | null;
+    expressionSummary: ExpressionSummary | null;
   }) {
     return request<{ session: VideoSession }>(
       `/videos/sessions/${sessionId}/recorded`,
@@ -141,6 +145,21 @@ export const api = {
       { method: "PUT", body: media, headers: { "content-type": media.type || "video/webm" } },
       token
     );
+  },
+  myVideoSessions(token: string) {
+    return request<{ sessions: VideoSession[] }>("/videos/sessions", {}, token);
+  },
+  myVideoSession(token: string, sessionId: string) {
+    return request<{ session: VideoSessionDetail }>(`/videos/sessions/${sessionId}`, {}, token);
+  },
+  // Video diambil sebagai blob karena <video src> tidak bisa mengirim header Authorization.
+  async videoMedia(token: string, sessionId: string) {
+    const response = await fetch(`${baseUrl}/videos/sessions/${sessionId}/media`, { headers: { authorization: `Bearer ${token}` } });
+    if (!response.ok) throw new Error("Video tidak dapat dimuat.");
+    return response.blob();
+  },
+  screenVideo(token: string, sessionId: string) {
+    return request<{ screening: VideoScreening }>(`/videos/sessions/${sessionId}/screening`, { method: "POST" }, token);
   },
   assignments(token: string) {
     return request<{ assignments: Assignment[] }>("/collaboration/assignments", {}, token);

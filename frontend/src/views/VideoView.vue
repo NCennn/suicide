@@ -2,12 +2,17 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { RiArrowRightLine, RiCheckLine, RiRecordCircleFill, RiStopCircleLine, RiVideoOnLine } from "@remixicon/vue";
 import AppAlert from "../components/AppAlert.vue";
+import ScreeningLoading from "../components/ScreeningLoading.vue";
 import { useAuthStore } from "../stores/auth";
+import { RouterLink, useRouter } from "vue-router";
 import { api } from "../api";
+import type { ExpressionSummary } from "../types";
 import { chooseEngine, startTranscriber, type TranscriptEngine, type Transcriber } from "../speech";
 import { videoQuestionSet } from "../videoQuestions";
+import type { Expression } from "../expression";
 
 const auth = useAuthStore();
+const router = useRouter();
 const preview = ref<HTMLVideoElement | null>(null);
 const stage = ref<HTMLElement | null>(null);
 const fab = ref<HTMLButtonElement | null>(null);
@@ -22,6 +27,13 @@ const recording = ref(false);
 const error = ref<string | null>(null);
 const message = ref<string | null>(null);
 const localVideoUrl = ref<string | null>(null);
+// Uji coba model lokal; nyalakan bersama SCREENING_DATASET_DIR di backend. Jangan aktifkan di produksi.
+const screeningEnabled = import.meta.env.VITE_SCREENING_ENABLED === "true";
+const savedSessionId = ref<string | null>(null);
+const screeningRunning = ref(false);
+const expression = ref<Expression | null>(null);
+let stopExpression: (() => void) | null = null;
+let expressionCounts: ExpressionSummary = {};
 let transcriber: Transcriber | null = null;
 const engine = ref<TranscriptEngine | null>(null);
 const transcript = ref("");
@@ -41,6 +53,9 @@ const captionTail = computed(() => {
 });
 
 function stopStream() {
+  stopExpression?.();
+  stopExpression = null;
+  expression.value = null;
   stream.value?.getTracks().forEach((track) => track.stop());
   stream.value = null;
   if (preview.value) preview.value.srcObject = null;
@@ -75,6 +90,23 @@ async function start() {
     const camera = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
     stream.value = camera;
     if (preview.value) preview.value.srcObject = camera;
+    expressionCounts = {};
+    if (screeningEnabled && preview.value) {
+      const video = preview.value;
+      // Impor dinamis: bundle mediapipe (~12 MB wasm) hanya dimuat saat fitur eksperimen aktif.
+      import("../expression")
+        .then(({ startExpressionDetector }) =>
+          startExpressionDetector(video, (e) => {
+            expression.value = e;
+            // Hanya dihitung selama merekam; kamera sudah aktif sebelum MediaRecorder mulai.
+            if (!recording.value) return;
+            const key = e ?? "Tidak terdeteksi";
+            expressionCounts[key] = (expressionCounts[key] ?? 0) + 1;
+          })
+        )
+        .then((stop) => (stream.value ? (stopExpression = stop) : stop()))
+        .catch((caught) => console.warn("expression detector unavailable", caught));
+    }
     await api.grantVideoConsent(auth.token);
     const result = await api.startVideoSession(auth.token);
     sessionId.value = result.session.id;
@@ -134,11 +166,29 @@ async function finish() {
       transcript: transcript.value,
       transcriptEngine: transcript.value ? engine.value : null,
       questionSetVersion: questionTimeline.value.length ? videoQuestionSet.version : null,
-      questionTimeline: questionTimeline.value.length ? questionTimeline.value : null
+      questionTimeline: questionTimeline.value.length ? questionTimeline.value : null,
+      expressionSummary: Object.keys(expressionCounts).length ? expressionCounts : null
     });
-    message.value = "Rekaman tersimpan di storage privat lokal. Inferensi AI belum dijalankan.";
+    savedSessionId.value = currentSessionId;
+    message.value = "Rekaman tersimpan di storage privat lokal.";
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Metadata rekaman gagal disimpan.";
+    return;
+  }
+  if (screeningEnabled) await runScreening();
+}
+
+async function runScreening() {
+  if (!savedSessionId.value || !auth.token) return;
+  screeningRunning.value = true;
+  error.value = null;
+  try {
+    await api.screenVideo(auth.token, savedSessionId.value);
+    await router.push(`/hasil/video/${savedSessionId.value}`);
+  } catch (caught) {
+    error.value = caught instanceof Error ? caught.message : "Model skrining gagal dijalankan.";
+  } finally {
+    screeningRunning.value = false;
   }
 }
 
@@ -198,6 +248,10 @@ onBeforeUnmount(() => {
           <p class="badge bg-white text-neutral-950" role="status">
             <RiRecordCircleFill class="h-4 w-4 text-danger" aria-hidden="true" />Merekam · Pertanyaan {{ questionIndex + 1 }}/{{ questions.length }}
             <span v-if="engine" class="text-neutral-500">· transkrip {{ engine === "on-device" ? "di perangkat" : "cloud" }}</span>
+          </p>
+          <!-- Tanpa aria-live: label berganti beberapa kali per detik dan akan membanjiri pembaca layar. -->
+          <p v-if="screeningEnabled" class="badge bg-black/70 text-white">
+            Ekspresi (eksperimen): {{ expression === "Marah" ? "Marah/Kesal" : expression ?? "wajah tidak terdeteksi" }}
           </p>
           <button class="btn-outline" type="button" @click="stop"><RiStopCircleLine aria-hidden="true" />Hentikan</button>
         </div>
@@ -270,5 +324,12 @@ onBeforeUnmount(() => {
       <p v-if="transcript" class="mt-2 whitespace-pre-line rounded-surface bg-neutral-light p-4 text-body-lg text-neutral-800">{{ transcript }}</p>
       <p v-else class="mt-2 text-body-md text-neutral-500">Tidak ada ucapan yang tertangkap.</p>
     </section>
+
+    <div v-if="savedSessionId && !screeningRunning" class="mt-6 flex flex-wrap gap-3">
+      <RouterLink :to="`/hasil/video/${savedSessionId}`" class="btn-outline">Lihat hasil rekaman</RouterLink>
+      <button v-if="screeningEnabled && error" class="btn-ghost" type="button" @click="runScreening">Coba buat laporan lagi</button>
+    </div>
+
+    <ScreeningLoading v-if="screeningRunning" />
   </section>
 </template>

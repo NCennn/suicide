@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import { HttpError } from "../errors/httpError.js";
 import { ok } from "../utils/apiResponse.js";
 import { validateRecordedVideoInput } from "../validators/videoValidators.js";
-import { grantVideoConsent, listMyVideoSessions, recordVideoSession, startVideoSession, storeVideoMedia } from "../services/videoService.js";
+import { getMyVideoMediaPath, getMyVideoSession, grantVideoConsent, listMyVideoSessions, recordVideoSession, runScreening, startVideoSession, storeVideoMedia } from "../services/videoService.js";
 
 function requirePatient(req: Request) {
   if (!req.user) {
@@ -43,4 +43,20 @@ export async function uploadVideoMedia(req: Request, res: Response) {
 export async function myVideoSessions(req: Request, res: Response) {
   const user = requirePatient(req);
   res.json(ok({ sessions: await listMyVideoSessions(user.id) }));
+}
+
+export async function screenVideo(req: Request, res: Response) {
+  const user = requirePatient(req);
+  res.json(ok({ screening: await runScreening(user.id, req.params.sessionId) }));
+}
+
+export async function myVideoSession(req: Request, res: Response) {
+  const user = requirePatient(req);
+  res.json(ok({ session: await getMyVideoSession(user.id, req.params.sessionId) }));
+}
+
+export async function myVideoMedia(req: Request, res: Response) {
+  const user = requirePatient(req);
+  const { file, mimeType } = await getMyVideoMediaPath(user.id, req.params.sessionId);
+  res.type(mimeType).sendFile(file);
 }

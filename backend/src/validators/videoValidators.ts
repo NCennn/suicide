@@ -1,5 +1,5 @@
 import { HttpError } from "../errors/httpError.js";
-import type { QuestionTimelineEntry, TranscriptEngine } from "../models/videoSession.js";
+import { expressionKeys, type ExpressionSummary, type QuestionTimelineEntry, type TranscriptEngine } from "../models/videoSession.js";
 
 const MAX_TRANSCRIPT_LENGTH = 100_000;
 const MAX_QUESTIONS = 50;
@@ -12,6 +12,7 @@ export type RecordedVideoInput = {
   transcriptEngine: TranscriptEngine | null;
   questionSetVersion: string | null;
   questionTimeline: QuestionTimelineEntry[] | null;
+  expressionSummary: ExpressionSummary | null;
 };
 
 // Urutan tampil pertanyaan: index unik, waktu tidak mundur dan tidak melewati durasi rekaman.
@@ -28,6 +29,13 @@ function isValidTimeline(value: unknown, durationMs: number): value is QuestionT
     previous = shownAtMs;
   }
   return true;
+}
+
+function isValidExpressionSummary(value: unknown): value is ExpressionSummary {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  return Object.entries(value).every(
+    ([key, count]) => (expressionKeys as readonly string[]).includes(key) && typeof count === "number" && Number.isSafeInteger(count) && count >= 0
+  );
 }
 
 export function validateRecordedVideoInput(body: unknown): RecordedVideoInput {
@@ -53,7 +61,8 @@ export function validateRecordedVideoInput(body: unknown): RecordedVideoInput {
     (input.questionSetVersion == null) !== (input.questionTimeline == null) ||
     (input.questionSetVersion != null &&
       (typeof input.questionSetVersion !== "string" || !input.questionSetVersion.trim() || input.questionSetVersion.length > 40)) ||
-    (input.questionTimeline != null && !isValidTimeline(input.questionTimeline, durationMs))
+    (input.questionTimeline != null && !isValidTimeline(input.questionTimeline, durationMs)) ||
+    (input.expressionSummary != null && !isValidExpressionSummary(input.expressionSummary))
   ) {
     throw new HttpError(400, "INVALID_VIDEO_METADATA", "Video metadata is invalid");
   }
@@ -67,6 +76,7 @@ export function validateRecordedVideoInput(body: unknown): RecordedVideoInput {
     questionSetVersion: typeof input.questionSetVersion === "string" ? input.questionSetVersion : null,
     questionTimeline: Array.isArray(input.questionTimeline)
       ? (input.questionTimeline as QuestionTimelineEntry[]).map(({ index, shownAtMs }) => ({ index, shownAtMs }))
-      : null
+      : null,
+    expressionSummary: input.expressionSummary != null ? { ...(input.expressionSummary as ExpressionSummary) } : null
   };
 }

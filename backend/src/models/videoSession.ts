@@ -5,6 +5,9 @@ import { User } from "./user.js";
 export type VideoSessionStatus = "recording" | "recorded" | "failed";
 export type TranscriptEngine = "on-device" | "cloud";
 export type QuestionTimelineEntry = { index: number; shownAtMs: number };
+export const expressionKeys = ["Senang", "Sedih", "Marah", "Netral", "Tidak terdeteksi"] as const;
+// Jumlah sampel overlay (±5 per detik) per ekspresi selama rekaman.
+export type ExpressionSummary = Partial<Record<(typeof expressionKeys)[number], number>>;
 
 export class VideoSession extends Model<InferAttributes<VideoSession>, InferCreationAttributes<VideoSession>> {
   declare id: CreationOptional<string>;
@@ -19,6 +22,8 @@ export class VideoSession extends Model<InferAttributes<VideoSession>, InferCrea
   declare transcriptEngine: CreationOptional<TranscriptEngine | null>;
   declare questionSetVersion: CreationOptional<string | null>;
   declare questionTimeline: CreationOptional<QuestionTimelineEntry[] | null>;
+  declare expressionSummary: CreationOptional<ExpressionSummary | null>;
+  declare screeningReport: CreationOptional<object | null>;
   declare startedAt: CreationOptional<Date>;
   declare recordedAt: Date | null;
   declare createdAt: CreationOptional<Date>;
@@ -39,6 +44,8 @@ VideoSession.init(
     transcriptEngine: { type: DataTypes.ENUM("on-device", "cloud"), allowNull: true, field: "transcript_engine" },
     questionSetVersion: { type: DataTypes.STRING(40), allowNull: true, field: "question_set_version" },
     questionTimeline: { type: DataTypes.JSON, allowNull: true, field: "question_timeline" },
+    expressionSummary: { type: DataTypes.JSON, allowNull: true, field: "expression_summary" },
+    screeningReport: { type: DataTypes.JSON, allowNull: true, field: "screening_report" },
     startedAt: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW, field: "started_at" },
     recordedAt: { type: DataTypes.DATE, allowNull: true, field: "recorded_at" },
     createdAt: { type: DataTypes.DATE, field: "created_at" },

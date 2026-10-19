@@ -22,6 +22,9 @@ type RecognitionClass = {
 };
 
 const LANG = "id-ID";
+// Gangguan sementara (mis. "network" pada layanan cloud) dicoba ulang; berhenti bila gagal beruntun sebanyak ini.
+const MAX_CONSECUTIVE_FAILURES = 3;
+const PERMANENT_ERRORS = ["not-allowed", "service-not-allowed", "language-not-supported"];
 
 function recognitionClass() {
   const w = window as unknown as { SpeechRecognition?: RecognitionClass; webkitSpeechRecognition?: RecognitionClass };
@@ -72,18 +75,22 @@ export function startTranscriber(
 
   let finalText = "";
   let active = true;
+  let failures = 0;
   recognition.onresult = (event) => {
+    failures = 0;
     const next = applyResults(finalText, event.results, event.resultIndex);
     finalText = next.finalText;
     onUpdate(finalText, next.interim);
   };
   recognition.onerror = (event) => {
     if (event.error === "no-speech" || event.error === "aborted") return;
+    // Bukan permanen: biarkan onend memulai ulang.
+    if (!PERMANENT_ERRORS.includes(event.error) && ++failures <= MAX_CONSECUTIVE_FAILURES) return;
     active = false;
     onError(
       event.error === "not-allowed" || event.error === "service-not-allowed"
-        ? "Izin pengenalan suara ditolak. Video tetap direkam tanpa transkrip."
-        : "Transkrip berhenti karena gangguan pengenalan suara. Video tetap direkam."
+        ? `Izin pengenalan suara ditolak (kode: ${event.error}). Video tetap direkam; transkrip dibuat oleh model saat laporan disusun.`
+        : `Transkrip langsung berhenti (kode: ${event.error}). Video tetap direkam; transkrip dibuat oleh model saat laporan disusun.`
     );
   };
   // Browser menghentikan pengenalan setelah jeda hening; lanjutkan selama masih merekam.

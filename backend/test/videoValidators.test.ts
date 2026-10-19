@@ -11,8 +11,20 @@ describe("video metadata validator", () => {
       transcript: null,
       transcriptEngine: null,
       questionSetVersion: null,
-      questionTimeline: null
+      questionTimeline: null,
+      expressionSummary: null
     });
+  });
+
+  it("accepts expression counts and rejects unknown labels or invalid counts", () => {
+    const base = { mimeType: "video/webm", durationMs: 1200, byteSize: 2048 };
+    expect(validateRecordedVideoInput({ ...base, expressionSummary: { Senang: 3, "Tidak terdeteksi": 0 } }).expressionSummary).toEqual({
+      Senang: 3,
+      "Tidak terdeteksi": 0
+    });
+    for (const expressionSummary of [{ Takut: 1 }, { Senang: -1 }, { Senang: 1.5 }, [1, 2], "Senang"]) {
+      expect(() => validateRecordedVideoInput({ ...base, expressionSummary })).toThrow(HttpError);
+    }
   });
 
   it("accepts a question timeline together with its version and strips extra fields", () => {

@@ -12,6 +12,7 @@ export type AppEnv = {
   corsOrigin: string;
   googleClientId: string | null;
   whatsappWorkerToken: string | null;
+  screeningDatasetDir: string | null;
 };
 
 function requireEnv(name: string): string {
@@ -53,7 +54,9 @@ export const env: AppEnv = {
   // Kosong = login Google nonaktif.
   googleClientId: process.env.GOOGLE_CLIENT_ID || null,
   // Token bersama untuk worker WhatsApp; kosong = endpoint antrean WhatsApp nonaktif.
-  whatsappWorkerToken: process.env.WHATSAPP_WORKER_TOKEN || null
+  whatsappWorkerToken: process.env.WHATSAPP_WORKER_TOKEN || null,
+  // Folder kalbu-dataset untuk uji coba model skrining; kosong = endpoint skrining nonaktif. Jangan aktifkan di produksi.
+  screeningDatasetDir: process.env.SCREENING_DATASET_DIR || null
 };
 
 if (env.jwtSecret.length < 32) {

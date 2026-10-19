@@ -142,6 +142,31 @@ export type VideoSession = {
   byteSize: number | null;
   startedAt: string;
   recordedAt: string | null;
+  screeningReport?: VideoScreening | null;
+};
+
+export type VideoScreening = {
+  results: { model: string; probabilities: Record<string, number>; prediction: string; model_test_scores: Record<string, number> }[];
+  disclaimer: string;
+  // Transkrip Whisper large-v3 dari server; lebih lengkap daripada transkrip browser.
+  transcript?: string;
+  whisper_model?: string;
+};
+
+export type ExpressionSummary = Partial<Record<"Senang" | "Sedih" | "Marah" | "Netral" | "Tidak terdeteksi", number>>;
+
+export type VideoSessionDetail = {
+  id: string;
+  mimeType: string | null;
+  durationMs: number | null;
+  transcript: string | null;
+  transcriptEngine: "on-device" | "cloud" | null;
+  questionSetVersion: string | null;
+  questionTimeline: { index: number; shownAtMs: number }[] | null;
+  expressionSummary: ExpressionSummary | null;
+  screeningReport: VideoScreening | null;
+  recordedAt: string | null;
+  hasMedia: boolean;
 };
 
 export type Article = {

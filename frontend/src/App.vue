@@ -63,8 +63,8 @@ const tabs = computed(() => {
 
 <template>
   <RouterView v-if="fullscreen" />
-  <div v-else class="flex min-h-screen flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
-    <header class="sticky top-0 z-30 border-b border-neutral-100 bg-white/95 backdrop-blur">
+  <div v-else class="flex min-h-screen flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] print:pb-0 md:pb-0">
+    <header class="sticky top-0 z-30 border-b print:hidden border-neutral-100 bg-white/95 backdrop-blur">
       <div class="mx-auto flex h-16 max-w-page items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <RouterLink to="/" class="flex items-center gap-2.5 rounded-control text-title-md text-neutral-950">
           <span class="grid h-9 w-9 place-items-center rounded-control bg-primary text-title-md text-white" aria-hidden="true">K</span>
@@ -107,7 +107,7 @@ const tabs = computed(() => {
       <RouterView />
     </main>
 
-    <footer class="border-t border-neutral-100 bg-neutral-light">
+    <footer class="border-t border-neutral-100 bg-neutral-light print:hidden">
       <div class="mx-auto flex max-w-page flex-col gap-4 px-4 py-8 text-body-md text-neutral-600 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
         <p>&copy; 2026 Cemilan Kalbu. Skrining awal kesehatan mental mahasiswa, bukan pengganti diagnosis profesional.</p>
         <nav aria-label="Tautan footer" class="flex gap-6">
@@ -119,7 +119,7 @@ const tabs = computed(() => {
 
     <nav
       aria-label="Navigasi utama"
-      class="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-100 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      class="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-100 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur print:hidden md:hidden"
     >
       <ul class="flex">
         <li v-for="tab in tabs" :key="tab.to" class="flex-1">
