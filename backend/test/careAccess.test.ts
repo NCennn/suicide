@@ -4,22 +4,34 @@ const assignmentFindOne = vi.fn();
 const reportFindByPk = vi.fn();
 const noteCreate = vi.fn();
 const noteFindByPk = vi.fn();
+const videoFindOne = vi.fn();
+const assignmentFindAll = vi.fn();
+const flowFindAll = vi.fn();
 
 vi.mock("../src/models/index.js", () => ({
-  Assignment: { findOne: assignmentFindOne, findAll: vi.fn() },
+  Assignment: { findOne: assignmentFindOne, findAll: assignmentFindAll },
+  ConsultationFlow: { findAll: flowFindAll },
   FollowUpNote: { create: noteCreate, findByPk: noteFindByPk, findAll: vi.fn().mockResolvedValue([]) },
-  PatientProfile: { findOne: vi.fn(), findAll: vi.fn() },
-  QuestionnaireReport: { findByPk: reportFindByPk, findAll: vi.fn() },
-  User: { findByPk: vi.fn() }
+  PatientProfile: { findOne: vi.fn(), findAll: vi.fn().mockResolvedValue([]) },
+  QuestionnaireReport: { findByPk: reportFindByPk, findAll: vi.fn().mockResolvedValue([]) },
+  User: { findByPk: vi.fn() },
+  VideoSession: { findOne: videoFindOne }
 }));
 vi.mock("../src/services/auditService.js", () => ({ writeAudit: vi.fn() }));
-vi.mock("../src/services/questionnaireService.js", () => ({ listQuestionnaireReportsForPatient: vi.fn().mockResolvedValue([]) }));
+const getReportForPatient = vi.fn();
+vi.mock("../src/services/questionnaireService.js", () => ({ listQuestionnaireReportsForPatient: vi.fn().mockResolvedValue([]), getQuestionnaireReportForPatient: getReportForPatient }));
 
-const { createFollowUp, getPatientRecord, updateFollowUp } = await import("../src/services/careService.js");
+const { createFollowUp, getPatientRecord, getPatientReport, getPatientVideoMedia, getPatientVideoReport, listMyPatients, updateFollowUp } = await import(
+  "../src/services/careService.js"
+);
 const psychologist = { id: "10", role: "psychologist" };
 const input = { status: "periodic_monitoring" as const, note: "Catatan uji" };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  // Bawaan: pasien 1 sudah dirujuk dosen ke psikolog.
+  flowFindAll.mockResolvedValue([{ patientId: 1 }]);
+});
 
 describe("care access control", () => {
   it("hides a patient record without an active assignment", async () => {
@@ -47,5 +59,81 @@ describe("care access control", () => {
   it("only lets the author edit a follow-up note", async () => {
     noteFindByPk.mockResolvedValue({ id: 99, authorId: 11, patientId: 1 });
     await expect(updateFollowUp(psychologist, "99", input)).rejects.toMatchObject({ status: 404, code: "FOLLOW_UP_NOT_FOUND" });
+  });
+
+  it("hides another patient's video recording", async () => {
+    videoFindOne.mockResolvedValue({ id: 5, userId: 2, storageKey: "2/5.webm", mimeType: "video/webm" });
+    assignmentFindOne.mockResolvedValue(null);
+    await expect(getPatientVideoMedia(psychologist, "5")).rejects.toMatchObject({ status: 404, code: "PATIENT_NOT_FOUND" });
+    expect(assignmentFindOne).toHaveBeenCalledWith({ where: { professionalId: "10", patientId: "2", status: "active" } });
+  });
+
+  it("serves an assigned patient's video recording", async () => {
+    videoFindOne.mockResolvedValue({ id: 5, userId: 1, storageKey: "1/5.webm", mimeType: "video/webm" });
+    assignmentFindOne.mockResolvedValue({ id: 3 });
+    await expect(getPatientVideoMedia(psychologist, "5")).resolves.toMatchObject({ mimeType: "video/webm", file: expect.stringMatching(/1\/5\.webm$/) });
+  });
+
+  it("hides full reports of an unassigned patient", async () => {
+    assignmentFindOne.mockResolvedValue(null);
+    await expect(getPatientReport(psychologist, "2", "7")).rejects.toMatchObject({ status: 404, code: "PATIENT_NOT_FOUND" });
+    await expect(getPatientVideoReport(psychologist, "2", "5")).rejects.toMatchObject({ status: 404, code: "PATIENT_NOT_FOUND" });
+    expect(getReportForPatient).not.toHaveBeenCalled();
+    expect(videoFindOne).not.toHaveBeenCalled();
+  });
+
+  it("scopes a full report lookup to the assigned patient", async () => {
+    assignmentFindOne.mockResolvedValue({ id: 3 });
+    getReportForPatient.mockResolvedValue({ id: 7 });
+    await expect(getPatientReport(psychologist, "1", "7")).resolves.toEqual({ id: 7 });
+    expect(getReportForPatient).toHaveBeenCalledWith("10", "1", "7");
+  });
+
+  it("hides an assigned patient from a psychologist until a lecturer refers them", async () => {
+    assignmentFindOne.mockResolvedValue({ id: 3 });
+    flowFindAll.mockResolvedValue([]);
+    await expect(getPatientRecord(psychologist, "1")).rejects.toMatchObject({ status: 404, code: "PATIENT_NOT_FOUND" });
+    expect(flowFindAll.mock.calls[0][0].where).toHaveProperty("recommendedAt");
+  });
+
+  it("requires an internal psychologist referral before a psychologist sees the patient", async () => {
+    assignmentFindOne.mockResolvedValue({ id: 3 });
+    flowFindAll.mockResolvedValue([]);
+    await expect(getPatientRecord({ id: "13", role: "external_psychologist" }, "1")).rejects.toMatchObject({ status: 404 });
+    expect(flowFindAll.mock.calls[0][0].where).toHaveProperty("externalPsychologistRecommendedAt");
+  });
+
+  it("requires a psychologist referral before a psychiatrist sees the patient", async () => {
+    assignmentFindOne.mockResolvedValue({ id: 3 });
+    flowFindAll.mockResolvedValue([]);
+    await expect(getPatientReport({ id: "11", role: "psychiatrist" }, "1", "7")).rejects.toMatchObject({ status: 404 });
+    expect(flowFindAll.mock.calls[0][0].where).toHaveProperty("psychiatristRecommendedAt");
+  });
+
+  it("lets a lecturer see an assigned patient before any referral", async () => {
+    assignmentFindOne.mockResolvedValue({ id: 3 });
+    getReportForPatient.mockResolvedValue({ id: 7 });
+    await expect(getPatientReport({ id: "12", role: "lecturer" }, "1", "7")).resolves.toEqual({ id: 7 });
+    expect(flowFindAll).not.toHaveBeenCalled();
+  });
+
+  it("leaves unreferred patients out of a psychologist's patient list", async () => {
+    assignmentFindAll.mockResolvedValue([
+      { id: 3, patientId: 1, createdAt: new Date(), patient: { fullName: "Sudah dirujuk" } },
+      { id: 4, patientId: 2, createdAt: new Date(), patient: { fullName: "Masih di dosen" } }
+    ]);
+    const patients = await listMyPatients(psychologist);
+    expect(patients.map((item) => item.patient.fullName)).toEqual(["Sudah dirujuk"]);
+  });
+
+  it("marks a patient by the status of their latest consultation flow", async () => {
+    assignmentFindAll.mockResolvedValue([
+      { id: 3, patientId: 1, createdAt: new Date(), patient: { fullName: "Selesai" } },
+      { id: 4, patientId: 2, createdAt: new Date(), patient: { fullName: "Belum tes" } }
+    ]);
+    // Urutan terbaru dulu, seperti order createdAt DESC di query.
+    flowFindAll.mockResolvedValue([{ patientId: 1, status: "completed" }, { patientId: 1, status: "with_lecturer" }]);
+    const patients = await listMyPatients({ id: "12", role: "lecturer" });
+    expect(patients.map((item) => item.consultationStatus)).toEqual(["completed", null]);
   });
 });

@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { RiArrowRightLine, RiCheckLine, RiRecordCircleFill, RiStopCircleLine, RiVideoOnLine } from "@remixicon/vue";
 import AppAlert from "../components/AppAlert.vue";
+import PageHeader from "../components/PageHeader.vue";
 import ScreeningLoading from "../components/ScreeningLoading.vue";
 import { useAuthStore } from "../stores/auth";
 import { RouterLink, useRouter } from "vue-router";
@@ -21,6 +22,9 @@ const advancing = ref(false);
 const stream = ref<MediaStream | null>(null);
 const recorder = ref<MediaRecorder | null>(null);
 const chunks: Blob[] = [];
+// Potongan dikirim berurutan selama merekam agar server bisa mentranskripsi lebih dulu; berhenti setelah gagal
+// (urutan rusak), laporan tetap dibuat dari video final, hanya lebih lama.
+let chunkUploads: Promise<boolean> = Promise.resolve(true);
 const sessionId = ref<string | null>(null);
 const recordingStartedAt = ref<number | null>(null);
 const recording = ref(false);
@@ -113,11 +117,25 @@ async function start() {
     const mimeType = ["video/webm;codecs=vp9,opus", "video/webm", "video/mp4"].find((type) => MediaRecorder.isTypeSupported(type));
     recorder.value = new MediaRecorder(camera, mimeType ? { mimeType } : undefined);
     chunks.length = 0;
+    chunkUploads = Promise.resolve(true);
+    const liveSessionId = result.session.id;
     recorder.value.ondataavailable = (event) => {
-      if (event.data.size > 0) chunks.push(event.data);
+      if (event.data.size === 0) return;
+      chunks.push(event.data);
+      const token = auth.token;
+      if (screeningEnabled && token) {
+        chunkUploads = chunkUploads.then((ok) => ok && api.uploadVideoChunk(token, liveSessionId, event.data).then(
+            () => true,
+            (caught) => {
+              // Hanya pesan server; potongan berikutnya dihentikan agar urutan berkas tidak rusak.
+              console.warn("live chunk upload failed", caught instanceof Error ? caught.message : caught);
+              return false;
+            }
+          ));
+      }
     };
     recorder.value.onstop = finish;
-    recorder.value.start();
+    recorder.value.start(screeningEnabled ? 5000 : undefined);
     recordingStartedAt.value = Date.now();
     questionIndex.value = 0;
     questionTimeline.value = [{ index: 0, shownAtMs: 0 }];
@@ -158,6 +176,7 @@ async function finish() {
   if (localVideoUrl.value) URL.revokeObjectURL(localVideoUrl.value);
   localVideoUrl.value = URL.createObjectURL(blob);
   try {
+    await chunkUploads;
     await api.uploadVideoMedia(token, currentSessionId, blob);
     await api.recordVideoSession(token, currentSessionId, {
       mimeType: blob.type,
@@ -216,12 +235,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="page max-w-3xl" aria-labelledby="video-title">
-    <h1 id="video-title" class="page-title">Rekaman video</h1>
-    <p class="page-lead">Rekam satu video panjang untuk menguji fitur. Rekaman diunggah ke penyimpanan privat server; inferensi AI belum aktif.</p>
+  <PageHeader title-id="video-title" title="Rekaman video" />
+  <section class="page [&>:first-child]:mt-0" aria-labelledby="video-title">
 
     <AppAlert class="mt-8" tone="warning" title="Persetujuan rekaman">
-      <p>Dengan mulai, kamu menyetujui perekaman kamera dan mikrofon untuk pengembangan fitur skrining. Retensi dan tujuan produksi harus disahkan sebelum rilis.</p>
+      <p>Dengan mulai, kamu menyetujui perekaman kamera dan mikrofon untuk pengembangan fitur skrining. Rekaman beserta laporannya (termasuk transkrip) dapat dilihat oleh dosen, psikolog, atau psikiater yang ditugaskan kepadamu. Retensi dan tujuan produksi harus disahkan sebelum rilis.</p>
       <p>
         Ucapanmu juga diubah menjadi transkrip teks secara langsung dan disimpan bersama rekaman. Jika browser mendukung, proses ini berjalan di
         perangkatmu; jika tidak, audio dikirim ke layanan pengenalan suara milik browser (misalnya Google pada Chrome/Edge).

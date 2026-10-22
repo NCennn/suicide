@@ -4,6 +4,7 @@ import { RouterLink } from "vue-router";
 import { RiAddLine, RiDeleteBinLine, RiEdit2Line, RiExternalLinkLine } from "@remixicon/vue";
 import AppAlert from "../components/AppAlert.vue";
 import { api } from "../api";
+import { alertDialog, confirmDialog } from "../dialog";
 import { formatDate } from "../format";
 import { useAuthStore } from "../stores/auth";
 import type { Article } from "../types";
@@ -26,13 +27,13 @@ async function load() {
 }
 
 async function remove(article: Article) {
-  if (!auth.token || !window.confirm(`Hapus artikel "${article.title}"? Tindakan ini tidak dapat dibatalkan.`)) return;
+  if (!auth.token || !(await confirmDialog(`Hapus artikel "${article.title}"?`, "Tindakan ini tidak dapat dibatalkan.", "Hapus"))) return;
   error.value = null;
   try {
     await api.deleteArticle(auth.token, article.id);
     await load();
   } catch (caught) {
-    error.value = caught instanceof Error ? caught.message : "Artikel gagal dihapus";
+    alertDialog("error", caught instanceof Error ? caught.message : "Artikel gagal dihapus");
   }
 }
 
@@ -43,8 +44,7 @@ onMounted(load);
   <section class="page" aria-labelledby="manage-title">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 id="manage-title" class="page-title">Kelola artikel</h1>
-        <p class="page-lead">{{ isAdmin ? "Semua artikel edukasi yang telah diunggah." : "Artikel edukasi yang Anda tulis." }}</p>
+        <h1 id="manage-title" class="sr-only">Kelola artikel</h1>
       </div>
       <RouterLink to="/kelola-artikel/baru" class="btn-primary"><RiAddLine aria-hidden="true" />Tambah artikel</RouterLink>
     </div>

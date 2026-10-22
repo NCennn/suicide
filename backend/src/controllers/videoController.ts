@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import { HttpError } from "../errors/httpError.js";
 import { ok } from "../utils/apiResponse.js";
 import { validateRecordedVideoInput } from "../validators/videoValidators.js";
-import { getMyVideoMediaPath, getMyVideoSession, grantVideoConsent, listMyVideoSessions, recordVideoSession, runScreening, startVideoSession, storeVideoMedia } from "../services/videoService.js";
+import { getMyVideoMediaPath, getMyVideoSession, grantVideoConsent, listMyVideoSessions, recordVideoSession, runScreening, startVideoSession, storeVideoChunk, storeVideoMedia } from "../services/videoService.js";
 
 function requirePatient(req: Request) {
   if (!req.user) {
@@ -38,6 +38,16 @@ export async function uploadVideoMedia(req: Request, res: Response) {
   }
   const session = await storeVideoMedia(user.id, req.params.sessionId, req.header("content-type") ?? "", req, contentLength);
   res.status(201).json(ok({ session: { id: session.id, status: session.status, byteSize: session.byteSize } }));
+}
+
+export async function uploadVideoChunk(req: Request, res: Response) {
+  const user = requirePatient(req);
+  const contentLength = req.header("content-length") ? Number(req.header("content-length")) : undefined;
+  if (contentLength !== undefined && (!Number.isSafeInteger(contentLength) || contentLength < 1)) {
+    throw new HttpError(400, "INVALID_VIDEO_MEDIA", "Content length is invalid");
+  }
+  await storeVideoChunk(user.id, req.params.sessionId, req.header("content-type") ?? "", req, contentLength);
+  res.json(ok({}));
 }
 
 export async function myVideoSessions(req: Request, res: Response) {

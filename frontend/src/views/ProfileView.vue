@@ -1,30 +1,26 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
 import AppAlert from "../components/AppAlert.vue";
+import PageHeader from "../components/PageHeader.vue";
 import { api } from "../api";
-import { roleNames } from "../roleLabels";
+import { alertDialog } from "../dialog";
 import { useAuthStore } from "../stores/auth";
-import type { SafeUser } from "../types";
 
 const auth = useAuthStore();
-const user = ref<SafeUser | null>(null);
 const isPatient = ref(false);
 const loading = ref(true);
 const loadError = ref<string | null>(null);
 
 const form = reactive({ fullName: "", studentId: "", university: "", sex: "" as "" | "male" | "female", phone: "", parentWhatsapp: "" });
 const saving = ref(false);
-const profileMessage = ref<{ tone: "success" | "danger"; text: string } | null>(null);
 
 const passwords = reactive({ currentPassword: "", newPassword: "", confirm: "" });
 const changing = ref(false);
-const passwordMessage = ref<{ tone: "success" | "danger"; text: string } | null>(null);
 
 onMounted(async () => {
   if (!auth.token) return;
   try {
     const result = await api.profile(auth.token);
-    user.value = result.user;
     isPatient.value = result.user.role === "patient";
     Object.assign(form, {
       fullName: result.user.fullName,
@@ -44,17 +40,15 @@ onMounted(async () => {
 async function saveProfile() {
   if (!auth.token) return;
   saving.value = true;
-  profileMessage.value = null;
   try {
     const payload = isPatient.value
       ? { fullName: form.fullName, studentId: form.studentId, university: form.university, sex: form.sex || null, phone: form.phone, parentWhatsapp: form.parentWhatsapp }
       : { fullName: form.fullName };
     const result = await api.updateProfile(auth.token, payload);
-    user.value = result.user;
     if (auth.user) auth.user.fullName = result.user.fullName;
-    profileMessage.value = { tone: "success", text: "Profil tersimpan." };
+    alertDialog("success", "Profil tersimpan.");
   } catch (caught) {
-    profileMessage.value = { tone: "danger", text: caught instanceof Error ? caught.message : "Profil gagal disimpan." };
+    alertDialog("error", caught instanceof Error ? caught.message : "Profil gagal disimpan.");
   } finally {
     saving.value = false;
   }
@@ -62,18 +56,17 @@ async function saveProfile() {
 
 async function changePassword() {
   if (!auth.token) return;
-  passwordMessage.value = null;
   if (passwords.newPassword !== passwords.confirm) {
-    passwordMessage.value = { tone: "danger", text: "Konfirmasi password tidak sama. Ketik ulang password baru." };
+    alertDialog("error", "Konfirmasi password tidak sama. Ketik ulang password baru.");
     return;
   }
   changing.value = true;
   try {
     await api.changePassword(auth.token, { currentPassword: passwords.currentPassword, newPassword: passwords.newPassword });
     Object.assign(passwords, { currentPassword: "", newPassword: "", confirm: "" });
-    passwordMessage.value = { tone: "success", text: "Password diganti. Gunakan password baru saat masuk berikutnya." };
+    alertDialog("success", "Password diganti. Gunakan password baru saat masuk berikutnya.");
   } catch (caught) {
-    passwordMessage.value = { tone: "danger", text: caught instanceof Error ? caught.message : "Password gagal diganti." };
+    alertDialog("error", caught instanceof Error ? caught.message : "Password gagal diganti.");
   } finally {
     changing.value = false;
   }
@@ -81,9 +74,8 @@ async function changePassword() {
 </script>
 
 <template>
-  <section class="page max-w-2xl" aria-labelledby="profile-title">
-    <h1 id="profile-title" class="page-title">Profil</h1>
-    <p v-if="user" class="page-lead">{{ user.email }}, {{ roleNames[user.role] }}</p>
+  <PageHeader title-id="profile-title" title="Profil" />
+  <section class="page [&>:first-child]:mt-0" aria-labelledby="profile-title">
 
     <p v-if="loading" class="mt-8 text-body-lg text-neutral-500" role="status">Memuat profil…</p>
     <AppAlert v-else-if="loadError" class="mt-8" tone="danger">{{ loadError }}</AppAlert>
@@ -137,7 +129,6 @@ async function changePassword() {
             </p>
           </div>
         </template>
-        <AppAlert v-if="profileMessage" :tone="profileMessage.tone">{{ profileMessage.text }}</AppAlert>
         <button class="btn-primary" type="submit" :disabled="saving">{{ saving ? "Menyimpan…" : "Simpan profil" }}</button>
       </form>
 
@@ -158,7 +149,6 @@ async function changePassword() {
             <input id="confirm-password" v-model="passwords.confirm" class="input" type="password" autocomplete="new-password" minlength="12" required />
           </div>
         </div>
-        <AppAlert v-if="passwordMessage" :tone="passwordMessage.tone">{{ passwordMessage.text }}</AppAlert>
         <button class="btn-outline" type="submit" :disabled="changing">{{ changing ? "Mengganti…" : "Ganti password" }}</button>
       </form>
     </template>

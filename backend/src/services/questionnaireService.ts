@@ -11,7 +11,7 @@ import {
   sequelize
 } from "../models/index.js";
 import { writeAudit } from "./auditService.js";
-import { assignLecturerForFlow, createFlow, listFlowsByReportIds, presentConsultation } from "./consultationFlowService.js";
+import { assignLecturerForFlow, createFlow, listFlowsBySource, presentConsultation } from "./consultationFlowService.js";
 import { scoreBySubscale, type ScoreAnswer } from "./questionnaireScoringService.js";
 import { interpretScores, predictDepressionClass, readScoringConfig } from "./questionnaireInterpretation.js";
 
@@ -42,7 +42,7 @@ type ReportWithVersion = QuestionnaireReport & { QuestionnaireVersion?: Question
 async function presentReports(reports: ReportWithVersion[]) {
   const [counts, flows] = await Promise.all([
     itemCountsByVersion(reports.map((report) => report.versionId)),
-    listFlowsByReportIds(reports.map((report) => report.id))
+    listFlowsBySource("reportId", reports.map((report) => report.id))
   ]);
   return reports.map((report) => {
     const version = report.QuestionnaireVersion ?? null;
@@ -153,7 +153,7 @@ export async function submitQuestionnaireSession(userId: string, sessionId: stri
     const itemCounts: Record<string, number> = {};
     for (const question of questions) itemCounts[question.subscale] = (itemCounts[question.subscale] ?? 0) + 1;
     const prediction = predictDepressionClass(interpretScores(scores, readScoringConfig(version.scoringConfig), itemCounts));
-    const flow = prediction ? await createFlow(Number(report.id), Number(userId), prediction.track, transaction) : null;
+    const flow = prediction ? await createFlow({ reportId: Number(report.id) }, Number(userId), prediction.track, transaction) : null;
     return { report, flow, label: prediction?.label ?? "" };
   });
 

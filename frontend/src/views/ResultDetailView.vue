@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from "vue-router";
 import { RiArrowLeftLine, RiChat3Line } from "@remixicon/vue";
 import AppAlert from "../components/AppAlert.vue";
 import ConsultationStepper from "../components/ConsultationStepper.vue";
+import PatientBio from "../components/PatientBio.vue";
 import ResultScores from "../components/ResultScores.vue";
 import { api } from "../api";
 import { formatDateTime } from "../format";
@@ -16,6 +17,8 @@ const report = ref<QuestionnaireReport | null>(null);
 const bands = ref<Record<string, CategoryBand[]> | null>(null);
 const error = ref<string | null>(null);
 const justSaved = computed(() => route.query.baru === "1");
+// Diisi saat dibuka profesional dari halaman pasien (/pasien/:patientId/hasil/:id).
+const patientId = route.params.patientId ? String(route.params.patientId) : null;
 
 // Kolom tabel kategori mengikuti urutan subskala pada laporan.
 const bandRows = computed(() => {
@@ -36,7 +39,7 @@ onMounted(async () => {
   if (!auth.token) return;
   try {
     const [detail, active] = await Promise.all([
-      api.myQuestionnaireReport(auth.token, String(route.params.id)),
+      patientId ? api.careReport(auth.token, patientId, String(route.params.id)) : api.myQuestionnaireReport(auth.token, String(route.params.id)),
       api.activeQuestionnaire(auth.token).catch(() => null)
     ]);
     report.value = detail.report;
@@ -52,13 +55,14 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="page max-w-4xl" aria-labelledby="result-title">
-    <RouterLink to="/hasil" class="text-link"><RiArrowLeftLine class="h-5 w-5" aria-hidden="true" />Semua hasil</RouterLink>
+  <section class="page" aria-labelledby="result-title">
+    <RouterLink :to="patientId ? `/pasien/${patientId}/riwayat` : '/hasil'" class="text-link"><RiArrowLeftLine class="h-5 w-5" aria-hidden="true" />{{ patientId ? "Riwayat tes" : "Semua hasil" }}</RouterLink>
 
     <AppAlert v-if="error" class="mt-8" tone="danger">{{ error }}</AppAlert>
     <p v-else-if="!report" class="mt-8 text-body-lg text-neutral-500" role="status">Memuat hasil…</p>
 
     <template v-if="report">
+      <PatientBio class="mt-6" :patient-id="patientId" />
       <AppAlert v-if="justSaved" class="mt-6" tone="success">Jawabanmu tersimpan. Berikut hasil skriningmu.</AppAlert>
       <h1 id="result-title" class="page-title mt-6">Hasil {{ report.instrumentTitle ?? "kuesioner" }}</h1>
       <p class="page-lead">{{ formatDateTime(report.createdAt) }}</p>
@@ -73,7 +77,7 @@ onMounted(async () => {
         <p class="mt-1 text-body-md text-neutral-600">
           {{
             report.consultation.track === "lecturer_then_psychologist"
-              ? "Kamu didampingi dosen terlebih dahulu. Jika diperlukan, dosen dapat meneruskan ke psikolog, lalu psikolog ke psikiater. Konsultasi dapat selesai di tahap mana pun."
+              ? "Kamu didampingi dosen terlebih dahulu. Jika diperlukan, dosen dapat meneruskan ke psikolog internal, lalu ke psikolog dan psikiater. Konsultasi dapat selesai di tahap mana pun."
               : "Kamu akan didampingi oleh dosen pendamping."
           }}
         </p>
@@ -104,7 +108,7 @@ onMounted(async () => {
         </div>
       </section>
 
-      <div class="card mt-10 flex flex-col gap-4 bg-primary-light p-6 sm:flex-row sm:items-center sm:justify-between">
+      <div v-if="!patientId" class="card mt-10 flex flex-col gap-4 bg-primary-light p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 class="text-title-lg text-primary-950">Ingin membicarakan hasil ini?</h2>
           <p class="mt-1 text-body-lg text-neutral-700">Kirim pesan ke dosen pendamping, atau ke psikolog setelah direkomendasikan dosen.</p>

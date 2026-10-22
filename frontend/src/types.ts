@@ -1,4 +1,4 @@
-export type Role = "patient" | "lecturer" | "psychologist" | "psychiatrist" | "admin";
+export type Role = "patient" | "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "admin";
 
 export type SafeUser = {
   id: string;
@@ -64,9 +64,10 @@ export type ConsultationStepState = "done" | "current" | "upcoming" | "skipped";
 export type Consultation = {
   id: string;
   track: ConsultationTrack;
-  status: "with_lecturer" | "with_psychologist" | "with_psychiatrist" | "completed";
+  status: "with_lecturer" | "with_psychologist" | "with_external_psychologist" | "with_psychiatrist" | "completed";
   steps: Array<{ label: string; state: ConsultationStepState }>;
   recommendedAt: string | null;
+  externalPsychologistRecommendedAt: string | null;
   psychiatristRecommendedAt: string | null;
   completedAt: string | null;
   updatedAt: string;
@@ -117,6 +118,14 @@ export type FollowUpNote = {
   author: Person | null;
 };
 
+export type AppNotification = {
+  id: string;
+  type: string;
+  payload: Record<string, unknown> | null;
+  readAt: string | null;
+  createdAt: string;
+};
+
 export type CarePatientSummary = {
   assignmentId: string;
   assignedAt: string;
@@ -124,11 +133,21 @@ export type CarePatientSummary = {
   lastReportAt: string | null;
   latestResults: SubscaleResult[] | null;
   reportCount: number;
+  // Status alur konsultasi tes terbaru; null bila pasien belum punya tes.
+  consultationStatus: Consultation["status"] | null;
 };
 
 export type PatientRecord = {
   patient: { id: string; fullName: string; email: string } & PatientProfileData;
   reports: QuestionnaireReport[];
+  // Laporan video yang sudah dibuat, tanpa transkrip atau media.
+  videos: Array<{
+    id: string;
+    recordedAt: string | null;
+    results: Array<Pick<VideoScreening["results"][number], "model" | "prediction" | "probabilities">>;
+    disclaimer: string | null;
+    consultation: Consultation | null;
+  }>;
   followUps: FollowUpNote[];
 };
 
@@ -146,7 +165,15 @@ export type VideoSession = {
 };
 
 export type VideoScreening = {
-  results: { model: string; probabilities: Record<string, number>; prediction: string; model_test_scores: Record<string, number> }[];
+  results: {
+    model: string;
+    probabilities: Record<string, number>;
+    prediction: string;
+    model_test_scores: Record<string, number> | null;
+    model_cv_scores?: Record<string, number>;
+    // Hanya hasil "demo/hierarki": kelompok dari model biner, tingkat dari kata negatif vs median kelompok.
+    rule?: { group: string; lex_negative: number | null; threshold: number };
+  }[];
   disclaimer: string;
   // Transkrip Whisper large-v3 dari server; lebih lengkap daripada transkrip browser.
   transcript?: string;
@@ -167,6 +194,7 @@ export type VideoSessionDetail = {
   screeningReport: VideoScreening | null;
   recordedAt: string | null;
   hasMedia: boolean;
+  consultation: Consultation | null;
 };
 
 export type Article = {

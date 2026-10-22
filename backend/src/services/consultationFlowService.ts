@@ -24,6 +24,8 @@ export const consultationSteps: Record<ConsultationTrack, string[]> = {
     "Hasil skrining",
     "Konsultasi dosen",
     "Rekomendasi dosen",
+    "Konsultasi psikolog internal",
+    "Rekomendasi psikolog internal",
     "Konsultasi psikolog",
     "Rekomendasi psikolog",
     "Konsultasi psikiater",
@@ -33,7 +35,8 @@ export const consultationSteps: Record<ConsultationTrack, string[]> = {
 
 const stageSteps: Record<Exclude<ConsultationStatus, "completed">, string> = {
   with_lecturer: "Konsultasi dosen",
-  with_psychologist: "Konsultasi psikolog",
+  with_psychologist: "Konsultasi psikolog internal",
+  with_external_psychologist: "Konsultasi psikolog",
   with_psychiatrist: "Konsultasi psikiater"
 };
 
@@ -43,16 +46,23 @@ export function currentStepIndex(track: ConsultationTrack, status: ConsultationS
   return steps.indexOf(stageSteps[status]);
 }
 
-type StepFlow = Pick<ConsultationFlow, "track" | "status" | "recommendedAt"> & { psychiatristRecommendedAt?: Date | null };
+type StepFlow = Pick<ConsultationFlow, "track" | "status" | "recommendedAt"> & {
+  externalPsychologistRecommendedAt?: Date | null;
+  psychiatristRecommendedAt?: Date | null;
+};
 
 export function stepStates(flow: StepFlow): Array<{ label: string; state: StepState }> {
   const steps = consultationSteps[flow.track];
   const current = currentStepIndex(flow.track, flow.status);
   // Alur ditutup sebelum rujukan berikutnya: tahap setelah konsultasi terakhir dilewati.
-  const lastReached =
-    flow.track === "lecturer_only" || flow.psychiatristRecommendedAt
-      ? steps.length - 2
-      : steps.indexOf(flow.recommendedAt ? "Konsultasi psikolog" : "Konsultasi dosen");
+  const lastConsultation = flow.psychiatristRecommendedAt
+    ? "Konsultasi psikiater"
+    : flow.externalPsychologistRecommendedAt
+      ? "Konsultasi psikolog"
+      : flow.recommendedAt
+        ? "Konsultasi psikolog internal"
+        : "Konsultasi dosen";
+  const lastReached = steps.indexOf(lastConsultation);
   return steps.map((label, index) => {
     if (flow.status === "completed") return { label, state: index > lastReached && index < steps.length - 1 ? "skipped" : "done" };
     if (index < current) return { label, state: "done" };
@@ -64,10 +74,10 @@ export function stepStates(flow: StepFlow): Array<{ label: string; state: StepSt
 export function parentMessage(patientName: string, track: ConsultationTrack, status: ConsultationStatus): string {
   const steps = consultationSteps[track];
   const index = currentStepIndex(track, status);
+  const stage = status === "completed" ? "telah *selesai*" : `saat ini berada pada tahap *${steps[index]}* (tahap ${index + 1} dari ${steps.length})`;
   return (
-    `Kalbu: pembaruan pendampingan ${patientName}. ` +
-    `Tahap saat ini: ${steps[index]} (tahap ${index + 1} dari ${steps.length}). ` +
-    "Pesan ini dikirim otomatis, mohon tidak dibalas."
+    `Yth. Bapak/Ibu, kami informasikan bahwa pendampingan ananda ${patientName} di aplikasi Kalbu ${stage}. ` +
+    "Pesan ini bersifat rahasia dan dikirim otomatis, mohon tidak dibalas."
   );
 }
 
@@ -78,6 +88,7 @@ export function presentConsultation(flow: ConsultationFlow) {
     status: flow.status,
     steps: stepStates(flow),
     recommendedAt: flow.recommendedAt ?? null,
+    externalPsychologistRecommendedAt: flow.externalPsychologistRecommendedAt ?? null,
     psychiatristRecommendedAt: flow.psychiatristRecommendedAt ?? null,
     completedAt: flow.completedAt ?? null,
     updatedAt: flow.updatedAt
@@ -93,14 +104,19 @@ async function enqueueParentMessage(flow: ConsultationFlow, transaction: Transac
 
 async function notifyPatient(flow: ConsultationFlow, transaction: Transaction) {
   await Notification.create(
-    { userId: String(flow.patientId), type: "consultation.updated", payload: { flowId: flow.id, reportId: flow.reportId, status: flow.status } },
+    { userId: String(flow.patientId), type: "consultation.updated", payload: { flowId: flow.id, reportId: flow.reportId, videoSessionId: flow.videoSessionId, status: flow.status } },
     { transaction }
   );
 }
 
-// Dipanggil di dalam transaksi penyimpanan laporan agar setiap laporan baru selalu punya alur.
-export async function createFlow(reportId: number, patientId: number, track: ConsultationTrack, transaction: Transaction) {
-  const flow = await ConsultationFlow.create({ reportId, patientId, track }, { transaction });
+// Dipanggil di dalam transaksi penyimpanan laporan (DASS-21 atau video) agar setiap laporan baru selalu punya alur.
+export async function createFlow(
+  source: { reportId: number } | { videoSessionId: number },
+  patientId: number,
+  track: ConsultationTrack,
+  transaction: Transaction
+) {
+  const flow = await ConsultationFlow.create({ ...source, patientId, track }, { transaction });
   await enqueueParentMessage(flow, transaction);
   await notifyPatient(flow, transaction);
   return flow;
@@ -109,13 +125,14 @@ export async function createFlow(reportId: number, patientId: number, track: Con
 // Pasien selalu ditugaskan ke dosen dulu; kegagalan penugasan tidak membatalkan alur.
 export async function assignLecturerForFlow(flow: ConsultationFlow, label: string) {
   await writeAudit({ actorUserId: null, action: "consultation.started", targetType: "consultation_flow", targetId: String(flow.id), metadata: { track: flow.track } });
-  await autoAssignByRole(String(flow.patientId), "lecturer", `Otomatis dari hasil DASS-21: ${label}`);
+  const source = flow.videoSessionId ? "rekaman video" : "hasil DASS-21";
+  await autoAssignByRole(String(flow.patientId), "lecturer", `Otomatis dari ${source}: ${label}`);
 }
 
-export async function listFlowsByReportIds(reportIds: Array<string | number>) {
-  if (reportIds.length === 0) return new Map<string, ConsultationFlow>();
-  const flows = await ConsultationFlow.findAll({ where: { reportId: { [Op.in]: reportIds.map(Number) } } });
-  return new Map(flows.map((flow) => [String(flow.reportId), flow]));
+export async function listFlowsBySource(key: "reportId" | "videoSessionId", ids: Array<string | number>) {
+  if (ids.length === 0) return new Map<string, ConsultationFlow>();
+  const flows = await ConsultationFlow.findAll({ where: { [key]: { [Op.in]: ids.map(Number) } } });
+  return new Map(flows.map((flow) => [String(flow[key]), flow]));
 }
 
 // Hanya profesional dengan penugasan aktif ke pasien; selain itu disamarkan sebagai 404.
@@ -138,47 +155,75 @@ async function transition(flow: ConsultationFlow, from: ConsultationStatus, chan
   return flow;
 }
 
+type ReferralRole = "psychologist" | "external_psychologist" | "psychiatrist";
+type Referral = {
+  referrer: string;
+  from: ConsultationStatus;
+  to: ConsultationStatus;
+  reason: string;
+  mark: (by: number, at: Date) => Partial<ConsultationFlow>;
+};
+
+// Rujukan berjenjang dosen -> psikolog internal -> psikolog -> psikiater; tiap tahap hanya dirujuk oleh profesional tahap sebelumnya.
+const referrals: Record<ReferralRole, Referral> = {
+  psychologist: {
+    referrer: "lecturer",
+    from: "with_lecturer",
+    to: "with_psychologist",
+    reason: "Rekomendasi dosen pendamping",
+    mark: (by, at) => ({ recommendedBy: by, recommendedAt: at })
+  },
+  external_psychologist: {
+    referrer: "psychologist",
+    from: "with_psychologist",
+    to: "with_external_psychologist",
+    reason: "Rekomendasi psikolog internal",
+    mark: (by, at) => ({ externalPsychologistRecommendedBy: by, externalPsychologistRecommendedAt: at })
+  },
+  psychiatrist: {
+    referrer: "external_psychologist",
+    from: "with_external_psychologist",
+    to: "with_psychiatrist",
+    reason: "Rekomendasi psikolog pendamping",
+    mark: (by, at) => ({ psychiatristRecommendedBy: by, psychiatristRecommendedAt: at })
+  }
+};
+
 // Menugaskan profesional tahap berikutnya; null dari autoAssignByRole juga berarti pasien sudah punya profesional aktif dengan peran itu.
-async function assignNextStage(patientId: number, role: "psychologist" | "psychiatrist", reason: string) {
+async function assignNextStage(patientId: number, role: ReferralRole, reason: string) {
   if (await autoAssignByRole(String(patientId), role, reason)) return;
   const existing = await Assignment.findOne({
     where: { patientId, status: "active" },
     include: [{ model: User, as: "professional", attributes: ["role"], where: { role } }]
   });
-  if (!existing) {
-    const code = role === "psychologist" ? "NO_PSYCHOLOGIST_AVAILABLE" : "NO_PSYCHIATRIST_AVAILABLE";
-    throw new HttpError(409, code, `No ${role} is available yet`);
-  }
+  if (!existing) throw new HttpError(409, `NO_${role.toUpperCase()}_AVAILABLE`, `No ${role.replace("_", " ")} is available yet`);
 }
 
-export async function recommendPsychologist(professional: Professional, flowId: string) {
-  if (professional.role !== "lecturer") throw new HttpError(403, "FORBIDDEN", "Only lecturers can recommend a psychologist");
+async function refer(professional: Professional, flowId: string, role: ReferralRole) {
+  const referral = referrals[role];
+  if (professional.role !== referral.referrer) throw new HttpError(403, "FORBIDDEN", `Your role cannot recommend a ${role.replace("_", " ")}`);
   const flow = await requireFlowForProfessional(professional, flowId);
   if (flow.track !== "lecturer_then_psychologist") {
-    throw new HttpError(409, "RECOMMENDATION_NOT_ALLOWED", "This screening result does not require a psychologist referral");
+    throw new HttpError(409, "RECOMMENDATION_NOT_ALLOWED", "This screening result does not require a referral");
   }
-  if (flow.status !== "with_lecturer") throw new HttpError(409, "CONSULTATION_STATUS_CHANGED", "Consultation status has already changed");
+  if (flow.status !== referral.from) throw new HttpError(409, "CONSULTATION_STATUS_CHANGED", "Consultation status has already changed");
 
-  await assignNextStage(flow.patientId, "psychologist", "Rekomendasi dosen pendamping");
-  await transition(flow, "with_lecturer", { status: "with_psychologist", recommendedBy: Number(professional.id), recommendedAt: new Date() });
-  await writeAudit({ actorUserId: professional.id, action: "consultation.psychologist_recommended", targetType: "consultation_flow", targetId: String(flow.id) });
+  await assignNextStage(flow.patientId, role, referral.reason);
+  await transition(flow, referral.from, { status: referral.to, ...referral.mark(Number(professional.id), new Date()) });
+  await writeAudit({ actorUserId: professional.id, action: `consultation.${role}_recommended`, targetType: "consultation_flow", targetId: String(flow.id) });
   return presentConsultation(flow);
 }
 
-// Hanya psikolog internal yang dapat merujuk ke psikiater, dan hanya setelah tahap psikolog berjalan.
-export async function recommendPsychiatrist(professional: Professional, flowId: string) {
-  if (professional.role !== "psychologist") throw new HttpError(403, "FORBIDDEN", "Only psychologists can recommend a psychiatrist");
-  const flow = await requireFlowForProfessional(professional, flowId);
-  if (flow.status !== "with_psychologist") throw new HttpError(409, "CONSULTATION_STATUS_CHANGED", "Consultation status has already changed");
+export function recommendPsychologist(professional: Professional, flowId: string) {
+  return refer(professional, flowId, "psychologist");
+}
 
-  await assignNextStage(flow.patientId, "psychiatrist", "Rekomendasi psikolog pendamping");
-  await transition(flow, "with_psychologist", {
-    status: "with_psychiatrist",
-    psychiatristRecommendedBy: Number(professional.id),
-    psychiatristRecommendedAt: new Date()
-  });
-  await writeAudit({ actorUserId: professional.id, action: "consultation.psychiatrist_recommended", targetType: "consultation_flow", targetId: String(flow.id) });
-  return presentConsultation(flow);
+export function recommendExternalPsychologist(professional: Professional, flowId: string) {
+  return refer(professional, flowId, "external_psychologist");
+}
+
+export function recommendPsychiatrist(professional: Professional, flowId: string) {
+  return refer(professional, flowId, "psychiatrist");
 }
 
 export async function completeConsultation(professional: Professional, flowId: string) {
@@ -187,6 +232,7 @@ export async function completeConsultation(professional: Professional, flowId: s
   const stageByRole: Record<string, ConsultationStatus> = {
     lecturer: "with_lecturer",
     psychologist: "with_psychologist",
+    external_psychologist: "with_external_psychologist",
     psychiatrist: "with_psychiatrist"
   };
   const from: ConsultationStatus | null = stageByRole[professional.role] ?? null;

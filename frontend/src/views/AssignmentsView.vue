@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { RiUserAddLine } from "@remixicon/vue";
 import AppAlert from "../components/AppAlert.vue";
 import { api } from "../api";
+import { alertDialog, confirmDialog } from "../dialog";
 import { formatDate } from "../format";
 import { roleNames } from "../roleLabels";
 import { useAuthStore } from "../stores/auth";
@@ -13,20 +14,21 @@ const users = ref<AdminUser[]>([]);
 const assignments = ref<Assignment[]>([]);
 const loading = ref(true);
 const saving = ref(false);
-const message = ref<{ tone: "success" | "danger"; text: string } | null>(null);
+const error = ref<string | null>(null);
 const form = reactive({ patientId: "", professionalId: "", notes: "" });
 
 const patients = computed(() => users.value.filter((user) => user.role === "patient" && user.status === "active"));
-const professionals = computed(() => users.value.filter((user) => ["lecturer", "psychologist", "psychiatrist"].includes(user.role) && user.status === "active"));
+const professionals = computed(() => users.value.filter((user) => ["lecturer", "psychologist", "external_psychologist", "psychiatrist"].includes(user.role) && user.status === "active"));
 
 async function load() {
   if (!auth.token) return;
+  error.value = null;
   try {
     const [userResult, assignmentResult] = await Promise.all([api.adminUsers(auth.token), api.assignments(auth.token)]);
     users.value = userResult.users;
     assignments.value = assignmentResult.assignments;
   } catch (caught) {
-    message.value = { tone: "danger", text: caught instanceof Error ? caught.message : "Data penugasan tidak dapat dimuat." };
+    error.value = caught instanceof Error ? caught.message : "Data penugasan tidak dapat dimuat.";
   } finally {
     loading.value = false;
   }
@@ -35,14 +37,13 @@ async function load() {
 async function assign() {
   if (!auth.token) return;
   saving.value = true;
-  message.value = null;
   try {
     await api.createAssignment(auth.token, { patientId: form.patientId, professionalId: form.professionalId, notes: form.notes.trim() || undefined });
     Object.assign(form, { patientId: "", professionalId: "", notes: "" });
-    message.value = { tone: "success", text: "Penugasan dibuat. Profesional sekarang dapat melihat hasil pasien ini." };
+    alertDialog("success", "Penugasan dibuat. Profesional sekarang dapat melihat hasil pasien ini.");
     await load();
   } catch (caught) {
-    message.value = { tone: "danger", text: caught instanceof Error ? caught.message : "Penugasan gagal dibuat." };
+    alertDialog("error", caught instanceof Error ? caught.message : "Penugasan gagal dibuat.");
   } finally {
     saving.value = false;
   }
@@ -51,13 +52,13 @@ async function assign() {
 async function close(assignment: Assignment) {
   if (!auth.token) return;
   const name = assignment.patient?.fullName ?? "pasien ini";
-  if (!window.confirm(`Akhiri penugasan untuk ${name}? Profesional tidak lagi dapat melihat hasilnya. Riwayat chat tetap tersimpan.`)) return;
+  if (!(await confirmDialog(`Akhiri penugasan untuk ${name}?`, "Profesional tidak lagi dapat melihat hasilnya. Riwayat chat tetap tersimpan.", "Akhiri"))) return;
   try {
     await api.closeAssignment(auth.token, assignment.id);
-    message.value = { tone: "success", text: "Penugasan diakhiri." };
+    alertDialog("success", "Penugasan diakhiri.");
     await load();
   } catch (caught) {
-    message.value = { tone: "danger", text: caught instanceof Error ? caught.message : "Penugasan gagal diakhiri." };
+    alertDialog("error", caught instanceof Error ? caught.message : "Penugasan gagal diakhiri.");
   }
 }
 
@@ -65,11 +66,10 @@ onMounted(load);
 </script>
 
 <template>
-  <section class="page max-w-4xl" aria-labelledby="assignments-title">
-    <h1 id="assignments-title" class="page-title">Penugasan</h1>
-    <p class="page-lead">Tentukan dosen atau psikolog yang mendampingi pasien. Hanya profesional yang ditugaskan yang dapat melihat hasil skrining pasien.</p>
+  <section class="page [&>h1+*]:mt-0" aria-labelledby="assignments-title">
+    <h1 id="assignments-title" class="sr-only">Penugasan</h1>
 
-    <AppAlert v-if="message" class="mt-6" :tone="message.tone">{{ message.text }}</AppAlert>
+    <AppAlert v-if="error" class="mt-6" tone="danger">{{ error }}</AppAlert>
     <p v-if="loading" class="mt-8 text-body-lg text-neutral-500" role="status">Memuat…</p>
 
     <template v-else>

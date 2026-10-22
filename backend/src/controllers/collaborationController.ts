@@ -10,6 +10,7 @@ import {
   listMessages,
   listMyConversations,
   listNotifications,
+  markNotificationsRead,
   sendMessage,
   startConversation
 } from "../services/collaborationService.js";
@@ -60,4 +61,9 @@ export async function createMessageController(req: Request, res: Response) {
 
 export async function listNotificationsController(req: Request, res: Response) {
   res.json(ok({ notifications: await listNotifications(user(req).id) }));
+}
+
+export async function markNotificationsReadController(req: Request, res: Response) {
+  await markNotificationsRead(user(req).id);
+  res.json(ok({ success: true }));
 }

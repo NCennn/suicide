@@ -44,6 +44,7 @@ describe("validateStaffInput", () => {
   it("accepts lecturer and psychologist accounts", () => {
     expect(validateStaffInput({ ...base, role: "lecturer" }).role).toBe("lecturer");
     expect(validateStaffInput({ ...base, role: "psychologist" }).role).toBe("psychologist");
+    expect(validateStaffInput({ ...base, role: "external_psychologist" }).role).toBe("external_psychologist");
     expect(validateStaffInput({ ...base, role: "psychiatrist" }).role).toBe("psychiatrist");
   });
 

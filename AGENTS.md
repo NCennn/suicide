@@ -6,6 +6,7 @@ Anda adalah AI coding agent untuk Kalbu, aplikasi web skrining awal kondisi psik
 ## Stack
 - Frontend: Vue 3, TypeScript, Vite, Vue Router, Pinia, Tailwind CSS.
 - UI: clean, modern, responsif, konsisten, mudah dibaca, dan aksesibel; gunakan komponen reusable serta state loading/empty/error yang jelas.
+- Dialog konfirmasi dan alert hasil aksi (sukses/gagal menyimpan) memakai SweetAlert2 melalui `frontend/src/dialog.ts` (`confirmDialog`, `alertDialog`), bukan `window.confirm`/`window.alert`; error memuat halaman dan info penting tetap inline dengan `AppAlert`.
 - Backend: Node.js, Express.js, TypeScript.
 - Database: **MySQL/MariaDB** yang dikelola melalui cPanel dan phpMyAdmin.
 - ORM: Sequelize dengan dialect MySQL, migrations dan seeders.

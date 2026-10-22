@@ -12,6 +12,7 @@ import VideoResultView from "./views/VideoResultView.vue";
 import ProfileView from "./views/ProfileView.vue";
 import PatientsView from "./views/PatientsView.vue";
 import PatientDetailView from "./views/PatientDetailView.vue";
+import PatientHistoryView from "./views/PatientHistoryView.vue";
 import AssignmentsView from "./views/AssignmentsView.vue";
 import AdminUsersView from "./views/AdminUsersView.vue";
 import LandingView from "./views/LandingView.vue";
@@ -31,11 +32,11 @@ export const router = createRouter({
     { path: "/", component: LandingView },
     { path: "/edukasi", component: ArticlesView },
     { path: "/edukasi/:slug", component: ArticleDetailView },
-    { path: "/kelola-artikel", component: ManageArticlesView, meta: { requiresAuth: true, roles: ["admin", "lecturer", "psychologist", "psychiatrist"] } },
+    { path: "/kelola-artikel", component: ManageArticlesView, meta: { requiresAuth: true, roles: ["admin", "lecturer", "psychologist", "external_psychologist", "psychiatrist"] } },
     {
       path: "/kelola-artikel/:id(\\d+|baru)",
       component: ArticleEditorView,
-      meta: { requiresAuth: true, roles: ["admin", "lecturer", "psychologist", "psychiatrist"], fullscreen: true }
+      meta: { requiresAuth: true, roles: ["admin", "lecturer", "psychologist", "external_psychologist", "psychiatrist"], fullscreen: true }
     },
     { path: "/login", component: LoginView, meta: { guestOnly: true } },
     { path: "/register", component: RegisterView, meta: { guestOnly: true } },
@@ -43,20 +44,25 @@ export const router = createRouter({
     { path: "/questionnaire", component: QuestionnaireView, meta: { requiresAuth: true, roles: ["patient"] } },
     { path: "/video", component: VideoView, meta: { requiresAuth: true, roles: ["patient"] } },
     { path: "/hasil", component: ResultsView, meta: { requiresAuth: true, roles: ["patient"] } },
-    { path: "/hasil/:id", component: ResultDetailView, meta: { requiresAuth: true, roles: ["patient"] } },
-    { path: "/hasil/video/:id", component: VideoResultView, meta: { requiresAuth: true, roles: ["patient"] } },
+    { path: "/hasil/:id", component: ResultDetailView, meta: { requiresAuth: true, report: true, roles: ["patient"] } },
+    { path: "/hasil/video/:id", component: VideoResultView, meta: { requiresAuth: true, report: true, roles: ["patient"] } },
     { path: "/profil", component: ProfileView, meta: { requiresAuth: true } },
-    { path: "/chat", component: ChatView, meta: { requiresAuth: true } },
+    { path: "/chat", component: ChatView, meta: { requiresAuth: true, fullscreen: true } },
     { path: "/collaboration", redirect: "/chat" },
-    { path: "/pasien", component: PatientsView, meta: { requiresAuth: true, roles: ["lecturer", "psychologist", "psychiatrist"] } },
-    { path: "/pasien/:id", component: PatientDetailView, meta: { requiresAuth: true, roles: ["lecturer", "psychologist", "psychiatrist"] } },
+    { path: "/pasien", component: PatientsView, meta: { requiresAuth: true, roles: ["lecturer", "psychologist", "external_psychologist", "psychiatrist"] } },
+    { path: "/pasien/:id", component: PatientDetailView, meta: { requiresAuth: true, roles: ["lecturer", "psychologist", "external_psychologist", "psychiatrist"] } },
+    { path: "/pasien/:id/riwayat", component: PatientHistoryView, meta: { requiresAuth: true, roles: ["lecturer", "psychologist", "external_psychologist", "psychiatrist"] } },
+    // Halaman laporan pasien dipakai ulang; patientId mengalihkan pemuatan ke endpoint /care.
+    { path: "/pasien/:patientId/hasil/:id", component: ResultDetailView, meta: { requiresAuth: true, report: true, roles: ["lecturer", "psychologist", "external_psychologist", "psychiatrist"] } },
+    { path: "/pasien/:patientId/hasil/video/:id", component: VideoResultView, meta: { requiresAuth: true, report: true, roles: ["lecturer", "psychologist", "external_psychologist", "psychiatrist"] } },
     { path: "/penugasan", component: AssignmentsView, meta: { requiresAuth: true, roles: ["admin"] } },
     { path: "/pengguna", component: AdminUsersView, meta: { requiresAuth: true, roles: ["admin"] } }
   ]
 });
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const auth = useAuthStore();
+  await auth.restore();
   if (to.meta.requiresAuth && !auth.user) {
     return "/login";
   }

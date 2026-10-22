@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { authenticate } from "../middleware/authenticate.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
-import { consentVideo, createVideoSession, myVideoMedia, myVideoSession, myVideoSessions, recordVideo, screenVideo, uploadVideoMedia } from "../controllers/videoController.js";
+import { consentVideo, createVideoSession, myVideoMedia, myVideoSession, myVideoSessions, recordVideo, screenVideo, uploadVideoChunk, uploadVideoMedia } from "../controllers/videoController.js";
 
 export const videoRoutes = Router();
 
@@ -15,5 +15,6 @@ videoRoutes.put(
   "/sessions/:sessionId/media",
   asyncHandler(uploadVideoMedia)
 );
+videoRoutes.post("/sessions/:sessionId/media/chunks", asyncHandler(uploadVideoChunk));
 videoRoutes.patch("/sessions/:sessionId/recorded", asyncHandler(recordVideo));
 videoRoutes.post("/sessions/:sessionId/screening", asyncHandler(screenVideo));

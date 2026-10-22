@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { RouterLink, useRouter } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppAlert from "../components/AppAlert.vue";
 import GoogleSignInButton from "../components/GoogleSignInButton.vue";
 import { useAuthStore } from "../stores/auth";
 
 const router = useRouter();
+const route = useRoute();
 const auth = useAuthStore();
 const email = ref("");
 const password = ref("");
@@ -25,6 +26,7 @@ async function submit() {
     <h1 id="login-title" class="page-title">Masuk ke Cemilan Kalbu</h1>
     <p class="page-lead">Gunakan email dan password akunmu.</p>
     <form class="card mt-8 space-y-5 p-6 sm:p-8" @submit.prevent="submit">
+      <AppAlert v-if="route.query.expired && !auth.error" tone="warning">Sesi berakhir. Silakan masuk lagi.</AppAlert>
       <div class="field">
         <label for="login-email" class="field-label">Email</label>
         <input id="login-email" v-model="email" class="input" type="email" autocomplete="email" required />

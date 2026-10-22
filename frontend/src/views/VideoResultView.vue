@@ -10,7 +10,7 @@ import {
   RiEmotionFill,
   RiFileTextLine,
   RiHeartLine,
-  RiLightbulbLine,
+  RiLightbulbLine,  
   RiMessage2Fill,
   RiPlayCircleLine,
   RiRobot2Line,
@@ -20,12 +20,14 @@ import {
   RiVideoOnLine
 } from "@remixicon/vue";
 import AppAlert from "../components/AppAlert.vue";
+import ConsultationStepper from "../components/ConsultationStepper.vue";
+import PatientBio from "../components/PatientBio.vue";
 import ScreeningLoading from "../components/ScreeningLoading.vue";
 import { api } from "../api";
 import { formatDateTime, formatDuration, modelLabel } from "../format";
 import { useAuthStore } from "../stores/auth";
 import type { VideoSessionDetail } from "../types";
-import { detectKeywords, reportTemplate, reportTemplates, videoReportTemplateVersion, wellbeingTips } from "../videoReportTemplates";
+import { detectKeywords, mainResult, reportTemplate, reportTemplates, videoReportTemplateVersion, wellbeingTips } from "../videoReportTemplates";
 
 const route = useRoute();
 const auth = useAuthStore();
@@ -35,13 +37,16 @@ const videoUrl = ref<string | null>(null);
 const videoLoading = ref(false);
 const videoError = ref<string | null>(null);
 const screeningEnabled = import.meta.env.VITE_SCREENING_ENABLED === "true";
+// Diisi saat dibuka profesional dari halaman pasien (/pasien/:patientId/hasil/video/:id).
+const patientId = route.params.patientId ? String(route.params.patientId) : null;
 const screeningRunning = ref(false);
 const screeningError = ref<string | null>(null);
 
 const results = computed(() => session.value?.screeningReport?.results ?? []);
-const main = computed(() => results.value.find((r) => r.model.startsWith("multiclass")) ?? results.value[0]);
+const main = computed(() => mainResult(results.value));
 const others = computed(() => results.value.filter((r) => r !== main.value));
 const percent = (p: number) => Math.round(p * 100);
+const scores = (s: Record<string, number>) => Object.entries(s).map(([k, v]) => `${k} ${v}`).join(" · ");
 const template = computed(() => reportTemplate(main.value?.prediction));
 const transcript = computed(() => session.value?.screeningReport?.transcript || session.value?.transcript || "");
 const transcriptSource = computed(() => {
@@ -82,7 +87,8 @@ const expressionTone: Record<string, string> = {
 onMounted(async () => {
   if (!auth.token) return;
   try {
-    session.value = (await api.myVideoSession(auth.token, String(route.params.id))).session;
+    const id = String(route.params.id);
+    session.value = (await (patientId ? api.careVideoSession(auth.token, patientId, id) : api.myVideoSession(auth.token, id))).session;
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Hasil rekaman tidak ditemukan.";
   }
@@ -94,7 +100,9 @@ async function createReport() {
   screeningRunning.value = true;
   screeningError.value = null;
   try {
-    session.value.screeningReport = (await api.screenVideo(auth.token, session.value.id)).screening;
+    await api.screenVideo(auth.token, session.value.id);
+    // Dimuat ulang agar alur konsultasi yang baru dibuat ikut tampil.
+    session.value = (await api.myVideoSession(auth.token, session.value.id)).session;
   } catch (caught) {
     screeningError.value = caught instanceof Error ? caught.message : "Laporan gagal dibuat.";
   } finally {
@@ -108,7 +116,7 @@ async function loadVideo() {
   videoLoading.value = true;
   videoError.value = null;
   try {
-    videoUrl.value = URL.createObjectURL(await api.videoMedia(auth.token, session.value.id));
+    videoUrl.value = URL.createObjectURL(await (patientId ? api.careVideoMedia : api.videoMedia)(auth.token, session.value.id));
   } catch (caught) {
     videoError.value = caught instanceof Error ? caught.message : "Video tidak dapat dimuat.";
   } finally {
@@ -122,42 +130,65 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="page max-w-5xl [print-color-adjust:exact] print:max-w-none print:px-0 print:py-0" aria-labelledby="video-result-title">
-    <RouterLink :to="{ path: '/hasil', query: { tab: 'video' } }" class="text-link print:hidden">
-      <RiArrowLeftLine class="h-5 w-5" aria-hidden="true" />Semua rekaman
-    </RouterLink>
+  <!-- Glass selebar layar, di luar .page agar tidak ikut dibatasi max-w; menempel di bawah navbar (h-16), atau di atas layar saat navbar disembunyikan (< lg). -->
+  <header class="sticky top-0 z-20 lg:top-16 border-b border-white/60 bg-white/70 shadow-sm backdrop-blur-md print:static print:border-0 print:shadow-none">
+    <div class="mx-auto flex max-w-page flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8 print:px-0">
+      <div class="flex min-w-0 items-center gap-3">
+        <RouterLink
+          :to="patientId ? { path: `/pasien/${patientId}/riwayat`, query: { tab: 'video' } } : { path: '/hasil', query: { tab: 'video' } }"
+          class="btn-ghost btn-sm shrink-0 print:hidden"
+          :aria-label="patientId ? 'Kembali ke riwayat tes' : 'Kembali ke semua rekaman'"
+        >
+          <RiArrowLeftLine class="h-5 w-5" aria-hidden="true" />
+        </RouterLink>
+        <div class="min-w-0">
+          <h1 id="video-result-title" class="flex items-center gap-2 text-title-lg text-neutral-950 md:text-headline-sm">
+            <RiVideoOnLine class="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />Hasil Rekaman Video
+          </h1>
+          <p v-if="session" class="text-body-sm text-neutral-600">
+            Direkam {{ session.recordedAt ? formatDateTime(session.recordedAt) : "–" }} · durasi {{ formatDuration(session.durationMs) }}
+          </p>
+        </div>
+      </div>
+      <div v-if="session" class="flex shrink-0 flex-wrap gap-2 max-lg:hidden print:hidden">
+        <button class="btn-primary btn-sm" type="button" @click="exportPdf"><RiDownload2Line aria-hidden="true" />Unduh PDF</button>
+        <RouterLink v-if="!patientId" to="/video" class="btn-outline btn-sm">Rekam lagi</RouterLink>
+      </div>
+    </div>
+  </header>
 
+  <!-- Mobile & tablet: aksi header jadi navbar glass di bawah (navigasi bawah disembunyikan di halaman laporan). -->
+  <nav
+    v-if="session"
+    class="fixed inset-x-0 bottom-0 z-30 border-t border-white/60 bg-white/70 pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_2px_rgb(0_0_0/0.05)] backdrop-blur-md lg:hidden print:hidden"
+    aria-label="Aksi laporan"
+  >
+    <div class="mx-auto flex max-w-page gap-2 px-4 py-3 sm:px-6">
+      <RouterLink v-if="!patientId" to="/video" class="btn-outline flex-1 whitespace-nowrap">Rekam lagi</RouterLink>
+      <button class="btn-primary flex-1 whitespace-nowrap" type="button" @click="exportPdf">
+        <RiDownload2Line aria-hidden="true" />Unduh PDF
+      </button>
+    </div>
+  </nav>
+
+  <section class="page pt-0 pb-28 md:pt-0 lg:pb-12 [print-color-adjust:exact] print:max-w-none print:px-0 print:py-0" aria-labelledby="video-result-title">
     <AppAlert v-if="error" class="mt-8" tone="danger">{{ error }}</AppAlert>
     <p v-else-if="!session" class="mt-8 text-body-lg text-neutral-500" role="status">Memuat hasil rekaman…</p>
 
     <template v-if="session">
-      <header
-        class="mt-6 flex flex-col gap-4 rounded-surface bg-gradient-to-br from-primary-950 via-primary-900 to-primary p-6 text-white sm:flex-row sm:items-center sm:justify-between sm:p-8"
-      >
-        <div>
-          <h1 id="video-result-title" class="flex items-center gap-3 text-headline-md md:text-headline-lg">
-            <RiVideoOnLine class="h-8 w-8 shrink-0" aria-hidden="true" />Hasil Rekaman Video
-          </h1>
-          <p class="mt-2 text-body-lg text-primary-100">
-            Direkam {{ session.recordedAt ? formatDateTime(session.recordedAt) : "–" }} · durasi {{ formatDuration(session.durationMs) }}
-          </p>
-        </div>
-        <div class="flex shrink-0 flex-wrap gap-3 print:hidden">
-          <button class="btn bg-white text-primary-800 hover:bg-primary-light" type="button" @click="exportPdf">
-            <RiDownload2Line aria-hidden="true" />Unduh PDF
-          </button>
-          <RouterLink to="/video" class="btn border border-white/40 text-white hover:bg-white/10">Rekam lagi</RouterLink>
-        </div>
-      </header>
+      <PatientBio class="mt-6" :patient-id="patientId" />
 
-      <AppAlert class="mt-6" tone="warning" title="Laporan eksperimen">
-        Model belum tervalidasi: skornya pada data uji mendekati tebakan acak. Jangan gunakan hasil ini untuk mengambil keputusan.
-      </AppAlert>
-
-      <AppAlert v-if="template" class="mt-4" :tone="template.tone" :title="template.title">{{ template.message }}</AppAlert>
-      <AppAlert v-if="template?.urgent || hasCrisisWords" class="mt-4" tone="danger" title="Butuh bantuan sekarang?">
-        Jika kamu memiliki pikiran untuk menyakiti diri, segera hubungi layanan darurat 112 atau layanan kesehatan jiwa Kemenkes di 119 ekstensi 8.
-      </AppAlert>
+      <section v-if="session.consultation" class="card mt-6 break-inside-avoid p-5 sm:p-6" aria-labelledby="consultation-title">
+        <h2 id="consultation-title" class="text-title-lg text-neutral-950">Alur konsultasi</h2>
+        <p class="mt-1 text-body-md text-neutral-600">
+          {{
+            session.consultation.track === "lecturer_then_psychologist"
+              ? "Kamu didampingi dosen terlebih dahulu. Jika diperlukan, dosen dapat meneruskan ke psikolog internal, lalu ke psikolog dan psikiater. Konsultasi dapat selesai di tahap mana pun."
+              : "Kamu akan didampingi oleh dosen pendamping."
+          }}
+        </p>
+        <ConsultationStepper class="mt-6" :consultation="session.consultation" />
+      </section>
 
       <div class="mt-6 grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div class="space-y-6">
@@ -167,7 +198,7 @@ onBeforeUnmount(() => {
             </h2>
             <div v-if="!main" class="mt-3">
               <p class="text-body-md text-neutral-500">Laporan model belum tersedia untuk rekaman ini.</p>
-              <button v-if="screeningEnabled && session.hasMedia" class="btn-primary mt-4 print:hidden" type="button" @click="createReport">
+              <button v-if="screeningEnabled && session.hasMedia && !patientId" class="btn-primary mt-4 print:hidden" type="button" @click="createReport">
                 Buat laporan
               </button>
               <AppAlert v-if="screeningError" class="mt-4" tone="danger">{{ screeningError }}</AppAlert>
@@ -175,8 +206,16 @@ onBeforeUnmount(() => {
             <div v-else class="mt-4 grid gap-6 sm:grid-cols-[12rem_1fr] sm:items-center">
               <div class="text-center">
                 <p class="text-headline-md text-primary-800">{{ classLabel(main.prediction) }}</p>
-                <p class="mt-1 text-label-md text-neutral-950">Keyakinan {{ percent(main.probabilities[main.prediction]) }}%</p>
-                <p class="mt-1 text-body-sm text-neutral-500">Kelas dengan peluang tertinggi</p>
+                <template v-if="main.rule">
+                  <p class="mt-1 text-label-md text-neutral-950">
+                    Kata negatif {{ main.rule.lex_negative ?? "–" }} per 100 kata (ambang {{ main.rule.threshold }})
+                  </p>
+                  <p class="mt-1 text-body-sm text-neutral-500">Demo: kelompok dari model biner, tingkat dari kata negatif. Aturan belum divalidasi.</p>
+                </template>
+                <template v-else>
+                  <p class="mt-1 text-label-md text-neutral-950">Keyakinan {{ percent(main.probabilities[main.prediction]) }}%</p>
+                  <p class="mt-1 text-body-sm text-neutral-500">Kelas dengan peluang tertinggi</p>
+                </template>
               </div>
               <dl class="space-y-3">
                 <div v-for="(p, label) in main.probabilities" :key="label">
@@ -192,12 +231,13 @@ onBeforeUnmount(() => {
             </div>
             <div v-for="item in others" :key="item.model" class="mt-6 border-t border-neutral-100 pt-4">
               <p class="text-body-md text-neutral-600">
-                Model biner: <span class="text-label-md text-neutral-950">{{ modelLabel(item.prediction) }}</span>
+                {{ item.model.startsWith("binary") ? "Model biner" : "Model 4 kelas" }}: <span class="text-label-md text-neutral-950">{{ modelLabel(item.prediction) }}</span>
                 ({{ percent(item.probabilities[item.prediction]) }}%)
               </p>
             </div>
             <p v-for="item in results" :key="`score-${item.model}`" class="mt-2 text-body-sm text-neutral-500">
-              {{ item.model }} · skor data uji: {{ Object.entries(item.model_test_scores).map(([k, v]) => `${k} ${v}`).join(" · ") }}
+              {{ item.model }} ·
+              {{ item.model_test_scores ? `skor data uji: ${scores(item.model_test_scores)}` : `skor CV: ${scores(item.model_cv_scores ?? {})} (belum diuji pada data baru)` }}
             </p>
           </section>
 
@@ -306,11 +346,18 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <AppAlert class="mt-6" tone="info">
-        {{ session.screeningReport?.disclaimer ?? "Bukan diagnosis. Untuk penanganan lebih lanjut, konsultasikan dengan psikolog atau psikiater profesional." }}
-      </AppAlert>
+      <section class="card mt-6 break-inside-avoid p-5 sm:p-6" aria-labelledby="note-title">
+        <h2 id="note-title" class="text-title-lg text-neutral-950">Catatan</h2>
+        <p class="mt-2 text-body-sm text-neutral-700">
+          Laporan eksperimen: model belum tervalidasi dan skornya pada data uji mendekati tebakan acak, jadi jangan gunakan hasil ini untuk mengambil keputusan.
+          <template v-if="template?.urgent || hasCrisisWords || main?.rule?.group === 'perlu_perhatian'">
+            Jika kamu memiliki pikiran untuk menyakiti diri, segera hubungi layanan darurat 112 atau layanan kesehatan jiwa Kemenkes di 119 ekstensi 8.
+          </template>
+          {{ session.screeningReport?.disclaimer ?? "Bukan diagnosis. Untuk penanganan lebih lanjut, konsultasikan dengan psikolog atau psikiater profesional." }}
+        </p>
+      </section>
 
-      <div class="card mt-6 flex flex-col gap-4 bg-primary-light p-6 print:hidden sm:flex-row sm:items-center sm:justify-between">
+      <div v-if="!patientId" class="card mt-6 flex flex-col gap-4 bg-primary-light p-6 print:hidden sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 class="text-title-lg text-primary-950">Ingin membicarakan hasil ini?</h2>
           <p class="mt-1 text-body-lg text-neutral-700">Kirim pesan ke dosen pendamping, atau baca materi kesehatan mental di Edukasi.</p>

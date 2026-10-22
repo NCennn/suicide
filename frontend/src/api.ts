@@ -3,6 +3,7 @@ import type {
   AdminUser,
   Article,
   Assignment,
+  AppNotification,
   CarePatientSummary,
   ChatMessage,
   Contact,
@@ -23,6 +24,26 @@ import type {
 
 const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4000/api/v1";
 
+// sessionStorage: login bertahan saat refresh dan hilang saat tab ditutup. Akses bisa melempar (situs diblokir/mode privat).
+const tokenKey = "kalbu.token";
+
+export function readStoredToken() {
+  try {
+    return sessionStorage.getItem(tokenKey);
+  } catch {
+    return null;
+  }
+}
+
+export function storeToken(token: string | null) {
+  try {
+    if (token) sessionStorage.setItem(tokenKey, token);
+    else sessionStorage.removeItem(tokenKey);
+  } catch {
+    // Tanpa storage login tetap berlaku sampai halaman dimuat ulang.
+  }
+}
+
 type ApiResult<T> = {
   data?: T;
   error?: {
@@ -40,6 +61,11 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
       ...options.headers
     }
   });
+  if (response.status === 401 && token) {
+    // Token kedaluwarsa (JWT_EXPIRES_IN) atau akun nonaktif: muat ulang ke login agar state lama ikut hilang.
+    storeToken(null);
+    window.location.assign("/login?expired=1");
+  }
   const result = (await response.json()) as ApiResult<T>;
   if (!response.ok || result.error) {
     throw new Error(result.error?.message ?? "Request failed");
@@ -146,6 +172,13 @@ export const api = {
       token
     );
   },
+  uploadVideoChunk(token: string, sessionId: string, chunk: Blob) {
+    return request<Record<string, never>>(
+      `/videos/sessions/${sessionId}/media/chunks`,
+      { method: "POST", body: chunk, headers: { "content-type": chunk.type || "video/webm" } },
+      token
+    );
+  },
   myVideoSessions(token: string) {
     return request<{ sessions: VideoSession[] }>("/videos/sessions", {}, token);
   },
@@ -188,8 +221,25 @@ export const api = {
       body: JSON.stringify({ body, clientMessageId: crypto.randomUUID() })
     }, token);
   },
+  notifications(token: string) {
+    return request<{ notifications: AppNotification[] }>("/collaboration/notifications", {}, token);
+  },
+  markNotificationsRead(token: string) {
+    return request<{ success: boolean }>("/collaboration/notifications/read", { method: "POST" }, token);
+  },
   carePatients(token: string) {
     return request<{ patients: CarePatientSummary[] }>("/care/patients", {}, token);
+  },
+  async careVideoMedia(token: string, sessionId: string) {
+    const response = await fetch(`${baseUrl}/care/videos/${sessionId}/media`, { headers: { authorization: `Bearer ${token}` } });
+    if (!response.ok) throw new Error("Rekaman tidak dapat dimuat.");
+    return response.blob();
+  },
+  careReport(token: string, patientId: string, reportId: string) {
+    return request<{ report: QuestionnaireReport }>(`/care/patients/${encodeURIComponent(patientId)}/reports/${encodeURIComponent(reportId)}`, {}, token);
+  },
+  careVideoSession(token: string, patientId: string, sessionId: string) {
+    return request<{ session: VideoSessionDetail }>(`/care/patients/${encodeURIComponent(patientId)}/videos/${encodeURIComponent(sessionId)}`, {}, token);
   },
   patientRecord(token: string, patientId: string) {
     return request<PatientRecord>(`/care/patients/${encodeURIComponent(patientId)}`, {}, token);
@@ -203,6 +253,9 @@ export const api = {
   recommendPsychologist(token: string, flowId: string) {
     return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/recommend-psychologist`, { method: "POST" }, token);
   },
+  recommendExternalPsychologist(token: string, flowId: string) {
+    return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/recommend-external-psychologist`, { method: "POST" }, token);
+  },
   recommendPsychiatrist(token: string, flowId: string) {
     return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/recommend-psychiatrist`, { method: "POST" }, token);
   },
@@ -212,7 +265,7 @@ export const api = {
   adminUsers(token: string) {
     return request<{ users: AdminUser[] }>("/admin/users", {}, token);
   },
-  createStaffUser(token: string, payload: { fullName: string; email: string; password: string; role: "lecturer" | "psychologist" | "psychiatrist" }) {
+  createStaffUser(token: string, payload: { fullName: string; email: string; password: string; role: "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" }) {
     return request<{ user: AdminUser }>("/admin/users", { method: "POST", body: JSON.stringify(payload) }, token);
   },
   articles() {

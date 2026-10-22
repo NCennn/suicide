@@ -10,6 +10,7 @@ import {
   listConversationsController,
   listMessagesController,
   listNotificationsController,
+  markNotificationsReadController,
   startConversationController
 } from "../controllers/collaborationController.js";
 
@@ -24,3 +25,4 @@ collaborationRoutes.post("/conversations", asyncHandler(startConversationControl
 collaborationRoutes.get("/conversations/:conversationId/messages", asyncHandler(listMessagesController));
 collaborationRoutes.post("/conversations/:conversationId/messages", asyncHandler(createMessageController));
 collaborationRoutes.get("/notifications", asyncHandler(listNotificationsController));
+collaborationRoutes.post("/notifications/read", asyncHandler(markNotificationsReadController));

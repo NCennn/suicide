@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from "vue";
 import { RiUserAddLine } from "@remixicon/vue";
 import AppAlert from "../components/AppAlert.vue";
 import { api } from "../api";
+import { alertDialog } from "../dialog";
 import { formatDate } from "../format";
 import { roleNames } from "../roleLabels";
 import { useAuthStore } from "../stores/auth";
@@ -12,15 +13,16 @@ const auth = useAuthStore();
 const users = ref<(AdminUser & { createdAt?: string })[]>([]);
 const loading = ref(true);
 const saving = ref(false);
-const message = ref<{ tone: "success" | "danger"; text: string } | null>(null);
-const form = reactive({ fullName: "", email: "", role: "psychologist" as "lecturer" | "psychologist" | "psychiatrist", password: "" });
+const error = ref<string | null>(null);
+const form = reactive({ fullName: "", email: "", role: "psychologist" as "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist", password: "" });
 
 async function load() {
   if (!auth.token) return;
+  error.value = null;
   try {
     users.value = (await api.adminUsers(auth.token)).users;
   } catch (caught) {
-    message.value = { tone: "danger", text: caught instanceof Error ? caught.message : "Daftar pengguna tidak dapat dimuat." };
+    error.value = caught instanceof Error ? caught.message : "Daftar pengguna tidak dapat dimuat.";
   } finally {
     loading.value = false;
   }
@@ -29,14 +31,13 @@ async function load() {
 async function create() {
   if (!auth.token) return;
   saving.value = true;
-  message.value = null;
   try {
     const { user } = await api.createStaffUser(auth.token, { ...form });
-    message.value = { tone: "success", text: `Akun ${user.fullName} dibuat. Berikan password awal secara langsung dan minta ia menggantinya di halaman Profil.` };
+    alertDialog("success", `Akun ${user.fullName} dibuat. Berikan password awal secara langsung dan minta ia menggantinya di halaman Profil.`);
     Object.assign(form, { fullName: "", email: "", password: "" });
     await load();
   } catch (caught) {
-    message.value = { tone: "danger", text: caught instanceof Error ? caught.message : "Akun gagal dibuat." };
+    alertDialog("error", caught instanceof Error ? caught.message : "Akun gagal dibuat.");
   } finally {
     saving.value = false;
   }
@@ -46,11 +47,10 @@ onMounted(load);
 </script>
 
 <template>
-  <section class="page max-w-4xl" aria-labelledby="users-title">
-    <h1 id="users-title" class="page-title">Pengguna</h1>
-    <p class="page-lead">Buat akun dosen dan psikolog. Pasien mendaftar sendiri melalui halaman Daftar.</p>
+  <section class="page [&>h1+*]:mt-0" aria-labelledby="users-title">
+    <h1 id="users-title" class="sr-only">Pengguna</h1>
 
-    <AppAlert v-if="message" class="mt-6" :tone="message.tone">{{ message.text }}</AppAlert>
+    <AppAlert v-if="error" class="mt-6" tone="danger">{{ error }}</AppAlert>
 
     <form class="card mt-8 space-y-5 p-6" aria-labelledby="create-user-title" @submit.prevent="create">
       <h2 id="create-user-title" class="section-title">Tambah dosen atau psikolog</h2>
@@ -66,7 +66,8 @@ onMounted(load);
         <div class="field">
           <label for="staff-role" class="field-label">Peran</label>
           <select id="staff-role" v-model="form.role" class="input">
-            <option value="psychologist">Psikolog</option>
+            <option value="psychologist">Psikolog Internal</option>
+            <option value="external_psychologist">Psikolog</option>
             <option value="psychiatrist">Psikiater</option>
             <option value="lecturer">Dosen</option>
           </select>

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
-import { RiArrowLeftLine, RiArrowRightLine, RiCheckLine, RiEdit2Line, RiFileList3Line } from "@remixicon/vue";
+import { RiArrowLeftLine, RiArrowRightLine, RiCheckLine, RiEdit2Line } from "@remixicon/vue";
 import AppAlert from "../components/AppAlert.vue";
+import PageHeader from "../components/PageHeader.vue";
 import { api } from "../api";
+import { confirmDialog } from "../dialog";
 import { useAuthStore } from "../stores/auth";
 import type { AnswerOption, QuestionnaireVersion } from "../types";
 
@@ -22,7 +24,6 @@ const answers = reactive<Record<string, number>>({});
 // Langkah 0..n-1 = pertanyaan; langkah n = tinjauan sebelum disimpan.
 const step = ref(0);
 const stepHeading = ref<HTMLElement | null>(null);
-const confirmDialog = ref<HTMLDialogElement | null>(null);
 
 const questions = computed(() => questionnaire.value?.questions ?? []);
 const total = computed(() => questions.value.length);
@@ -99,14 +100,9 @@ function next() {
   void goTo(step.value + 1);
 }
 
-function askToSubmit() {
-  if (!complete.value) return;
-  confirmDialog.value?.showModal();
-}
-
 async function submit() {
-  confirmDialog.value?.close();
   if (!auth.token || !sessionId.value || !complete.value) return;
+  if (!(await confirmDialog("Simpan jawaban?", "Jawaban yang sudah disimpan tidak bisa diubah lagi.", "Simpan jawaban", "Periksa lagi"))) return;
   submitting.value = true;
   error.value = null;
   try {
@@ -124,10 +120,9 @@ onMounted(load);
 </script>
 
 <template>
-  <section class="page max-w-2xl" aria-labelledby="questionnaire-title">
-    <h1 id="questionnaire-title" class="page-title">Kuesioner DASS-21</h1>
-    <p class="page-lead">Pilih jawaban yang paling sesuai dengan kondisimu. DASS-21 adalah skrining awal, bukan diagnosis.</p>
-
+  <PageHeader title-id="questionnaire-title" title="Kuesioner DASS-21" />
+  <section class="page" aria-labelledby="questionnaire-title">
+    
     <div class="mt-8 space-y-4">
       <p v-if="loading" class="text-body-lg text-neutral-500" role="status">Memuat kuesioner…</p>
       <AppAlert v-if="error" tone="danger">{{ error }}</AppAlert>
@@ -142,20 +137,21 @@ onMounted(load);
         </ul>
       </AppAlert>
     </div>
-
+    
     <template v-if="questionnaire">
       <!-- Persetujuan -->
       <div v-if="!sessionId" class="card mt-2 p-6 sm:p-8">
         <h2 class="section-title">Sebelum mulai</h2>
         <ul class="mt-4 space-y-2 text-body-lg text-neutral-700">
+          <li class="flex gap-3"><RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />Pilih jawaban yang paling sesuai dengan kondisimu. DASS-21 adalah skrining awal, bukan diagnosis.</li>
           <li class="flex gap-3"><RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />{{ total }} pertanyaan, satu per halaman.</li>
           <li class="flex gap-3"><RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />Kamu bisa kembali ke pertanyaan sebelumnya sebelum menyimpan.</li>
           <li class="flex gap-3"><RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />Setelah disimpan, jawaban tidak bisa diubah.</li>
         </ul>
         <AppAlert class="mt-6" tone="info">{{ questionnaire.disclaimer }}</AppAlert>
-        <div class="mt-6 flex flex-wrap items-center gap-3">
-          <button class="btn-primary" type="button" :disabled="starting || needsParentWhatsapp" @click="start">{{ starting ? "Menyiapkan…" : "Setujui dan mulai" }}</button>
-          <RouterLink v-if="reportCount" to="/hasil" class="btn-ghost"><RiFileList3Line aria-hidden="true" />Lihat hasil sebelumnya</RouterLink>
+        <div class="mt-6 grid gap-3 lg:grid-flow-col lg:auto-cols-fr">
+          <button class="btn-primary lg:order-last" type="button" :disabled="starting || needsParentWhatsapp" @click="start">{{ starting ? "Menyiapkan…" : "Setujui dan mulai" }}</button>
+          <RouterLink v-if="reportCount" to="/hasil" class="btn-ghost">Riwayat Test</RouterLink>
         </div>
       </div>
 
@@ -219,23 +215,12 @@ onMounted(load);
           </ol>
           <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
             <button class="btn-ghost" type="button" @click="goTo(total - 1)"><RiArrowLeftLine aria-hidden="true" />Kembali</button>
-            <button class="btn-primary" type="button" :disabled="!complete || submitting" @click="askToSubmit">
+            <button class="btn-primary" type="button" :disabled="!complete || submitting" @click="submit">
               <RiCheckLine aria-hidden="true" />{{ submitting ? "Menyimpan…" : "Simpan jawaban" }}
             </button>
           </div>
         </div>
       </template>
     </template>
-
-    <dialog ref="confirmDialog" class="w-[min(28rem,calc(100vw-2rem))] rounded-surface p-0 backdrop:bg-neutral-950/40" aria-labelledby="confirm-title">
-      <div class="p-6">
-        <h2 id="confirm-title" class="text-title-lg text-neutral-950">Simpan jawaban?</h2>
-        <p class="mt-2 text-body-lg text-neutral-600">Jawaban yang sudah disimpan tidak bisa diubah lagi.</p>
-        <div class="mt-6 flex justify-end gap-3">
-          <button class="btn-outline" type="button" @click="confirmDialog?.close()">Periksa lagi</button>
-          <button class="btn-primary" type="button" @click="submit">Simpan jawaban</button>
-        </div>
-      </div>
-    </dialog>
   </section>
 </template>

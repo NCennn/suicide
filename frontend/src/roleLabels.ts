@@ -7,6 +7,8 @@ export function dashboardTitle(role: Role | undefined): string {
     case "lecturer":
       return "Dashboard Dosen";
     case "psychologist":
+      return "Dashboard Psikolog Internal";
+    case "external_psychologist":
       return "Dashboard Psikolog";
     case "psychiatrist":
       return "Dashboard Psikiater";
@@ -18,7 +20,8 @@ export function dashboardTitle(role: Role | undefined): string {
 export const roleNames: Record<Role, string> = {
   patient: "Pasien",
   lecturer: "Dosen",
-  psychologist: "Psikolog",
+  psychologist: "Psikolog Internal",
+  external_psychologist: "Psikolog",
   psychiatrist: "Psikiater",
   admin: "Admin"
 };

@@ -14,7 +14,7 @@ const auth = useAuthStore();
 const title = computed(() => dashboardTitle(auth.user?.role));
 const role = computed(() => auth.user?.role ?? "");
 
-const isProfessional = computed(() => ["lecturer", "psychologist", "psychiatrist"].includes(role.value));
+const isProfessional = computed(() => ["lecturer", "psychologist", "external_psychologist", "psychiatrist"].includes(role.value));
 
 const actions = computed(() =>
   [
@@ -33,6 +33,8 @@ const actions = computed(() =>
 // Ringkasan per peran; pasien tidak punya ringkasan karena halaman Hasil sudah memuatnya.
 const stats = ref<Array<{ label: string; value: number }>>([]);
 const recent = ref<CarePatientSummary[]>([]);
+// Pasien dari notifikasi penugasan yang belum dibaca; ditandai dibaca saat halaman Pasien saya dibuka.
+const newPatients = ref<CarePatientSummary[]>([]);
 const overviewError = ref<string | null>(null);
 const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
 
@@ -47,12 +49,17 @@ onMounted(async () => {
       const patients = active.filter((user) => user.role === "patient");
       stats.value = [
         { label: "Pasien aktif", value: patients.length },
-        { label: "Profesional aktif", value: active.filter((user) => ["lecturer", "psychologist", "psychiatrist"].includes(user.role)).length },
+        { label: "Profesional aktif", value: active.filter((user) => ["lecturer", "psychologist", "external_psychologist", "psychiatrist"].includes(user.role)).length },
         { label: "Penugasan aktif", value: assigned.size },
         { label: "Pasien belum didampingi", value: patients.filter((user) => !assigned.has(String(user.id))).length }
       ];
     } else {
-      const { patients } = await api.carePatients(token);
+      const [{ patients }, { notifications }] = await Promise.all([
+        api.carePatients(token),
+        api.notifications(token).catch(() => ({ notifications: [] }))
+      ]);
+      const unread = new Set(notifications.filter((item) => item.type === "assignment.created" && !item.readAt).map((item) => String(item.payload?.assignmentId)));
+      newPatients.value = patients.filter((item) => unread.has(String(item.assignmentId)));
       stats.value = [
         { label: "Pasien ditugaskan", value: patients.length },
         { label: "Mengisi kuesioner 7 hari terakhir", value: patients.filter((item) => item.lastReportAt && new Date(item.lastReportAt).valueOf() >= weekAgo).length },
@@ -70,11 +77,15 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="page max-w-4xl" aria-labelledby="dashboard-title">
+  <section class="page" aria-labelledby="dashboard-title">
     <h1 id="dashboard-title" class="page-title">{{ title }}</h1>
     <p v-if="auth.user" class="page-lead">Halo, {{ auth.user.fullName }}.</p>
 
     <AppAlert v-if="overviewError" class="mt-8" tone="danger">{{ overviewError }}</AppAlert>
+    <AppAlert v-if="newPatients.length" class="mt-8" tone="info" :title="`${newPatients.length} pasien baru ditugaskan kepadamu`">
+      <p>{{ newPatients.map((item) => item.patient.fullName).join(", ") }}.</p>
+      <RouterLink to="/pasien" class="text-link mt-1">Lihat pasien</RouterLink>
+    </AppAlert>
     <dl v-if="stats.length" class="mt-8 grid gap-4 sm:grid-cols-2" :class="stats.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'">
       <div v-for="stat in stats" :key="stat.label" class="card p-5">
         <dt class="text-body-md text-neutral-600">{{ stat.label }}</dt>

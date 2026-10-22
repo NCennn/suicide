@@ -57,10 +57,13 @@ Panduan deployment cPanel produksi ada di [`Docs/deployment-cpanel.md`](Docs/dep
 Seeder membuat akun demo non-pribadi dengan password `ChangeMe123!`:
 
 - `admin@kalbu.test`
-- `lecturer@kalbu.test`
-- `psychologist@kalbu.test`
-- `psychiatrist@kalbu.test`
+- `lecturer@kalbu.test` — Dosen
+- `psychologist@kalbu.test` — Psikolog Internal
+- `external-psychologist@kalbu.test` — Psikolog
+- `psychiatrist@kalbu.test` — Psikiater
 - `patient@kalbu.test`
+
+Seeder ini hanya menambah akun yang belum ada; untuk database lama jalankan `npx sequelize-cli db:seed --seed 20261009000100-demo-users.cjs` di folder `backend`.
 
 ## API Awal
 
@@ -87,9 +90,10 @@ Semua endpoint memakai prefix `/api/v1`.
 - `POST /api/v1/collaboration/assignments` — admin membuat assignment pasien-profesional.
 - `GET /api/v1/collaboration/conversations` — conversation yang diikuti pengguna.
 - `GET/POST /api/v1/collaboration/conversations/:conversationId/messages` — baca/kirim pesan anggota conversation.
-- `POST /api/v1/care/consultations/:flowId/recommend-psychologist` — dosen yang ditugaskan merujuk pasien sedang-berat ke psikolog.
+- `POST /api/v1/care/consultations/:flowId/recommend-psychologist` — dosen yang ditugaskan merujuk pasien sedang-berat ke psikolog internal.
+- `POST /api/v1/care/consultations/:flowId/recommend-external-psychologist` — psikolog internal yang ditugaskan merujuk pasien ke psikolog.
 - `POST /api/v1/care/consultations/:flowId/recommend-psychiatrist` — psikolog yang ditugaskan merujuk pasien ke psikiater.
-- `POST /api/v1/care/consultations/:flowId/complete` — profesional di tahap aktif (dosen/psikolog/psikiater) menutup alur.
+- `POST /api/v1/care/consultations/:flowId/complete` — profesional di tahap aktif (dosen/psikolog internal/psikolog/psikiater) menutup alur.
 - `GET /api/v1/whatsapp-outbox/pending`, `POST /api/v1/whatsapp-outbox/:id/result` — khusus worker WhatsApp (token `WHATSAPP_WORKER_TOKEN`), lihat `Docs/04-chat-penugasan-dan-dashboard.md`.
 
 Token dikirim dengan header:

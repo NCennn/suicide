@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { api } from "../api";
+import { api, readStoredToken, storeToken, type AuthResponse } from "../api";
 import type { SafeUser } from "../types";
 
 type State = {
@@ -11,19 +11,32 @@ type State = {
 
 export const useAuthStore = defineStore("auth", {
   state: (): State => ({
-    token: null,
+    token: readStoredToken(),
     user: null,
     loading: false,
     error: null
   }),
   actions: {
+    setSession(result: AuthResponse) {
+      this.token = result.token;
+      this.user = result.user;
+      storeToken(result.token);
+    },
+    // Setelah refresh hanya token yang tersimpan; data user diambil ulang dari server.
+    async restore() {
+      if (!this.token || this.user) return;
+      try {
+        this.user = (await api.me(this.token)).user;
+      } catch {
+        this.token = null;
+        storeToken(null);
+      }
+    },
     async login(email: string, password: string) {
       this.loading = true;
       this.error = null;
       try {
-        const result = await api.login(email, password);
-        this.token = result.token;
-        this.user = result.user;
+        this.setSession(await api.login(email, password));
       } catch (error) {
         this.error = error instanceof Error ? error.message : "Login gagal";
         throw error;
@@ -35,9 +48,7 @@ export const useAuthStore = defineStore("auth", {
       this.loading = true;
       this.error = null;
       try {
-        const result = await api.googleLogin(credential);
-        this.token = result.token;
-        this.user = result.user;
+        this.setSession(await api.googleLogin(credential));
       } catch (error) {
         this.error = error instanceof Error ? error.message : "Login Google gagal";
         throw error;
@@ -49,9 +60,7 @@ export const useAuthStore = defineStore("auth", {
       this.loading = true;
       this.error = null;
       try {
-        const result = await api.register(payload);
-        this.token = result.token;
-        this.user = result.user;
+        this.setSession(await api.register(payload));
       } catch (error) {
         this.error = error instanceof Error ? error.message : "Registrasi gagal";
         throw error;
@@ -66,6 +75,8 @@ export const useAuthStore = defineStore("auth", {
       this.token = null;
       this.user = null;
       this.error = null;
+      // Logout di server tidak mencabut JWT, jadi token wajib dihapus dari storage.
+      storeToken(null);
     }
   }
 });

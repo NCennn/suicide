@@ -3,9 +3,9 @@ import { HttpError } from "../errors/httpError.js";
 import { Assignment, Conversation, ConversationMember, Message, Notification, User, sequelize } from "../models/index.js";
 import { writeAudit } from "./auditService.js";
 
-const professionalRoles = ["lecturer", "psychologist", "psychiatrist"];
+const professionalRoles = ["lecturer", "psychologist", "external_psychologist", "psychiatrist"];
 // Psikolog dan psikiater hanya dapat dihubungi pasien setelah ada penugasan aktif (rujukan).
-const referralRoles = ["psychologist", "psychiatrist"];
+const referralRoles = ["psychologist", "external_psychologist", "psychiatrist"];
 
 type CurrentUser = { id: string; role: string };
 
@@ -80,7 +80,7 @@ export async function createAssignment(assignedBy: string | null, patientId: str
 
 // Menugaskan pasien ke profesional dengan peran sesuai prediksi, memilih yang penugasan aktifnya paling sedikit.
 // Penugasan yang sudah ada tidak ditutup; admin yang memutuskan.
-export async function autoAssignByRole(patientId: string, role: "lecturer" | "psychologist" | "psychiatrist", reason: string) {
+export async function autoAssignByRole(patientId: string, role: "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist", reason: string) {
   const active = await Assignment.findAll({
     where: { patientId, status: "active" },
     include: [{ model: User, as: "professional", attributes: ["role"] }]
@@ -269,6 +269,10 @@ export async function sendMessage(userId: string, conversationId: string, body: 
   );
   await writeAudit({ actorUserId: userId, action: "message.created", targetType: "message", targetId: message.id });
   return message;
+}
+
+export async function markNotificationsRead(userId: string) {
+  await Notification.update({ readAt: new Date() }, { where: { userId, readAt: null } });
 }
 
 export function listNotifications(userId: string) {

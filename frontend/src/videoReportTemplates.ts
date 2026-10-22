@@ -95,6 +95,11 @@ export const wellbeingTips = [
   { title: "Dukungan sosial", items: ["Jalin komunikasi dengan teman", "Bergabung dengan komunitas kampus", "Diskusi dengan dosen pembimbing"] }
 ];
 
+// Hasil yang dijadikan kesimpulan; backend memakai urutan yang sama untuk alur konsultasi (predictVideoClass).
+export function mainResult<T extends { model: string }>(results: T[]): T | undefined {
+  return results.find((r) => r.model.startsWith("demo/")) ?? results.find((r) => r.model.startsWith("multiclass")) ?? results[0];
+}
+
 export function reportTemplate(prediction: string | undefined): ReportTemplate | null {
   return (prediction && reportTemplates[prediction]) || null;
 }

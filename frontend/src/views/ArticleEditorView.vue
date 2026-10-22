@@ -6,6 +6,7 @@ import AppAlert from "../components/AppAlert.vue";
 import ArticleBody from "../components/ArticleBody.vue";
 import BlockEditor from "../components/BlockEditor.vue";
 import { api, type ArticlePayload } from "../api";
+import { alertDialog, confirmDialog } from "../dialog";
 import { useAuthStore } from "../stores/auth";
 
 const route = useRoute();
@@ -61,12 +62,13 @@ async function save(status: ArticlePayload["status"]) {
     slug.value = article.slug;
     saved.value = JSON.stringify(form);
     notice.value = status === "published" ? "Artikel diterbitkan." : "Draft tersimpan.";
+    alertDialog("success", notice.value);
     if (!articleId.value) {
       articleId.value = article.id;
       await router.replace(`/kelola-artikel/${article.id}`);
     }
   } catch (caught) {
-    error.value = caught instanceof Error ? caught.message : "Artikel gagal disimpan";
+    alertDialog("error", caught instanceof Error ? caught.message : "Artikel gagal disimpan");
   } finally {
     saving.value = false;
   }
@@ -78,7 +80,7 @@ function submit(event: SubmitEvent) {
 }
 
 // Cegah tulisan hilang saat keluar sebelum disimpan.
-onBeforeRouteLeave(() => !dirty.value || window.confirm("Perubahan belum disimpan. Tinggalkan editor?"));
+onBeforeRouteLeave(() => !dirty.value || confirmDialog("Tinggalkan editor?", "Perubahan belum disimpan.", "Tinggalkan"));
 const beforeUnload = (event: BeforeUnloadEvent) => {
   if (dirty.value) event.preventDefault();
 };
@@ -119,7 +121,6 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
       <main class="min-w-0 flex-1 px-4 py-8 sm:px-8 lg:py-12">
         <div class="mx-auto max-w-3xl">
           <AppAlert v-if="error" class="mb-6" tone="danger">{{ error }}</AppAlert>
-          <AppAlert v-else-if="notice" class="mb-6" tone="success">{{ notice }}</AppAlert>
 
           <template v-if="preview">
             <h1 class="bg-gradient-to-r from-primary to-secondary bg-clip-text text-headline-lg text-transparent md:text-display-sm">

@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { RiArrowRightSLine, RiFileList3Line, RiVideoOnLine } from "@remixicon/vue";
 import AppAlert from "../components/AppAlert.vue";
+import PageHeader from "../components/PageHeader.vue";
 import ScoreTrendChart from "../components/ScoreTrendChart.vue";
 import { api } from "../api";
 import { formatDateTime, formatDuration, modelLabel } from "../format";
@@ -38,7 +39,8 @@ watch(
 );
 
 function multiclass(session: VideoSession) {
-  return session.screeningReport?.results.find((result) => result.model.startsWith("multiclass"));
+  const results = session.screeningReport?.results ?? [];
+  return results.find((result) => result.model.startsWith("demo/")) ?? results.find((result) => result.model.startsWith("multiclass"));
 }
 
 // Grafik memakai 10 laporan terakhir, diurutkan dari yang paling lama.
@@ -69,9 +71,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="page max-w-4xl" aria-labelledby="results-title">
-    <h1 id="results-title" class="page-title">Hasil skrining</h1>
-    <p class="page-lead">Riwayat hasil kuesioner DASS-21 dan rekaman videomu. Hasil ini membantu memahami kondisi, bukan diagnosis.</p>
+  <PageHeader title-id="results-title" title="Hasil skrining" />
+  <section class="page [&>:first-child]:mt-0" aria-labelledby="results-title">
 
     <div class="mt-8 inline-grid grid-cols-2 gap-1 rounded-control bg-neutral-light p-1" role="tablist" aria-label="Jenis hasil">
       <button

@@ -5,7 +5,8 @@ describe("dashboardTitle", () => {
   it("maps known roles and defaults to patient", () => {
     expect(dashboardTitle("admin")).toBe("Dashboard Admin");
     expect(dashboardTitle("lecturer")).toBe("Dashboard Dosen");
-    expect(dashboardTitle("psychologist")).toBe("Dashboard Psikolog");
+    expect(dashboardTitle("psychologist")).toBe("Dashboard Psikolog Internal");
+    expect(dashboardTitle("external_psychologist")).toBe("Dashboard Psikolog");
     expect(dashboardTitle("psychiatrist")).toBe("Dashboard Psikiater");
     expect(dashboardTitle(undefined)).toBe("Dashboard Pasien");
   });
