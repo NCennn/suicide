@@ -2,18 +2,16 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { RiArrowRightLine, RiCheckLine, RiRecordCircleFill, RiStopCircleLine, RiVideoOnLine } from "@remixicon/vue";
 import AppAlert from "../components/AppAlert.vue";
-import PageHeader from "../components/PageHeader.vue";
-import ScreeningLoading from "../components/ScreeningLoading.vue";
 import { useAuthStore } from "../stores/auth";
-import { RouterLink, useRouter } from "vue-router";
 import { api } from "../api";
 import type { ExpressionSummary } from "../types";
 import { chooseEngine, startTranscriber, type TranscriptEngine, type Transcriber } from "../speech";
 import { videoQuestionSet } from "../videoQuestions";
 import type { Expression } from "../expression";
 
+// Tahap 1 tes terpadu (dipasang di TestView); setelah rekaman tersimpan, tes lanjut ke kuesioner.
+const emit = defineEmits<{ recorded: [sessionId: string] }>();
 const auth = useAuthStore();
-const router = useRouter();
 const preview = ref<HTMLVideoElement | null>(null);
 const stage = ref<HTMLElement | null>(null);
 const fab = ref<HTMLButtonElement | null>(null);
@@ -28,13 +26,12 @@ let chunkUploads: Promise<boolean> = Promise.resolve(true);
 const sessionId = ref<string | null>(null);
 const recordingStartedAt = ref<number | null>(null);
 const recording = ref(false);
+const saving = ref(false);
 const error = ref<string | null>(null);
-const message = ref<string | null>(null);
-const localVideoUrl = ref<string | null>(null);
+// Tes tidak dapat dijeda: rekaman yang terputus (tab tidak aktif, keluar halaman) tidak diunggah dan harus diulang.
+let discard = false;
 // Uji coba model lokal; nyalakan bersama SCREENING_DATASET_DIR di backend. Jangan aktifkan di produksi.
 const screeningEnabled = import.meta.env.VITE_SCREENING_ENABLED === "true";
-const savedSessionId = ref<string | null>(null);
-const screeningRunning = ref(false);
 const expression = ref<Expression | null>(null);
 let stopExpression: (() => void) | null = null;
 let expressionCounts: ExpressionSummary = {};
@@ -71,7 +68,8 @@ function exitFullscreen() {
 
 function failIfHidden() {
   if (document.hidden && recording.value) {
-    error.value = "Rekaman dihentikan karena tab tidak aktif.";
+    discard = true;
+    error.value = "Rekaman dihentikan karena tab tidak aktif. Tes tidak dapat dijeda; mulai rekam ulang dari pertanyaan pertama.";
     recorder.value?.stop();
   }
 }
@@ -82,8 +80,8 @@ async function start() {
   const enginePromise = chooseEngine();
   // Juga butuh aktivasi pengguna. Tanpa dukungan (mis. iPhone Safari) lapisan fixed tetap memenuhi jendela.
   stage.value?.requestFullscreen?.().catch(() => undefined);
+  discard = false;
   error.value = null;
-  message.value = null;
   transcript.value = "";
   interim.value = "";
   transcriptWarning.value = null;
@@ -169,12 +167,11 @@ async function finish() {
   if (transcriber) transcript.value = await transcriber.stop();
   transcriber = null;
   interim.value = "";
-  if (!currentSessionId || !token || chunks.length === 0) return;
+  if (discard || !currentSessionId || !token || chunks.length === 0) return;
 
   const durationMs = Math.max(1, Date.now() - (recordingStartedAt.value ?? Date.now()));
   const blob = new Blob(chunks, { type: chunks[0].type || "video/webm" });
-  if (localVideoUrl.value) URL.revokeObjectURL(localVideoUrl.value);
-  localVideoUrl.value = URL.createObjectURL(blob);
+  saving.value = true;
   try {
     await chunkUploads;
     await api.uploadVideoMedia(token, currentSessionId, blob);
@@ -188,27 +185,14 @@ async function finish() {
       questionTimeline: questionTimeline.value.length ? questionTimeline.value : null,
       expressionSummary: Object.keys(expressionCounts).length ? expressionCounts : null
     });
-    savedSessionId.value = currentSessionId;
-    message.value = "Rekaman tersimpan di storage privat lokal.";
   } catch (caught) {
-    error.value = caught instanceof Error ? caught.message : "Metadata rekaman gagal disimpan.";
+    error.value = caught instanceof Error ? caught.message : "Rekaman gagal disimpan. Rekam ulang.";
+    saving.value = false;
     return;
   }
-  if (screeningEnabled) await runScreening();
-}
-
-async function runScreening() {
-  if (!savedSessionId.value || !auth.token) return;
-  screeningRunning.value = true;
-  error.value = null;
-  try {
-    await api.screenVideo(auth.token, savedSessionId.value);
-    await router.push(`/hasil/video/${savedSessionId.value}`);
-  } catch (caught) {
-    error.value = caught instanceof Error ? caught.message : "Model skrining gagal dijalankan.";
-  } finally {
-    screeningRunning.value = false;
-  }
+  // Laporan model (eksperimen) dibuat di latar belakang selama kuesioner; status tes tetap dari DASS-21.
+  if (screeningEnabled) void api.screenVideo(token, currentSessionId).catch((caught) => console.warn("screening failed", caught instanceof Error ? caught.message : caught));
+  emit("recorded", currentSessionId);
 }
 
 function stop() {
@@ -224,33 +208,27 @@ function nextQuestion() {
   questionTimeline.value.push({ index: questionIndex.value, shownAtMs: Date.now() - recordingStartedAt.value });
 }
 
-onMounted(() => document.addEventListener("visibilitychange", failIfHidden));
+onMounted(() => {
+  document.addEventListener("visibilitychange", failIfHidden);
+  // Persetujuan diberikan lewat tombol "Setujui dan mulai" di TestView; aktivasi klik itu masih berlaku untuk fullscreen/kamera.
+  void start();
+});
 onBeforeUnmount(() => {
   document.removeEventListener("visibilitychange", failIfHidden);
+  discard = true;
   stop();
   stopStream();
   exitFullscreen();
-  if (localVideoUrl.value) URL.revokeObjectURL(localVideoUrl.value);
 });
 </script>
 
 <template>
-  <PageHeader title-id="video-title" title="Rekaman video" />
-  <section class="page [&>:first-child]:mt-0" aria-labelledby="video-title">
-
-    <AppAlert class="mt-8" tone="warning" title="Persetujuan rekaman">
-      <p>Dengan mulai, kamu menyetujui perekaman kamera dan mikrofon untuk pengembangan fitur skrining. Rekaman beserta laporannya (termasuk transkrip) dapat dilihat oleh dosen, psikolog, atau psikiater yang ditugaskan kepadamu. Retensi dan tujuan produksi harus disahkan sebelum rilis.</p>
-      <p>
-        Ucapanmu juga diubah menjadi transkrip teks secara langsung dan disimpan bersama rekaman. Jika browser mendukung, proses ini berjalan di
-        perangkatmu; jika tidak, audio dikirim ke layanan pengenalan suara milik browser (misalnya Google pada Chrome/Edge).
-      </p>
-    </AppAlert>
-
+  <div>
     <!-- Saat merekam, wadah yang sama menjadi lapisan layar penuh (video tidak dipindah agar stream tetap tersambung). -->
     <div
       ref="stage"
       class="overflow-hidden bg-black"
-      :class="recording ? 'fixed inset-0 z-50' : 'relative mt-6 aspect-video rounded-surface'"
+      :class="recording ? 'fixed inset-0 z-50' : 'relative mt-8 aspect-video rounded-surface'"
       :role="recording ? 'dialog' : undefined"
       :aria-modal="recording ? 'true' : undefined"
       :aria-label="recording ? 'Rekaman video berlangsung' : undefined"
@@ -326,28 +304,13 @@ onBeforeUnmount(() => {
       </AppAlert>
       <AppAlert v-if="error" tone="danger">{{ error }}</AppAlert>
       <AppAlert v-if="transcriptWarning && !recording" tone="warning">{{ transcriptWarning }}</AppAlert>
-      <AppAlert v-if="message" tone="success">{{ message }}</AppAlert>
     </div>
 
-    <div class="mt-6 flex flex-wrap gap-3">
-      <button v-if="!recording" class="btn-primary" type="button" @click="start">
-        <RiRecordCircleFill aria-hidden="true" />Setujui dan mulai rekam
+    <p v-if="saving" class="mt-6 text-body-lg text-neutral-500" role="status">Menyimpan rekaman, jangan tutup halaman ini…</p>
+    <div v-else-if="!recording" class="mt-6 flex flex-wrap gap-3">
+      <button class="btn-primary" type="button" @click="start">
+        <RiRecordCircleFill aria-hidden="true" />Mulai rekam ulang
       </button>
     </div>
-
-    <section v-if="localVideoUrl" class="mt-10" aria-labelledby="recording-title">
-      <h2 id="recording-title" class="section-title">Hasil rekaman</h2>
-      <video :src="localVideoUrl" controls class="mt-4 aspect-video w-full rounded-surface bg-black" aria-label="Pratinjau rekaman lokal" />
-      <h3 class="mt-6 text-title-md text-neutral-950">Transkrip</h3>
-      <p v-if="transcript" class="mt-2 whitespace-pre-line rounded-surface bg-neutral-light p-4 text-body-lg text-neutral-800">{{ transcript }}</p>
-      <p v-else class="mt-2 text-body-md text-neutral-500">Tidak ada ucapan yang tertangkap.</p>
-    </section>
-
-    <div v-if="savedSessionId && !screeningRunning" class="mt-6 flex flex-wrap gap-3">
-      <RouterLink :to="`/hasil/video/${savedSessionId}`" class="btn-outline">Lihat hasil rekaman</RouterLink>
-      <button v-if="screeningEnabled && error" class="btn-ghost" type="button" @click="runScreening">Coba buat laporan lagi</button>
-    </div>
-
-    <ScreeningLoading v-if="screeningRunning" />
-  </section>
+  </div>
 </template>

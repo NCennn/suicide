@@ -5,7 +5,7 @@ import { PatientProfile, User, sequelize } from "../models/index.js";
 import type { PasswordChangeInput, ProfileInput } from "../validators/profileValidators.js";
 import { writeAudit } from "./auditService.js";
 
-const patientFields = ["studentId", "university", "sex", "phone", "parentWhatsapp"] as const;
+const patientFields = ["studentId", "university", "faculty", "studyProgram", "sex", "phone", "parentWhatsapp"] as const;
 
 function present(user: User, profile: PatientProfile | null) {
   return {
@@ -14,6 +14,8 @@ function present(user: User, profile: PatientProfile | null) {
       ? {
           studentId: profile.studentId,
           university: profile.university ?? null,
+          faculty: profile.faculty ?? null,
+          studyProgram: profile.studyProgram ?? null,
           sex: profile.sex ?? null,
           phone: profile.phone ?? null,
           parentWhatsapp: profile.parentWhatsapp ?? null

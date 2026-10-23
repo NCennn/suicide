@@ -62,7 +62,7 @@ export async function listMyPatients(professional: Professional) {
   const [profiles, latestReports, flows] = await Promise.all([
     PatientProfile.findAll({ where: { userId: { [Op.in]: patientIds } }, attributes: ["userId", "studentId", "university"] }),
     QuestionnaireReport.findAll({ where: { userId: { [Op.in]: patientIds } }, attributes: ["userId", "createdAt"], order: [["createdAt", "DESC"]] }),
-    ConsultationFlow.findAll({ where: { patientId: { [Op.in]: patientIds } }, attributes: ["patientId", "status"], order: [["createdAt", "DESC"]] })
+    ConsultationFlow.findAll({ where: { patientId: { [Op.in]: patientIds } }, attributes: ["patientId", "status", "depressionStatus"], order: [["createdAt", "DESC"]] })
   ]);
 
   // shortcut: one report query per patient, fine for a few dozen patients; batch it if lists grow large.
@@ -76,6 +76,7 @@ export async function listMyPatients(professional: Professional) {
     const patient = (assignment as Assignment & { patient?: User }).patient;
     const profile = profiles.find((item) => String(item.userId) === String(assignment.patientId));
     const latest = latestReports.find((report) => String(report.userId) === String(assignment.patientId));
+    const flow = flows.find((item) => String(item.patientId) === String(assignment.patientId));
     return {
       assignmentId: assignment.id,
       assignedAt: assignment.createdAt,
@@ -89,7 +90,9 @@ export async function listMyPatients(professional: Professional) {
       latestResults: latestResults.get(String(assignment.patientId)) ?? null,
       reportCount: latestReports.filter((report) => String(report.userId) === String(assignment.patientId)).length,
       // Status pasien mengikuti alur konsultasi tes terbaru, sama dengan halaman detail pasien.
-      consultationStatus: flows.find((flow) => String(flow.patientId) === String(assignment.patientId))?.status ?? null
+      consultationStatus: flow?.status ?? null,
+      // Status depresi alur yang sama (awal dari DASS-21, dapat diperbarui psikolog/psikiater); null untuk alur lama.
+      depressionStatus: flow?.depressionStatus ?? null
     };
   });
 }

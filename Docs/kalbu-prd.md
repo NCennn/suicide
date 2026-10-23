@@ -65,7 +65,7 @@ Semua endpoint memakai `/api/v1`, validasi payload di backend, pagination, dan e
 5. Hardening, test, deployment cPanel tanpa Docker, backup, rollback, Go/No-Go.
 
 ## Risiko dan keputusan terbuka
-Dukungan WebSocket/storage privat/resource hosting; versi instrumen dan kebijakan klinis (mapping DASS-21 `kalbu-v1` meniru web lama dan perlu ditinjau psikolog, lihat Docs/02); siapa yang boleh membaca catatan pendampingan (saat ini hanya profesional yang ditugaskan); penyimpanan kontak orang tua/dosen pembimbing dan notifikasi email/WhatsApp (ditunda); format dan validasi model; retensi; kapasitas media; serta kebutuhan layanan eksternal jika shared hosting tidak memadai.
+Dukungan WebSocket/storage privat/resource hosting; versi instrumen dan kebijakan klinis (mapping DASS-21 `kalbu-v1` meniru web lama dan perlu ditinjau psikolog, lihat Docs/02); siapa yang boleh membaca catatan pendampingan (saat ini hanya profesional yang ditugaskan); notifikasi WhatsApp ke orang tua dan pimpinan kampus sudah ada (Docs/06), tetapi teks consent dan isi pesan berstatus depresi perlu disahkan, dan pencocokan fakultas/prodi masih teks bebas; notifikasi email (ditunda); format dan validasi model; retensi; kapasitas media; serta kebutuhan layanan eksternal jika shared hosting tidak memadai.
 
 ## Definition of Done
 Acceptance criteria dan test terpenuhi; akses lintas pasien diuji; tidak ada secret/data sensitif di source/log; database MySQL/MariaDB dan prasyarat hosting diverifikasi; risiko residual tercatat.

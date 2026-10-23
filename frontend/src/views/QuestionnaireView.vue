@@ -1,24 +1,23 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref } from "vue";
-import { RouterLink, useRouter } from "vue-router";
 import { RiArrowLeftLine, RiArrowRightLine, RiCheckLine, RiEdit2Line } from "@remixicon/vue";
+import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
-import PageHeader from "../components/PageHeader.vue";
 import { api } from "../api";
 import { confirmDialog } from "../dialog";
 import { useAuthStore } from "../stores/auth";
 import type { AnswerOption, QuestionnaireVersion } from "../types";
 
+// Tahap 2 tes terpadu (dipasang di TestView); terikat ke rekaman video tahap 1.
+const props = defineProps<{ videoSessionId: string }>();
+const emit = defineEmits<{ submitted: [reportId: string] }>();
 const auth = useAuthStore();
-const router = useRouter();
 const loading = ref(true);
 const starting = ref(false);
 const submitting = ref(false);
 const error = ref<string | null>(null);
 const questionnaire = ref<QuestionnaireVersion | null>(null);
 const openQuestions = ref<string[]>([]);
-const reportCount = ref(0);
-const needsParentWhatsapp = ref(false);
 const sessionId = ref<string | null>(null);
 const answers = reactive<Record<string, number>>({});
 // Langkah 0..n-1 = pertanyaan; langkah n = tinjauan sebelum disimpan.
@@ -53,15 +52,9 @@ async function load() {
   loading.value = true;
   error.value = null;
   try {
-    const [active, history, profile] = await Promise.all([
-      api.activeQuestionnaire(auth.token),
-      api.myQuestionnaireReports(auth.token),
-      api.profile(auth.token)
-    ]);
-    needsParentWhatsapp.value = !profile.profile?.parentWhatsapp;
+    const active = await api.activeQuestionnaire(auth.token);
     questionnaire.value = active.questionnaire;
     openQuestions.value = active.openQuestions;
-    reportCount.value = history.reports.length;
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Kuesioner tidak dapat dimuat. Muat ulang halaman.";
   } finally {
@@ -80,7 +73,7 @@ async function start() {
   error.value = null;
   try {
     await api.grantQuestionnaireConsent(auth.token);
-    sessionId.value = (await api.startQuestionnaireSession(auth.token)).session.id;
+    sessionId.value = (await api.startQuestionnaireSession(auth.token, props.videoSessionId)).session.id;
     step.value = 0;
     await focusStep();
   } catch (caught) {
@@ -108,7 +101,7 @@ async function submit() {
   try {
     const payload = questions.value.map((question) => ({ questionId: question.id, value: answers[question.id] }));
     const { report } = await api.submitQuestionnaire(auth.token, sessionId.value, payload);
-    await router.push({ path: `/hasil/${report.id}`, query: { baru: "1" } });
+    emit("submitted", report.id);
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Jawaban gagal disimpan. Coba kirim lagi.";
   } finally {
@@ -120,16 +113,10 @@ onMounted(load);
 </script>
 
 <template>
-  <PageHeader title-id="questionnaire-title" title="Kuesioner DASS-21" />
-  <section class="page" aria-labelledby="questionnaire-title">
-    
+  <div>
     <div class="mt-8 space-y-4">
-      <p v-if="loading" class="text-body-lg text-neutral-500" role="status">Memuat kuesioner…</p>
+      <AppLoading v-if="loading" class="text-body-lg">Memuat kuesioner…</AppLoading>
       <AppAlert v-if="error" tone="danger">{{ error }}</AppAlert>
-      <AppAlert v-if="!loading && needsParentWhatsapp" tone="warning" title="Lengkapi nomor WhatsApp orang tua/wali">
-        <p>Nomor ini wajib diisi sebelum mengisi kuesioner, karena setiap perubahan tahap konsultasi dikirim ke orang tua/wali.</p>
-        <RouterLink to="/profil" class="text-link mt-2">Lengkapi di profil</RouterLink>
-      </AppAlert>
       <AppAlert v-if="!loading && !questionnaire && !error" tone="warning" title="Kuesioner belum dapat diisi">
         <p>Instrumen DASS-21 belum diaktifkan oleh pengelola.</p>
         <ul v-if="openQuestions.length" class="list-disc space-y-1 pl-5">
@@ -149,10 +136,7 @@ onMounted(load);
           <li class="flex gap-3"><RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />Setelah disimpan, jawaban tidak bisa diubah.</li>
         </ul>
         <AppAlert class="mt-6" tone="info">{{ questionnaire.disclaimer }}</AppAlert>
-        <div class="mt-6 grid gap-3 lg:grid-flow-col lg:auto-cols-fr">
-          <button class="btn-primary lg:order-last" type="button" :disabled="starting || needsParentWhatsapp" @click="start">{{ starting ? "Menyiapkan…" : "Setujui dan mulai" }}</button>
-          <RouterLink v-if="reportCount" to="/hasil" class="btn-ghost">Riwayat Test</RouterLink>
-        </div>
+        <button class="btn-primary mt-6" type="button" :disabled="starting" @click="start">{{ starting ? "Menyiapkan…" : "Setujui dan mulai kuesioner" }}</button>
       </div>
 
       <template v-else>
@@ -222,5 +206,5 @@ onMounted(load);
         </div>
       </template>
     </template>
-  </section>
+  </div>
 </template>

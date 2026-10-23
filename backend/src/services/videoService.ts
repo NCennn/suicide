@@ -1,22 +1,24 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir, rename, rm, stat } from "node:fs/promises";
+import { mkdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
-import { Transform, type Readable } from "node:stream";
+import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createInterface } from "node:readline";
 import { Op } from "sequelize";
 import { HttpError } from "../errors/httpError.js";
 import { env } from "../config/env.js";
-import { Consent, ConsultationFlow, VideoSession, sequelize, type ConsultationTrack } from "../models/index.js";
+import { Consent, ConsultationFlow, PatientProfile, VideoSession } from "../models/index.js";
 import { writeAudit } from "./auditService.js";
-import { assignLecturerForFlow, createFlow, listFlowsBySource, presentConsultation } from "./consultationFlowService.js";
+import { currentProfessional, listFlowsBySource, presentConsultation } from "./consultationFlowService.js";
+import { uploadLimiter, writePrivateMedia } from "./mediaStorage.js";
 import type { RecordedVideoInput } from "../validators/videoValidators.js";
 
 // v0.2: persetujuan mencakup transkrip suara (on-device, atau layanan cloud browser bila tidak tersedia).
 // v0.3: rekaman dapat diputar oleh profesional yang ditugaskan kepada pasien.
-const videoConsentPolicy = "kalbu-video-consent-v0.3";
+// v0.4: rekaman = tahap 1 tes terpadu; status hasil tes dikirim ke WhatsApp orang tua/wali dan pimpinan kampus.
+const videoConsentPolicy = "kalbu-video-consent-v0.4";
 
 export async function grantVideoConsent(userId: string) {
   const consent = await Consent.create({
@@ -29,13 +31,22 @@ export async function grantVideoConsent(userId: string) {
   return consent;
 }
 
+// Rekaman video adalah awal tes terpadu, jadi semua prasyarat tes diperiksa di sini, sebelum pasien mulai merekam.
 export async function startVideoSession(userId: string) {
   const consent = await Consent.findOne({
-    where: { userId, type: "video", status: "granted" },
+    where: { userId, type: "video", status: "granted", policyVersion: videoConsentPolicy },
     order: [["decidedAt", "DESC"]]
   });
   if (!consent) {
     throw new HttpError(403, "CONSENT_REQUIRED", "Video consent is required");
+  }
+  // Hasil tes dikirim ke WhatsApp orang tua dan pimpinan kampus (dekan/kaprodi dicocokkan dari fakultas/prodi).
+  const profile = await PatientProfile.findOne({ where: { userId }, attributes: ["parentWhatsapp", "faculty", "studyProgram"] });
+  if (!profile?.parentWhatsapp) {
+    throw new HttpError(409, "PARENT_WHATSAPP_REQUIRED", "Parent WhatsApp number is required before the test");
+  }
+  if (!profile.faculty || !profile.studyProgram) {
+    throw new HttpError(409, "STUDY_PROGRAM_REQUIRED", "Faculty and study program are required before the test");
   }
 
   const session = await VideoSession.create({ userId, consentPolicyVersion: consent.policyVersion });
@@ -64,38 +75,11 @@ export async function storeVideoMedia(userId: string, sessionId: string, mimeTyp
   }
 
   const storageKey = `${userId}/${sessionId}-${randomUUID()}.video`;
-  const root = path.resolve(process.cwd(), env.mediaStoragePath);
-  const target = path.join(root, storageKey);
-  const temporary = `${target}.uploading`;
-  await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
-  const stored = { bytes: 0 };
-  try {
-    await pipeline(request, uploadLimiter(stored), createWriteStream(temporary, { flags: "wx", mode: 0o600 }));
-    const byteSize = stored.bytes;
-    if (byteSize === 0) throw new HttpError(400, "INVALID_VIDEO_MEDIA", "A non-empty video file is required");
-    await rename(temporary, target);
-    await session.update({ mimeType, byteSize, storageKey });
-  } catch (error) {
-    await rm(temporary, { force: true });
-    throw error;
-  }
+  const byteSize = await writePrivateMedia(request, storageKey);
+  await session.update({ mimeType, byteSize, storageKey });
 
   await writeAudit({ actorUserId: userId, action: "video.media.stored", targetType: "video_session", targetId: session.id });
   return session;
-}
-
-// Menolak unggahan bila total ukuran (termasuk yang sudah tersimpan di counter) melewati batas.
-function uploadLimiter(counter: { bytes: number }) {
-  return new Transform({
-    transform(chunk: Buffer, _encoding, callback) {
-      counter.bytes += chunk.length;
-      if (counter.bytes > env.mediaMaxUploadBytes) {
-        callback(new HttpError(413, "VIDEO_TOO_LARGE", "Video exceeds the upload limit"));
-        return;
-      }
-      callback(null, chunk);
-    }
-  });
 }
 
 function partialMediaPath(userId: string, sessionId: string) {
@@ -206,24 +190,10 @@ function askWorker(message: Record<string, unknown>, timeoutMs = 30 * 60 * 1000)
   });
 }
 
-// Kelas model video -> jalur konsultasi, mengikuti pemetaan DASS-21.
-// wajib_penanganan sengaja tidak membuat alur maupun penugasan (keputusan produk 2026-10-20).
-const videoTracks: Record<string, { label: string; track: ConsultationTrack }> = {
-  tidak_depresi: { label: "Tidak depresi", track: "lecturer_only" },
-  ringan: { label: "Depresi ringan", track: "lecturer_only" },
-  sedang_berat: { label: "Depresi sedang - berat", track: "lecturer_then_psychologist" }
-};
-
 type ScreeningResult = { model: string; prediction: string; probabilities?: Record<string, number> };
 
-// Hasil utama sama dengan yang ditampilkan ke pasien (VideoResultView): demo/hierarki, lalu multiclass, lalu yang pertama.
-export function predictVideoClass(report: object | null) {
-  const results = (report as { results?: ScreeningResult[] } | null)?.results ?? [];
-  const main = results.find((r) => r.model.startsWith("demo/")) ?? results.find((r) => r.model.startsWith("multiclass")) ?? results[0];
-  return main && Object.hasOwn(videoTracks, main.prediction) ? videoTracks[main.prediction] : null;
-}
-
 // Laporan juga menyimpan transkrip Whisper (lebih andal daripada transkrip browser).
+// Hanya laporan model; status dan alur konsultasi tes terpadu ditetapkan dari DASS-21 saat kuesioner dikirim (keputusan 2026-10-22).
 export async function runScreening(userId: string, sessionId: string) {
   if (!env.screeningDatasetDir) {
     throw new HttpError(404, "SCREENING_DISABLED", "Screening is disabled");
@@ -242,23 +212,8 @@ export async function runScreening(userId: string, sessionId: string) {
     throw new HttpError(502, "SCREENING_FAILED", "Screening model failed");
   }
 
-  // Alur konsultasi dibuat dalam transaksi yang sama dengan laporan; coba ulang tidak membuat alur kedua.
-  const prediction = predictVideoClass(report);
-  const flow = await sequelize.transaction(async (transaction) => {
-    await session.update({ screeningReport: report }, { transaction });
-    if (!prediction || (await ConsultationFlow.count({ where: { videoSessionId: session.id }, transaction })) > 0) return null;
-    return createFlow({ videoSessionId: Number(session.id) }, Number(userId), prediction.track, transaction);
-  });
+  await session.update({ screeningReport: report });
   await writeAudit({ actorUserId: userId, action: "video.screening.run", targetType: "video_session", targetId: session.id });
-
-  // Setelah laporan tersimpan: penugasan otomatis ke dosen. Kegagalan tidak membatalkan laporan.
-  if (flow && prediction) {
-    try {
-      await assignLecturerForFlow(flow, prediction.label);
-    } catch {
-      console.error("Auto-assignment failed");
-    }
-  }
   return report;
 }
 
@@ -287,7 +242,10 @@ export async function getVideoSessionForPatient(patientId: string, sessionId: st
     screeningReport: s.screeningReport,
     recordedAt: s.recordedAt,
     hasMedia: s.storageKey !== null,
-    consultation: flow ? presentConsultation(flow) : null
+    // Laporan lengkap juga menyebut profesional yang perlu dihubungi di tahap saat ini.
+    consultation: flow ? { ...presentConsultation(flow), professional: await currentProfessional(flow.patientId, flow.status) } : null,
+    // Laporan DASS-21 dari tes yang sama, ditautkan dari laporan video.
+    reportId: flow?.reportId ?? null
   };
 }
 

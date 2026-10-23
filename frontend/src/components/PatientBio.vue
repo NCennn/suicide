@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { api } from "../api";
 import { useAuthStore } from "../stores/auth";
 import type { PatientProfileData } from "../types";
@@ -9,6 +9,18 @@ const props = defineProps<{ patientId: string | null }>();
 const auth = useAuthStore();
 const patient = ref<({ fullName: string; email: string } & Partial<PatientProfileData>) | null>(null);
 const sexLabels = { male: "Laki-laki", female: "Perempuan" };
+const rows = computed(() => {
+  const p = patient.value;
+  if (!p) return [];
+  return [
+    { label: "Nama", value: p.fullName },
+    { label: "Nomor mahasiswa", value: p.studentId ?? "Belum diisi" },
+    { label: "Universitas", value: p.university ?? "Belum diisi" },
+    { label: "Jenis kelamin", value: p.sex ? sexLabels[p.sex] : "Belum diisi" },
+    { label: "Email", value: p.email },
+    { label: "No. handphone", value: p.phone ?? "Belum diisi" }
+  ];
+});
 
 onMounted(async () => {
   if (!auth.token) return;
@@ -26,15 +38,14 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section v-if="patient" class="card break-inside-avoid p-5 sm:p-6" aria-labelledby="bio-title">
-    <h2 id="bio-title" class="text-title-lg text-neutral-950">Biodata pasien</h2>
-    <dl class="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-3">
-      <div><dt class="text-label-md text-neutral-500">Nama</dt><dd class="text-body-lg text-neutral-950">{{ patient.fullName }}</dd></div>
-      <div><dt class="text-label-md text-neutral-500">Email</dt><dd class="break-all text-body-lg text-neutral-950">{{ patient.email }}</dd></div>
-      <div><dt class="text-label-md text-neutral-500">Nomor mahasiswa</dt><dd class="text-body-lg text-neutral-950">{{ patient.studentId ?? "Belum diisi" }}</dd></div>
-      <div><dt class="text-label-md text-neutral-500">Universitas</dt><dd class="text-body-lg text-neutral-950">{{ patient.university ?? "Belum diisi" }}</dd></div>
-      <div><dt class="text-label-md text-neutral-500">Jenis kelamin</dt><dd class="text-body-lg text-neutral-950">{{ patient.sex ? sexLabels[patient.sex] : "Belum diisi" }}</dd></div>
-      <div><dt class="text-label-md text-neutral-500">No. handphone</dt><dd class="text-body-lg text-neutral-950">{{ patient.phone ?? "Belum diisi" }}</dd></div>
+  <section v-if="patient" class="break-inside-avoid" aria-labelledby="bio-title">
+    <h2 id="bio-title" class="report-heading">Identitas pasien</h2>
+    <!-- Satu kolom: nama, email, dan universitas sering panjang. -->
+    <dl>
+      <div v-for="row in rows" :key="row.label" class="report-row">
+        <dt class="text-label-md text-neutral-600">{{ row.label }}</dt>
+        <dd class="break-words text-body-md text-neutral-950">{{ row.value }}</dd>
+      </div>
     </dl>
   </section>
 </template>

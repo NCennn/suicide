@@ -116,9 +116,36 @@
     @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-label-sm;
   }
 
+  /* Laporan bergaya dokumen (ReportSheet): judul bagian bergaris bawah dan baris label–nilai. */
+  .report-heading {
+    @apply break-after-avoid border-b border-neutral-200 pb-2 text-title-md text-neutral-950;
+  }
+
+  .report-row {
+    @apply grid grid-cols-[10rem_minmax(0,1fr)] gap-3 border-b border-neutral-100 py-2.5;
+  }
+
   /* Sorot singkat saat pertanyaan rekaman berganti; dimatikan oleh aturan reduced-motion di atas. */
   .question-highlight {
     animation: question-highlight 1.2s ease-out;
+  }
+}
+
+/* Laporan dicetak sebagai A4 bernomor halaman. Margin box hanya didukung Chrome/Edge 131+; browser lain tetap mencetak tanpa nomor. */
+@page report {
+  size: A4;
+  margin: 16mm 14mm 18mm;
+
+  @bottom-left {
+    content: "Cemilan Kalbu";
+    font: 400 8pt theme("fontFamily.sans");
+    color: theme("colors.neutral.500");
+  }
+
+  @bottom-right {
+    content: "Halaman " counter(page) " dari " counter(pages);
+    font: 400 8pt theme("fontFamily.sans");
+    color: theme("colors.neutral.500");
   }
 }
 

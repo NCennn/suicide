@@ -72,15 +72,21 @@ export function interpretScores(
     });
 }
 
-export type DepressionPrediction = { label: string; track: "lecturer_only" | "lecturer_then_psychologist" };
+// Kunci kelas = status depresi alur konsultasi (sama dengan kelas model video).
+export const depressionClasses = {
+  tidak_depresi: { label: "Tidak depresi", track: "lecturer_only" },
+  ringan: { label: "Depresi ringan", track: "lecturer_only" },
+  sedang_berat: { label: "Depresi sedang - berat", track: "lecturer_then_psychologist" }
+} as const;
+export type DepressionClass = keyof typeof depressionClasses;
+export type DepressionPrediction = { status: DepressionClass; label: string; track: "lecturer_only" | "lecturer_then_psychologist" };
 
 // Aturan pemilik proyek (2026-10-13): kelas dari kategori Depresi. Semua ke dosen dulu;
 // sedang-berat boleh lanjut ke psikolog setelah rekomendasi dosen.
 export function predictDepressionClass(results: SubscaleResult[]): DepressionPrediction | null {
   const category = results.find((result) => result.key === "depression")?.category?.toLowerCase();
   if (!category) return null;
-  if (category === "normal") return { label: "Tidak depresi", track: "lecturer_only" };
-  if (category === "ringan") return { label: "Depresi ringan", track: "lecturer_only" };
-  if (["sedang", "berat", "sangat berat"].includes(category)) return { label: "Depresi sedang - berat", track: "lecturer_then_psychologist" };
-  return null;
+  const status: DepressionClass | null =
+    category === "normal" ? "tidak_depresi" : category === "ringan" ? "ringan" : ["sedang", "berat", "sangat berat"].includes(category) ? "sedang_berat" : null;
+  return status && { status, ...depressionClasses[status] };
 }

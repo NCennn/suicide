@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
 import { RiUserAddLine } from "@remixicon/vue";
+import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import { api } from "../api";
 import { alertDialog } from "../dialog";
@@ -83,7 +84,7 @@ onMounted(load);
 
     <section class="mt-10" aria-labelledby="user-list-title">
       <h2 id="user-list-title" class="section-title">Semua pengguna</h2>
-      <p v-if="loading" class="mt-4 text-body-lg text-neutral-500" role="status">Memuat…</p>
+      <AppLoading v-if="loading" class="mt-4 text-body-lg">Memuat…</AppLoading>
       <div v-else class="card mt-4 overflow-x-auto">
         <table class="w-full min-w-[36rem] text-left text-body-md">
           <thead class="border-b border-neutral-100 text-label-md text-neutral-600">

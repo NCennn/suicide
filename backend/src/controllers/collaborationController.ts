@@ -5,12 +5,14 @@ import { optionalSearch, requireId, validateAssignmentInput, validateMessageInpu
 import {
   closeAssignment,
   createAssignment,
+  getMessageMedia,
   listAssignments,
   listContacts,
   listMessages,
   listMyConversations,
   listNotifications,
   markNotificationsRead,
+  sendMediaMessage,
   sendMessage,
   startConversation
 } from "../services/collaborationService.js";
@@ -57,6 +59,17 @@ export async function listMessagesController(req: Request, res: Response) {
 export async function createMessageController(req: Request, res: Response) {
   const input = validateMessageInput(req.body);
   res.status(201).json(ok({ message: await sendMessage(user(req).id, requireId(req.params.conversationId, "conversationId"), input.body, input.clientMessageId) }));
+}
+
+// Body mentah (audio/* atau video/*) di-stream ke storage privat, sama dengan unggahan video.
+export async function createMediaMessageController(req: Request, res: Response) {
+  const conversationId = requireId(req.params.conversationId, "conversationId");
+  res.status(201).json(ok({ message: await sendMediaMessage(user(req).id, conversationId, req.header("content-type") ?? "", req) }));
+}
+
+export async function messageMediaController(req: Request, res: Response) {
+  const { file, mimeType } = await getMessageMedia(user(req).id, requireId(req.params.conversationId, "conversationId"), requireId(req.params.messageId, "messageId"));
+  res.type(mimeType).sendFile(file);
 }
 
 export async function listNotificationsController(req: Request, res: Response) {

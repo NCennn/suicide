@@ -50,11 +50,12 @@ describe("predictDepressionClass", () => {
   const withCategory = (category: string | null) => [{ key: "depression", label: "Depresi", score: 0, maxScore: 42, category }];
 
   it("maps depression categories to the three classes and target roles", () => {
-    expect(predictDepressionClass(withCategory("Normal"))).toEqual({ label: "Tidak depresi", track: "lecturer_only" });
-    expect(predictDepressionClass(withCategory("Ringan"))).toEqual({ label: "Depresi ringan", track: "lecturer_only" });
+    expect(predictDepressionClass(withCategory("Normal"))).toEqual({ status: "tidak_depresi", label: "Tidak depresi", track: "lecturer_only" });
+    expect(predictDepressionClass(withCategory("Ringan"))).toEqual({ status: "ringan", label: "Depresi ringan", track: "lecturer_only" });
     for (const category of ["Sedang", "Berat", "Sangat berat"]) {
-      expect(predictDepressionClass(withCategory(category))).toEqual({ label: "Depresi sedang - berat", track: "lecturer_then_psychologist" });
+      expect(predictDepressionClass(withCategory(category))).toEqual({ status: "sedang_berat", label: "Depresi sedang - berat", track: "lecturer_then_psychologist" });
     }
+    expect(predictDepressionClass(withCategory("Tidak dikenal"))).toBeNull();
   });
 
   it("returns null without a depression category", () => {

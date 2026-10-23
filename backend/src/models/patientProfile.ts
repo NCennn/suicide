@@ -7,6 +7,8 @@ export class PatientProfile extends Model<InferAttributes<PatientProfile>, Infer
   declare userId: string;
   declare studentId: string | null;
   declare university: CreationOptional<string | null>;
+  declare faculty: CreationOptional<string | null>;
+  declare studyProgram: CreationOptional<string | null>;
   declare sex: CreationOptional<"male" | "female" | null>;
   declare phone: CreationOptional<string | null>;
   declare parentWhatsapp: CreationOptional<string | null>;
@@ -35,6 +37,16 @@ PatientProfile.init(
     university: {
       type: DataTypes.STRING(160),
       allowNull: true
+    },
+    // Teks bebas; menentukan dekan/kaprodi penerima WhatsApp (dicocokkan tanpa membedakan huruf besar-kecil oleh collation MySQL).
+    faculty: {
+      type: DataTypes.STRING(160),
+      allowNull: true
+    },
+    studyProgram: {
+      type: DataTypes.STRING(160),
+      allowNull: true,
+      field: "study_program"
     },
     sex: {
       type: DataTypes.ENUM("male", "female"),

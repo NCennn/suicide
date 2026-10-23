@@ -1,7 +1,11 @@
+import { randomUUID } from "node:crypto";
+import { rm } from "node:fs/promises";
+import type { Readable } from "node:stream";
 import { Op, fn, col, type Transaction } from "sequelize";
 import { HttpError } from "../errors/httpError.js";
-import { Assignment, Conversation, ConversationMember, Message, Notification, User, sequelize } from "../models/index.js";
+import { Assignment, ConsultationFlow, Conversation, ConversationMember, Message, Notification, User, sequelize } from "../models/index.js";
 import { writeAudit } from "./auditService.js";
+import { privateMediaPath, writePrivateMedia } from "./mediaStorage.js";
 
 const professionalRoles = ["lecturer", "psychologist", "external_psychologist", "psychiatrist"];
 // Psikolog dan psikiater hanya dapat dihubungi pasien setelah ada penugasan aktif (rujukan).
@@ -137,8 +141,15 @@ function nameMatches(fullName: string, search?: string) {
 // profesional -> pasien yang ditugaskan.
 export async function listContacts(user: CurrentUser, search?: string) {
   let contacts: User[] = [];
+  // Hanya untuk pasien: profesional yang sedang mendampingi selama alur konsultasi tes terbarunya belum selesai.
+  // Profesional membaca status pasien dari /care/patients agar tetap mengikuti aturan rujukan.
+  let inConsultation = new Set<string>();
   if (user.role === "patient") {
-    const assigned = await Assignment.findAll({ where: { patientId: user.id, status: "active" }, attributes: ["professionalId"] });
+    const [assigned, latestFlow] = await Promise.all([
+      Assignment.findAll({ where: { patientId: user.id, status: "active" }, attributes: ["professionalId"] }),
+      ConsultationFlow.findOne({ where: { patientId: user.id }, attributes: ["status"], order: [["createdAt", "DESC"]] })
+    ]);
+    if (latestFlow?.status !== "completed") inConsultation = new Set(assigned.map((assignment) => String(assignment.professionalId)));
     contacts = await User.findAll({
       where: {
         status: "active",
@@ -160,7 +171,8 @@ export async function listContacts(user: CurrentUser, search?: string) {
       id: contact.id,
       fullName: contact.fullName,
       role: contact.role,
-      conversationId: await findDirectConversationId(user.id, String(contact.id))
+      conversationId: await findDirectConversationId(user.id, String(contact.id)),
+      inConsultation: inConsultation.has(String(contact.id))
     }))
   );
 }
@@ -211,7 +223,10 @@ export async function listMyConversations(userId: string, search?: string) {
     }) as unknown as Promise<Array<{ id: number }>>
   ]);
   const latestMessages = latestIds.length
-    ? await Message.findAll({ where: { id: { [Op.in]: latestIds.map((row) => row.id) } }, attributes: ["id", "conversationId", "senderId", "body", "createdAt"] })
+    ? await Message.findAll({
+        where: { id: { [Op.in]: latestIds.map((row) => row.id) } },
+        attributes: ["id", "conversationId", "senderId", "body", "mediaKind", "createdAt"]
+      })
     : [];
   const lastByConversation = new Map(latestMessages.map((message) => [String(message.conversationId), message]));
 
@@ -228,7 +243,12 @@ export async function listMyConversations(userId: string, search?: string) {
         subject: conversation.subject,
         participants,
         lastMessage: last
-          ? { body: last.body.length > 140 ? `${last.body.slice(0, 140)}…` : last.body, senderId: last.senderId, createdAt: last.createdAt }
+          ? {
+              body: last.body.length > 140 ? `${last.body.slice(0, 140)}…` : last.body,
+              mediaKind: last.mediaKind ?? null,
+              senderId: last.senderId,
+              createdAt: last.createdAt
+            }
           : null,
         lastActivityAt: last?.createdAt ?? conversation.createdAt
       };
@@ -246,10 +266,17 @@ export async function listMessages(userId: string, conversationId: string, befor
     where.createdAt = { [Op.lt]: date };
   }
   const messages = await Message.findAll({ where, limit: 50, order: [["createdAt", "DESC"]] });
-  return messages.reverse();
+  return messages.reverse().map(presentMessage);
 }
 
-export async function sendMessage(userId: string, conversationId: string, body: string, clientMessageId?: string) {
+// Daftar putih: mediaKey (path di server) tidak pernah dikirim ke klien.
+function presentMessage({ id, conversationId, senderId, body, clientMessageId, mediaKind, mediaMime, createdAt }: Message) {
+  return { id, conversationId, senderId, body, clientMessageId, mediaKind: mediaKind ?? null, mediaMime: mediaMime ?? null, createdAt };
+}
+
+type MessageMedia = { mediaKind: "voice" | "video"; mediaMime: string; mediaKey: string };
+
+export async function sendMessage(userId: string, conversationId: string, body: string, clientMessageId?: string, media?: MessageMedia) {
   await requireMember(userId, conversationId);
   if (clientMessageId) {
     const existing = await Message.findOne({ where: { clientMessageId } });
@@ -257,10 +284,10 @@ export async function sendMessage(userId: string, conversationId: string, body: 
       if (String(existing.conversationId) !== String(conversationId) || String(existing.senderId) !== String(userId)) {
         throw new HttpError(409, "MESSAGE_ID_REUSED", "clientMessageId was already used");
       }
-      return existing;
+      return presentMessage(existing);
     }
   }
-  const message = await Message.create({ conversationId, senderId: userId, body, clientMessageId: clientMessageId ?? null });
+  const message = await Message.create({ conversationId, senderId: userId, body, clientMessageId: clientMessageId ?? null, ...media });
   const members = await ConversationMember.findAll({ where: { conversationId } });
   await Notification.bulkCreate(
     members
@@ -268,7 +295,31 @@ export async function sendMessage(userId: string, conversationId: string, body: 
       .map((member) => ({ userId: member.userId, type: "message.created", payload: { conversationId, messageId: message.id } }))
   );
   await writeAudit({ actorUserId: userId, action: "message.created", targetType: "message", targetId: message.id });
-  return message;
+  return presentMessage(message);
+}
+
+// Voice note (audio/*) atau video note (video/*) dari perekam di chat; berkas disimpan di storage privat.
+export async function sendMediaMessage(userId: string, conversationId: string, mimeType: string, request: Readable) {
+  await requireMember(userId, conversationId);
+  const mediaKind = mimeType.startsWith("audio/") ? "voice" : mimeType.startsWith("video/") ? "video" : null;
+  if (!mediaKind || mimeType.length > 80) throw new HttpError(400, "INVALID_MEDIA", "A voice or video note is required");
+  const mediaKey = `chat/${conversationId}/${randomUUID()}.media`;
+  await writePrivateMedia(request, mediaKey);
+  try {
+    return await sendMessage(userId, conversationId, "", undefined, { mediaKind, mediaMime: mimeType, mediaKey });
+  } catch (error) {
+    // Pesan gagal disimpan: hapus berkasnya agar tidak tertinggal tanpa pesan.
+    await rm(privateMediaPath(mediaKey), { force: true });
+    throw error;
+  }
+}
+
+// Hanya anggota percakapan; pesan dari percakapan lain disamarkan sebagai 404.
+export async function getMessageMedia(userId: string, conversationId: string, messageId: string) {
+  await requireMember(userId, conversationId);
+  const message = await Message.findOne({ where: { id: messageId, conversationId }, attributes: ["mediaKey", "mediaMime"] });
+  if (!message?.mediaKey) throw new HttpError(404, "MESSAGE_MEDIA_NOT_FOUND", "Message media not found");
+  return { file: privateMediaPath(message.mediaKey), mimeType: message.mediaMime ?? "application/octet-stream" };
 }
 
 export async function markNotificationsRead(userId: string) {

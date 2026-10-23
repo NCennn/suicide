@@ -2,13 +2,18 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { RiArrowLeftLine, RiChat3Line, RiRefreshLine, RiSearchLine, RiSendPlane2Line } from "@remixicon/vue";
+import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import AppBottomNav from "../components/AppBottomNav.vue";
+import MediaNotePlayer from "../components/MediaNotePlayer.vue";
+import MediaNoteRecorder from "../components/MediaNoteRecorder.vue";
+import StatusBadge from "../components/StatusBadge.vue";
 import { api } from "../api";
 import { formatDateTime } from "../format";
 import { roleNames } from "../roleLabels";
 import { useAuthStore } from "../stores/auth";
-import type { ChatMessage, Contact, ConversationSummary } from "../types";
+import type { CarePatientSummary, ChatMessage, Contact, ConversationSummary, MediaNoteKind } from "../types";
+import { reportTemplates, type ReportTemplate } from "../videoReportTemplates";
 
 const auth = useAuthStore();
 const route = useRoute();
@@ -34,6 +39,34 @@ const counterpart = computed(() => selected.value?.participants[0] ?? null);
 const contactHint = computed(() =>
   auth.user?.role === "patient" ? "Semua dosen dan psikolog yang tersedia." : "Pasien yang ditugaskan kepadamu."
 );
+const noteLabels: Record<MediaNoteKind, string> = { voice: "Voice note", video: "Video note" };
+
+const isProfessional = computed(() => ["lecturer", "psychologist", "external_psychologist", "psychiatrist"].includes(auth.user?.role ?? ""));
+// Profesional: status pasien dari daftar "Pasien saya" (/care/patients), yang mengikuti penugasan dan aturan rujukan.
+const patients = ref(new Map<string, CarePatientSummary>());
+// Id lawan bicara yang sedang dalam proses konsultasi: bagi profesional, pasien yang belum selesai (sama dengan tab "Dalam proses");
+// bagi pasien, profesional yang sedang mendampinginya.
+const inConsultation = computed(
+  () =>
+    new Set(
+      isProfessional.value
+        ? [...patients.value.values()].filter((item) => item.consultationStatus !== "completed").map((item) => String(item.patient.id))
+        : contacts.value.filter((contact) => contact.inConsultation).map((contact) => String(contact.id))
+    )
+);
+// Kode warna: status depresi mengikuti warna laporan hasil tes (reportTemplates); progres ungu = indikator aktif, hijau = selesai (Docs/DESIGN.md §3).
+// Status depresi dan progres hanya untuk profesional.
+function badges(personId?: string): Array<{ label: string; tone: ReportTemplate["tone"] | "primary" }> {
+  const id = String(personId);
+  if (!isProfessional.value) return inConsultation.value.has(id) ? [{ label: "Konsultasi aktif", tone: "primary" }] : [];
+  const patient = patients.value.get(id);
+  if (!patient) return [];
+  const depression = patient.depressionStatus ? reportTemplates[patient.depressionStatus] : null;
+  return [
+    ...(depression ? [{ label: depression.label, tone: depression.tone }] : []),
+    patient.consultationStatus === "completed" ? { label: "Selesai", tone: "success" } : { label: "Dalam proses", tone: "primary" }
+  ];
+}
 
 function isMine(message: ChatMessage) {
   return String(message.senderId) === String(auth.user?.id);
@@ -118,6 +151,20 @@ async function send() {
   }
 }
 
+async function sendMedia(media: Blob) {
+  if (!auth.token || !selectedId.value) return;
+  sending.value = true;
+  error.value = null;
+  try {
+    await api.sendMediaMessage(auth.token, selectedId.value, media);
+    await Promise.all([loadMessages(true), loadList()]);
+  } catch (caught) {
+    error.value = caught instanceof Error ? caught.message : "Rekaman gagal dikirim. Coba rekam lagi.";
+  } finally {
+    sending.value = false;
+  }
+}
+
 function onComposerKeydown(event: KeyboardEvent) {
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
@@ -136,6 +183,15 @@ watch(selectedId, () => {
 });
 
 onMounted(async () => {
+  if (isProfessional.value && auth.token) {
+    // Pelengkap: chat tetap berjalan walau status pasien gagal dimuat.
+    api
+      .carePatients(auth.token)
+      .then(({ patients: list }) => {
+        patients.value = new Map(list.map((item) => [String(item.patient.id), item]));
+      })
+      .catch(() => undefined);
+  }
   await loadList();
   if (selectedId.value) await loadMessages();
   // Belum ada koneksi real-time; pesan baru diambil berkala selama tab terlihat.
@@ -187,14 +243,17 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <p v-if="listLoading" class="p-5 text-body-md text-neutral-500" role="status">Memuat…</p>
+      <AppLoading v-if="listLoading" class="p-5 text-body-md">Memuat…</AppLoading>
 
       <ul v-else-if="tab === 'history'" class="flex-1 divide-y divide-neutral-100 overflow-y-auto">
         <li v-for="conversation in conversations" :key="conversation.id">
           <button
             type="button"
-            class="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors focus-visible:-outline-offset-2"
-            :class="String(conversation.id) === selectedId ? 'bg-primary-light' : 'hover:bg-neutral-light'"
+            class="flex w-full items-start gap-3 border-l-4 px-4 py-3 text-left transition-colors focus-visible:-outline-offset-2"
+            :class="[
+              String(conversation.id) === selectedId ? 'bg-primary-light' : 'hover:bg-neutral-light',
+              inConsultation.has(String(conversation.participants[0]?.id)) ? 'border-primary' : 'border-transparent'
+            ]"
             :aria-current="String(conversation.id) === selectedId ? 'true' : undefined"
             @click="open(conversation.id)"
           >
@@ -206,8 +265,13 @@ onBeforeUnmount(() => {
                 <span class="truncate text-title-sm text-neutral-950">{{ conversation.participants.map((person) => person.fullName).join(", ") || "Percakapan" }}</span>
                 <span class="shrink-0 text-body-sm text-neutral-500">{{ relativeTime(conversation.lastActivityAt) }}</span>
               </span>
-              <span class="block text-body-sm text-neutral-500">{{ conversation.participants[0] ? roleNames[conversation.participants[0].role] : "" }}</span>
-              <span class="mt-1 block truncate text-body-md text-neutral-600">{{ conversation.lastMessage?.body ?? "Belum ada pesan" }}</span>
+              <span class="flex flex-wrap items-center gap-1.5 text-body-sm text-neutral-500">
+                {{ conversation.participants[0] ? roleNames[conversation.participants[0].role] : "" }}
+                <StatusBadge v-for="badge in badges(conversation.participants[0]?.id)" :key="badge.label" :tone="badge.tone">{{ badge.label }}</StatusBadge>
+              </span>
+              <span class="mt-1 block truncate text-body-md text-neutral-600">{{
+                conversation.lastMessage?.mediaKind ? noteLabels[conversation.lastMessage.mediaKind] : conversation.lastMessage?.body ?? "Belum ada pesan"
+              }}</span>
             </span>
           </button>
         </li>
@@ -219,11 +283,20 @@ onBeforeUnmount(() => {
       <div v-else class="flex-1 overflow-y-auto">
         <p class="px-4 pt-3 text-body-sm text-neutral-500">{{ contactHint }}</p>
         <ul class="mt-2 divide-y divide-neutral-100">
-          <li v-for="contact in contacts" :key="contact.id" class="flex items-center gap-3 px-4 py-3">
+          <!-- `!` karena warna divide-y pada ul menimpa warna border li setelah baris pertama. -->
+          <li
+            v-for="contact in contacts"
+            :key="contact.id"
+            class="flex items-center gap-3 border-l-4 px-4 py-3"
+            :class="inConsultation.has(String(contact.id)) ? '!border-l-primary' : '!border-l-transparent'"
+          >
             <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-neutral-light text-title-sm text-neutral-700" aria-hidden="true">{{ contact.fullName.charAt(0) }}</span>
             <span class="min-w-0 flex-1">
               <span class="block truncate text-title-sm text-neutral-950">{{ contact.fullName }}</span>
-              <span class="block text-body-sm text-neutral-500">{{ roleNames[contact.role] }}</span>
+              <span class="flex flex-wrap items-center gap-1.5 text-body-sm text-neutral-500">
+                {{ roleNames[contact.role] }}
+                <StatusBadge v-for="badge in badges(contact.id)" :key="badge.label" :tone="badge.tone">{{ badge.label }}</StatusBadge>
+              </span>
             </span>
             <button type="button" class="btn-outline btn-sm" :aria-label="`Chat dengan ${contact.fullName}`" @click="startWith(contact)">
               <RiChat3Line aria-hidden="true" />Chat
@@ -236,8 +309,8 @@ onBeforeUnmount(() => {
       </div>
     </aside>
 
-    <!-- Pesan -->
-    <section class="flex min-w-0 flex-1 flex-col" :class="{ 'max-lg:hidden': !selectedId }" aria-label="Pesan">
+    <!-- Pesan; relative = batas overlay rekaman video note di desktop. -->
+    <section class="relative flex min-w-0 flex-1 flex-col" :class="{ 'max-lg:hidden': !selectedId }" aria-label="Pesan">
       <div v-if="!selectedId" class="flex flex-1 flex-col items-center justify-center gap-2 bg-neutral-light/50 p-8 text-center">
         <RiChat3Line class="h-8 w-8 text-neutral-400" aria-hidden="true" />
         <p class="text-body-lg text-neutral-600">Pilih percakapan untuk membaca pesan.</p>
@@ -258,7 +331,7 @@ onBeforeUnmount(() => {
         </header>
 
         <div ref="messageList" class="flex-1 space-y-3 overflow-y-auto bg-neutral-light/50 p-4 sm:p-5" aria-live="polite">
-          <p v-if="messagesLoading" class="text-body-md text-neutral-500" role="status">Memuat pesan…</p>
+          <AppLoading v-if="messagesLoading" class="text-body-md">Memuat pesan…</AppLoading>
           <p v-else-if="messages.length === 0" class="py-8 text-center text-body-md text-neutral-500">Belum ada pesan. Tulis pesan pertama di bawah.</p>
           <article
             v-for="item in messages"
@@ -267,7 +340,8 @@ onBeforeUnmount(() => {
             :class="isMine(item) ? 'ml-auto bg-primary text-white' : 'border border-neutral-100 bg-white text-neutral-950'"
           >
             <p class="sr-only">{{ isMine(item) ? "Kamu" : counterpart?.fullName }}:</p>
-            <p class="whitespace-pre-line break-words text-body-lg">{{ item.body }}</p>
+            <MediaNotePlayer v-if="item.mediaKind" :conversation-id="selectedId" :message="item" />
+            <p v-else class="whitespace-pre-line break-words text-body-lg">{{ item.body }}</p>
             <p class="mt-1 text-body-sm" :class="isMine(item) ? 'text-primary-100' : 'text-neutral-500'">
               <time :datetime="item.createdAt">{{ formatDateTime(item.createdAt) }}</time>
             </p>
@@ -276,6 +350,8 @@ onBeforeUnmount(() => {
 
         <AppAlert v-if="error" class="mx-3 mt-3" tone="danger">{{ error }}</AppAlert>
         <form class="flex items-end gap-2 border-t border-neutral-100 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-4" @submit.prevent="send">
+          <!-- key: pindah percakapan (daftar tetap bisa diklik di desktop) membatalkan rekaman agar tidak terkirim ke lawan bicara lain. -->
+          <MediaNoteRecorder :key="selectedId" :disabled="sending" @recorded="sendMedia" @failed="(message) => (error = message)" />
           <label for="message-body" class="sr-only">Tulis pesan</label>
           <textarea
             id="message-body"

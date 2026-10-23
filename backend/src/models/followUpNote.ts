@@ -3,7 +3,8 @@ import { sequelize } from "../config/database.js";
 import { QuestionnaireReport } from "./questionnaireReport.js";
 import { User } from "./user.js";
 
-export const followUpStatuses = ["no_action", "periodic_monitoring", "external_psychologist", "psychiatrist_referral", "completed"] as const;
+// psychologist_referral ditambahkan terakhir (migration 20261024000100) untuk catatan wajib saat dosen merujuk ke psikolog internal.
+export const followUpStatuses = ["no_action", "periodic_monitoring", "external_psychologist", "psychiatrist_referral", "completed", "psychologist_referral"] as const;
 export type FollowUpStatus = (typeof followUpStatuses)[number];
 
 export class FollowUpNote extends Model<InferAttributes<FollowUpNote>, InferCreationAttributes<FollowUpNote>> {

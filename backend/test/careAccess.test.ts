@@ -132,8 +132,12 @@ describe("care access control", () => {
       { id: 4, patientId: 2, createdAt: new Date(), patient: { fullName: "Belum tes" } }
     ]);
     // Urutan terbaru dulu, seperti order createdAt DESC di query.
-    flowFindAll.mockResolvedValue([{ patientId: 1, status: "completed" }, { patientId: 1, status: "with_lecturer" }]);
+    flowFindAll.mockResolvedValue([
+      { patientId: 1, status: "completed", depressionStatus: "ringan" },
+      { patientId: 1, status: "with_lecturer", depressionStatus: "sedang_berat" }
+    ]);
     const patients = await listMyPatients({ id: "12", role: "lecturer" });
     expect(patients.map((item) => item.consultationStatus)).toEqual(["completed", null]);
+    expect(patients.map((item) => item.depressionStatus)).toEqual(["ringan", null]);
   });
 });

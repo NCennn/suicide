@@ -1,17 +1,17 @@
-import { Op } from "sequelize";
+import { Op, type Transaction } from "sequelize";
 import { HttpError } from "../errors/httpError.js";
 import {
   Consent,
-  PatientProfile,
   QuestionnaireAnswer,
   QuestionnaireQuestion,
   QuestionnaireReport,
   QuestionnaireSession,
   QuestionnaireVersion,
+  VideoSession,
   sequelize
 } from "../models/index.js";
 import { writeAudit } from "./auditService.js";
-import { assignLecturerForFlow, createFlow, listFlowsBySource, presentConsultation } from "./consultationFlowService.js";
+import { assignLecturerForFlow, createFlow, currentProfessional, listFlowsBySource, presentConsultation } from "./consultationFlowService.js";
 import { scoreBySubscale, type ScoreAnswer } from "./questionnaireScoringService.js";
 import { interpretScores, predictDepressionClass, readScoringConfig } from "./questionnaireInterpretation.js";
 
@@ -48,6 +48,7 @@ async function presentReports(reports: ReportWithVersion[]) {
     const version = report.QuestionnaireVersion ?? null;
     const config = readScoringConfig(version?.scoringConfig);
     const results = interpretScores(report.scores, config, counts.get(String(report.versionId)));
+    const flow = flows.get(String(report.id));
     return {
       id: report.id,
       sessionId: report.sessionId,
@@ -59,7 +60,9 @@ async function presentReports(reports: ReportWithVersion[]) {
       disclaimer: version?.disclaimer ?? report.limitations,
       results,
       prediction: predictDepressionClass(results),
-      consultation: flows.has(String(report.id)) ? presentConsultation(flows.get(String(report.id))!) : null
+      consultation: flow ? presentConsultation(flow) : null,
+      // Rekaman video dari tes yang sama: daftar hasil menampilkan satu baris per tes yang membuka laporan video.
+      videoSessionId: flow?.videoSessionId ?? null
     };
   });
 }
@@ -89,7 +92,21 @@ export async function getActiveQuestionnaire() {
   return version;
 }
 
-export async function startQuestionnaireSession(userId: string) {
+// Tes terpadu tidak dapat dijeda: kuesioner (tahap 2) harus menyusul rekaman video (tahap 1) yang sama
+// dan dikirim paling lambat 60 menit sejak rekaman dimulai; selain itu tes diulang dari tahap 1.
+export const testTimeLimitMs = 60 * 60 * 1000;
+
+async function requireTestVideo(userId: string, videoSessionId: string | null, transaction?: Transaction) {
+  const video = videoSessionId
+    ? await VideoSession.findOne({ where: { id: videoSessionId, userId, status: "recorded" }, attributes: ["id", "startedAt"], transaction })
+    : null;
+  if (!video || Date.now() - new Date(video.startedAt).valueOf() > testTimeLimitMs) {
+    throw new HttpError(409, "TEST_SESSION_EXPIRED", "The test must be completed in one session within 60 minutes; please start again");
+  }
+  return video;
+}
+
+export async function startQuestionnaireSession(userId: string, videoSessionId: string) {
   const consent = await Consent.findOne({
     where: { userId, type: "questionnaire", status: "granted" },
     order: [["decidedAt", "DESC"]]
@@ -97,20 +114,25 @@ export async function startQuestionnaireSession(userId: string) {
   if (!consent) {
     throw new HttpError(403, "CONSENT_REQUIRED", "Questionnaire consent is required");
   }
-
-  // Setiap perubahan tahap konsultasi dikirim ke WhatsApp orang tua, jadi nomornya wajib ada lebih dulu.
-  const profile = await PatientProfile.findOne({ where: { userId }, attributes: ["parentWhatsapp"] });
-  if (!profile?.parentWhatsapp) {
-    throw new HttpError(409, "PARENT_WHATSAPP_REQUIRED", "Parent WhatsApp number is required before the questionnaire");
-  }
+  // Prasyarat profil (nomor orang tua, fakultas/prodi) sudah diperiksa saat tes dimulai (startVideoSession).
+  const video = await requireTestVideo(userId, videoSessionId);
 
   const version = await getActiveQuestionnaire();
   if (!version) {
     throw new HttpError(409, "QUESTIONNAIRE_NOT_ACTIVE", "No active questionnaire version is available");
   }
 
-  const session = await QuestionnaireSession.create({ userId, versionId: version.id });
-  await writeAudit({ actorUserId: userId, action: "questionnaire.session.started", targetType: "questionnaire_session", targetId: session.id });
+  // Satu rekaman hanya untuk satu kuesioner; permintaan ulang (mis. respons hilang) mendapat sesi yang sama.
+  const [session, created] = await QuestionnaireSession.findOrCreate({
+    where: { userId, videoSessionId: video.id },
+    defaults: { userId, versionId: version.id, videoSessionId: video.id }
+  });
+  if (session.status !== "in_progress") {
+    throw new HttpError(409, "SESSION_ALREADY_COMPLETED", "Questionnaire session is already completed");
+  }
+  if (created) {
+    await writeAudit({ actorUserId: userId, action: "questionnaire.session.started", targetType: "questionnaire_session", targetId: session.id });
+  }
   return session;
 }
 
@@ -123,6 +145,7 @@ export async function submitQuestionnaireSession(userId: string, sessionId: stri
     if (session.status !== "in_progress") {
       throw new HttpError(409, "SESSION_ALREADY_COMPLETED", "Questionnaire session is already completed");
     }
+    const video = await requireTestVideo(userId, session.videoSessionId, transaction);
 
     const version = await QuestionnaireVersion.findByPk(session.versionId, { transaction });
     if (!version) {
@@ -149,11 +172,14 @@ export async function submitQuestionnaireSession(userId: string, sessionId: stri
     );
     await writeAudit({ actorUserId: userId, action: "questionnaire.report.created", targetType: "questionnaire_report", targetId: report.id });
 
-    // Alur konsultasi dibuat dalam transaksi yang sama dengan laporan.
+    // Hasil tes baru diproses setelah kedua tahap selesai: satu alur untuk laporan DASS-21 + rekaman video,
+    // dalam transaksi yang sama dengan laporan. Status dari DASS-21 (keputusan 2026-10-22: DASS-21 menang bila hasil berbeda).
     const itemCounts: Record<string, number> = {};
     for (const question of questions) itemCounts[question.subscale] = (itemCounts[question.subscale] ?? 0) + 1;
     const prediction = predictDepressionClass(interpretScores(scores, readScoringConfig(version.scoringConfig), itemCounts));
-    const flow = prediction ? await createFlow({ reportId: Number(report.id) }, Number(userId), prediction.track, transaction) : null;
+    const flow = prediction
+      ? await createFlow({ reportId: Number(report.id), videoSessionId: Number(video.id) }, Number(userId), prediction, transaction)
+      : null;
     return { report, flow, label: prediction?.label ?? "" };
   });
 
@@ -192,7 +218,9 @@ export async function getQuestionnaireReportForPatient(actorUserId: string, pati
   }
   await writeAudit({ actorUserId, action: "questionnaire.report.read", targetType: "questionnaire_report", targetId: report.id });
   const [presented] = await presentReports([report as ReportWithVersion]);
-  return presented;
+  const { consultation } = presented;
+  // Laporan lengkap juga menyebut profesional yang perlu dihubungi di tahap saat ini.
+  return { ...presented, consultation: consultation && { ...consultation, professional: await currentProfessional(patientId, consultation.status) } };
 }
 
 export function getMyQuestionnaireReport(userId: string, reportId: string) {

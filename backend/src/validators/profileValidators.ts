@@ -4,6 +4,8 @@ export type ProfileInput = {
   fullName?: string;
   studentId?: string | null;
   university?: string | null;
+  faculty?: string | null;
+  studyProgram?: string | null;
   sex?: "male" | "female" | null;
   phone?: string | null;
   parentWhatsapp?: string;
@@ -27,7 +29,7 @@ export function parseWhatsappNumber(value: unknown, field: string): string {
   return digits;
 }
 
-function optionalText(value: unknown, field: string, max: number): string | null | undefined {
+export function optionalText(value: unknown, field: string, max: number): string | null | undefined {
   if (value === undefined) return undefined;
   if (value === null) return null;
   if (typeof value !== "string") throw new HttpError(400, "VALIDATION_ERROR", `${field} must be text`);
@@ -50,6 +52,11 @@ export function validateProfileInput(body: unknown): ProfileInput {
   if (studentId !== undefined) input.studentId = studentId;
   const university = optionalText(record.university, "university", 160);
   if (university !== undefined) input.university = university;
+  // Teks bebas; wajib diisi sebelum tes (diperiksa saat tes dimulai) karena menentukan dekan/kaprodi penerima WhatsApp.
+  const faculty = optionalText(record.faculty, "faculty", 160);
+  if (faculty !== undefined) input.faculty = faculty;
+  const studyProgram = optionalText(record.studyProgram, "studyProgram", 160);
+  if (studyProgram !== undefined) input.studyProgram = studyProgram;
 
   if (record.sex !== undefined) {
     if (record.sex !== null && record.sex !== "" && record.sex !== "male" && record.sex !== "female") {

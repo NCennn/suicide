@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import { RiArrowLeftLine, RiQuillPenLine } from "@remixicon/vue";
+import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import ArticleBody from "../components/ArticleBody.vue";
 import { api } from "../api";
@@ -38,7 +39,7 @@ watch(
     <article class="page">
       <RouterLink to="/edukasi" class="text-link"><RiArrowLeftLine class="h-5 w-5" aria-hidden="true" />Kembali ke edukasi</RouterLink>
       <AppAlert v-if="error" class="mt-8" tone="danger">{{ error }}</AppAlert>
-      <p v-else-if="!article" class="mt-8 text-body-lg text-neutral-500" role="status">Memuat artikel…</p>
+      <AppLoading v-else-if="!article" class="mt-8 text-body-lg">Memuat artikel…</AppLoading>
 
       <template v-if="article">
         <header class="mt-8">
@@ -98,7 +99,7 @@ watch(
         Jangan ragu untuk mencari bantuan profesional jika Anda merasa kekhawatiran Anda mengganggu kehidupan sehari-hari
       </p>
       <div class="mt-6 flex flex-wrap justify-center gap-3">
-        <RouterLink to="/questionnaire" class="btn bg-white text-primary-900 hover:bg-primary-light">Lakukan Tes Kesehatan Mental</RouterLink>
+        <RouterLink to="/tes" class="btn bg-white text-primary-900 hover:bg-primary-light">Lakukan Tes Kesehatan Mental</RouterLink>
         <RouterLink v-if="!auth.user" to="/register" class="btn border border-white text-white hover:bg-white/10">Daftar Sekarang</RouterLink>
       </div>
     </section>

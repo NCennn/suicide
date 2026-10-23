@@ -3,9 +3,9 @@ import { useAuthStore } from "./stores/auth";
 import LoginView from "./views/LoginView.vue";
 import RegisterView from "./views/RegisterView.vue";
 import DashboardView from "./views/DashboardView.vue";
-import QuestionnaireView from "./views/QuestionnaireView.vue";
-import VideoView from "./views/VideoView.vue";
+import TestView from "./views/TestView.vue";
 import ChatView from "./views/ChatView.vue";
+import CampusLeadersView from "./views/CampusLeadersView.vue";
 import ResultsView from "./views/ResultsView.vue";
 import ResultDetailView from "./views/ResultDetailView.vue";
 import VideoResultView from "./views/VideoResultView.vue";
@@ -41,8 +41,10 @@ export const router = createRouter({
     { path: "/login", component: LoginView, meta: { guestOnly: true } },
     { path: "/register", component: RegisterView, meta: { guestOnly: true } },
     { path: "/dashboard", component: DashboardView, meta: { requiresAuth: true } },
-    { path: "/questionnaire", component: QuestionnaireView, meta: { requiresAuth: true, roles: ["patient"] } },
-    { path: "/video", component: VideoView, meta: { requiresAuth: true, roles: ["patient"] } },
+    // Tes terpadu: rekaman video lalu kuesioner; alamat lama dialihkan.
+    { path: "/tes", component: TestView, meta: { requiresAuth: true, roles: ["patient"] } },
+    { path: "/questionnaire", redirect: "/tes" },
+    { path: "/video", redirect: "/tes" },
     { path: "/hasil", component: ResultsView, meta: { requiresAuth: true, roles: ["patient"] } },
     { path: "/hasil/:id", component: ResultDetailView, meta: { requiresAuth: true, report: true, roles: ["patient"] } },
     { path: "/hasil/video/:id", component: VideoResultView, meta: { requiresAuth: true, report: true, roles: ["patient"] } },
@@ -50,13 +52,15 @@ export const router = createRouter({
     { path: "/chat", component: ChatView, meta: { requiresAuth: true, fullscreen: true } },
     { path: "/collaboration", redirect: "/chat" },
     { path: "/pasien", component: PatientsView, meta: { requiresAuth: true, roles: ["lecturer", "psychologist", "external_psychologist", "psychiatrist"] } },
-    { path: "/pasien/:id", component: PatientDetailView, meta: { requiresAuth: true, roles: ["lecturer", "psychologist", "external_psychologist", "psychiatrist"] } },
+    // Halaman pasien = laporan tes terakhir: tata letak laporan (tanpa navbar & navigasi bawah aplikasi di ponsel).
+    { path: "/pasien/:id", component: PatientDetailView, meta: { requiresAuth: true, report: true, roles: ["lecturer", "psychologist", "external_psychologist", "psychiatrist"] } },
     { path: "/pasien/:id/riwayat", component: PatientHistoryView, meta: { requiresAuth: true, roles: ["lecturer", "psychologist", "external_psychologist", "psychiatrist"] } },
     // Halaman laporan pasien dipakai ulang; patientId mengalihkan pemuatan ke endpoint /care.
     { path: "/pasien/:patientId/hasil/:id", component: ResultDetailView, meta: { requiresAuth: true, report: true, roles: ["lecturer", "psychologist", "external_psychologist", "psychiatrist"] } },
     { path: "/pasien/:patientId/hasil/video/:id", component: VideoResultView, meta: { requiresAuth: true, report: true, roles: ["lecturer", "psychologist", "external_psychologist", "psychiatrist"] } },
     { path: "/penugasan", component: AssignmentsView, meta: { requiresAuth: true, roles: ["admin"] } },
-    { path: "/pengguna", component: AdminUsersView, meta: { requiresAuth: true, roles: ["admin"] } }
+    { path: "/pengguna", component: AdminUsersView, meta: { requiresAuth: true, roles: ["admin"] } },
+    { path: "/pimpinan-kampus", component: CampusLeadersView, meta: { requiresAuth: true, roles: ["admin"] } }
   ]
 });
 

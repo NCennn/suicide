@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import { RiBookOpenLine, RiFileList3Line, RiInformationLine, RiLineChartLine, RiLightbulbLine, RiPlayLargeFill } from "@remixicon/vue";
+import AppLoading from "../components/AppLoading.vue";
 import { api } from "../api";
 import type { Article } from "../types";
 import { useAuthStore } from "../stores/auth";
@@ -11,7 +12,7 @@ const auth = useAuthStore();
 const articles = ref<Article[]>([]);
 const articlesLoading = ref(true);
 
-const startTarget = computed(() => (auth.user ? "/questionnaire" : "/register"));
+const startTarget = computed(() => (auth.user ? "/tes" : "/register"));
 const startLabel = computed(() => (auth.user ? "Mulai skrining" : "Daftar dan mulai skrining"));
 
 const services = [
@@ -106,7 +107,7 @@ onMounted(async () => {
       <h2 id="education-title" class="text-headline-md md:text-headline-lg">Edukasi mental</h2>
       <RouterLink to="/edukasi" class="text-link">Lihat semua artikel</RouterLink>
     </div>
-    <p v-if="articlesLoading" class="mt-8 text-body-lg text-neutral-500" role="status">Memuat artikel…</p>
+    <AppLoading v-if="articlesLoading" class="mt-8 text-body-lg">Memuat artikel…</AppLoading>
     <ul v-else-if="articles.length" class="mt-8 grid gap-6 md:grid-cols-3">
       <li v-for="article in articles" :key="article.id">
         <RouterLink :to="`/edukasi/${article.slug}`" class="card group flex h-full flex-col p-6 transition-colors hover:border-primary-200">

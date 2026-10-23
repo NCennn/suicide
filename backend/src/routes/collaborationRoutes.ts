@@ -4,6 +4,7 @@ import { asyncHandler } from "../middleware/asyncHandler.js";
 import {
   closeAssignmentController,
   createAssignmentController,
+  createMediaMessageController,
   createMessageController,
   listAssignmentsController,
   listContactsController,
@@ -11,6 +12,7 @@ import {
   listMessagesController,
   listNotificationsController,
   markNotificationsReadController,
+  messageMediaController,
   startConversationController
 } from "../controllers/collaborationController.js";
 
@@ -24,5 +26,7 @@ collaborationRoutes.get("/conversations", asyncHandler(listConversationsControll
 collaborationRoutes.post("/conversations", asyncHandler(startConversationController));
 collaborationRoutes.get("/conversations/:conversationId/messages", asyncHandler(listMessagesController));
 collaborationRoutes.post("/conversations/:conversationId/messages", asyncHandler(createMessageController));
+collaborationRoutes.post("/conversations/:conversationId/messages/media", asyncHandler(createMediaMessageController));
+collaborationRoutes.get("/conversations/:conversationId/messages/:messageId/media", asyncHandler(messageMediaController));
 collaborationRoutes.get("/notifications", asyncHandler(listNotificationsController));
 collaborationRoutes.post("/notifications/read", asyncHandler(markNotificationsReadController));

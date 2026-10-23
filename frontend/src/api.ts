@@ -4,8 +4,10 @@ import type {
   Article,
   Assignment,
   AppNotification,
+  CampusLeaderContact,
   CarePatientSummary,
   ChatMessage,
+  DepressionStatus,
   Contact,
   ConversationSummary,
   FollowUpNote,
@@ -115,8 +117,9 @@ export const api = {
   grantQuestionnaireConsent(token: string) {
     return request<{ consent: unknown }>("/questionnaires/consent", { method: "POST" }, token);
   },
-  startQuestionnaireSession(token: string) {
-    return request<{ session: { id: string; status: string } }>("/questionnaires/sessions", { method: "POST" }, token);
+  // Tahap 2 tes terpadu: terikat ke rekaman video tahap 1.
+  startQuestionnaireSession(token: string, videoSessionId: string) {
+    return request<{ session: { id: string; status: string } }>("/questionnaires/sessions", { method: "POST", body: JSON.stringify({ videoSessionId }) }, token);
   },
   submitQuestionnaire(token: string, sessionId: string, answers: Array<{ questionId: string | number; value: number }>) {
     return request<{ report: QuestionnaireReport }>(
@@ -221,6 +224,18 @@ export const api = {
       body: JSON.stringify({ body, clientMessageId: crypto.randomUUID() })
     }, token);
   },
+  sendMediaMessage(token: string, conversationId: string, media: Blob) {
+    return request<{ message: ChatMessage }>(
+      `/collaboration/conversations/${conversationId}/messages/media`,
+      { method: "POST", body: media, headers: { "content-type": media.type } },
+      token
+    );
+  },
+  async messageMedia(token: string, conversationId: string, messageId: string) {
+    const response = await fetch(`${baseUrl}/collaboration/conversations/${conversationId}/messages/${messageId}/media`, { headers: { authorization: `Bearer ${token}` } });
+    if (!response.ok) throw new Error("Rekaman tidak dapat dimuat.");
+    return response.blob();
+  },
   notifications(token: string) {
     return request<{ notifications: AppNotification[] }>("/collaboration/notifications", {}, token);
   },
@@ -250,23 +265,36 @@ export const api = {
   updateFollowUp(token: string, followUpId: string, payload: { status: FollowUpStatus; note: string }) {
     return request<{ followUp: FollowUpNote }>(`/care/follow-ups/${followUpId}`, { method: "PUT", body: JSON.stringify(payload) }, token);
   },
-  recommendPsychologist(token: string, flowId: string) {
-    return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/recommend-psychologist`, { method: "POST" }, token);
+  // Rujuk/selesai wajib catatan; server menyimpannya sebagai catatan pendampingan laporan alur ini.
+  recommendPsychologist(token: string, flowId: string, note: string) {
+    return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/recommend-psychologist`, { method: "POST", body: JSON.stringify({ note }) }, token);
   },
-  recommendExternalPsychologist(token: string, flowId: string) {
-    return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/recommend-external-psychologist`, { method: "POST" }, token);
+  recommendExternalPsychologist(token: string, flowId: string, note: string) {
+    return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/recommend-external-psychologist`, { method: "POST", body: JSON.stringify({ note }) }, token);
   },
-  recommendPsychiatrist(token: string, flowId: string) {
-    return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/recommend-psychiatrist`, { method: "POST" }, token);
+  recommendPsychiatrist(token: string, flowId: string, note: string) {
+    return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/recommend-psychiatrist`, { method: "POST", body: JSON.stringify({ note }) }, token);
   },
-  completeConsultation(token: string, flowId: string) {
-    return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/complete`, { method: "POST" }, token);
+  completeConsultation(token: string, flowId: string, note: string) {
+    return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/complete`, { method: "POST", body: JSON.stringify({ note }) }, token);
+  },
+  updateDepressionStatus(token: string, flowId: string, depressionStatus: DepressionStatus) {
+    return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/depression-status`, { method: "PATCH", body: JSON.stringify({ depressionStatus }) }, token);
   },
   adminUsers(token: string) {
     return request<{ users: AdminUser[] }>("/admin/users", {}, token);
   },
   createStaffUser(token: string, payload: { fullName: string; email: string; password: string; role: "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" }) {
     return request<{ user: AdminUser }>("/admin/users", { method: "POST", body: JSON.stringify(payload) }, token);
+  },
+  campusLeaders(token: string) {
+    return request<{ contacts: CampusLeaderContact[] }>("/admin/campus-leaders", {}, token);
+  },
+  createCampusLeader(token: string, payload: Omit<CampusLeaderContact, "id">) {
+    return request<{ contact: CampusLeaderContact }>("/admin/campus-leaders", { method: "POST", body: JSON.stringify(payload) }, token);
+  },
+  deleteCampusLeader(token: string, contactId: string) {
+    return request<{ deleted: boolean }>(`/admin/campus-leaders/${contactId}`, { method: "DELETE" }, token);
   },
   articles() {
     return request<{ articles: Article[] }>("/articles");

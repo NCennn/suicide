@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
 import { RiUserAddLine } from "@remixicon/vue";
+import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import { api } from "../api";
 import { alertDialog, confirmDialog } from "../dialog";
@@ -70,7 +71,7 @@ onMounted(load);
     <h1 id="assignments-title" class="sr-only">Penugasan</h1>
 
     <AppAlert v-if="error" class="mt-6" tone="danger">{{ error }}</AppAlert>
-    <p v-if="loading" class="mt-8 text-body-lg text-neutral-500" role="status">Memuat…</p>
+    <AppLoading v-if="loading" class="mt-8 text-body-lg">Memuat…</AppLoading>
 
     <template v-else>
       <form class="card mt-8 space-y-5 p-6" aria-labelledby="assign-title" @submit.prevent="assign">

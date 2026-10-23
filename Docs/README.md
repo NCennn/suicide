@@ -6,6 +6,7 @@
 - `03-rekaman-video-dan-inferensi-ai.md`: kamera, video, MobileNet, Hailo.
 - `04-chat-penugasan-dan-dashboard.md`: chat, media, assignment, dashboard.
 - `05-hardening-uji-dan-rilis-produksi.md`: keamanan, test, deployment.
+- `06-tes-terpadu-dan-notifikasi.md`: tes video → kuesioner, status depresi, WhatsApp orang tua & pimpinan kampus, voice/video note.
 - `deployment-cpanel.md`: runbook deployment cPanel tanpa Docker.
 - `release-checklist.md`: status implementasi, Go/No-Go, rollback, dan known limitations.
 

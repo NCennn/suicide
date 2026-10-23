@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import { RiAddLine, RiDeleteBinLine, RiEdit2Line, RiExternalLinkLine } from "@remixicon/vue";
+import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import { api } from "../api";
 import { alertDialog, confirmDialog } from "../dialog";
@@ -50,7 +51,7 @@ onMounted(load);
     </div>
 
     <AppAlert v-if="error" class="mt-6" tone="danger">{{ error }}</AppAlert>
-    <p v-if="loading" class="mt-8 text-body-lg text-neutral-500" role="status">Memuat artikel…</p>
+    <AppLoading v-if="loading" class="mt-8 text-body-lg">Memuat artikel…</AppLoading>
     <p v-else-if="!articles.length && !error" class="mt-8 rounded-surface border border-dashed border-neutral-200 p-10 text-center text-body-lg text-neutral-600">
       Belum ada artikel. Klik "Tambah artikel" untuk menulis yang pertama.
     </p>

@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { HttpError } from "../errors/httpError.js";
 import { ok } from "../utils/apiResponse.js";
+import { requireId } from "../validators/collaborationValidators.js";
 import { validateSubmitAnswers } from "../validators/questionnaireValidators.js";
 import {
   getActiveQuestionnaire,
@@ -42,7 +43,9 @@ export async function createSession(req: Request, res: Response) {
   if (user.role !== "patient") {
     throw new HttpError(403, "FORBIDDEN", "Only patients can start questionnaires");
   }
-  const session = await startQuestionnaireSession(user.id);
+  // Kuesioner = tahap 2 tes terpadu; rekaman video tahap 1 wajib disebut.
+  const videoSessionId = requireId((req.body as Record<string, unknown> | undefined)?.videoSessionId, "videoSessionId");
+  const session = await startQuestionnaireSession(user.id, videoSessionId);
   res.status(201).json(ok({ session }));
 }
 

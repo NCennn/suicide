@@ -1,7 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
-import { RiArrowRightSLine, RiBarChartBoxLine, RiChat3Line, RiEdit2Line, RiFileList3Line, RiTeamLine, RiUserHeartLine, RiUserSettingsLine, RiUserStarLine, RiVideoOnLine } from "@remixicon/vue";
+import {
+  RiArrowRightSLine,
+  RiBarChartBoxLine,
+  RiBuilding2Line,
+  RiChat3Line,
+  RiEdit2Line,
+  RiFileList3Line,
+  RiTeamLine,
+  RiUserHeartLine,
+  RiUserSettingsLine,
+  RiUserStarLine
+} from "@remixicon/vue";
+import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import { api } from "../api";
 import { formatDate } from "../format";
@@ -18,13 +30,13 @@ const isProfessional = computed(() => ["lecturer", "psychologist", "external_psy
 
 const actions = computed(() =>
   [
-    { to: "/questionnaire", icon: RiFileList3Line, title: "Isi kuesioner DASS-21", body: "Skrining awal depresi, kecemasan, dan stres.", visible: role.value === "patient" },
+    { to: "/tes", icon: RiFileList3Line, title: "Mulai tes", body: "Rekaman video lalu kuesioner DASS-21, minimal 5 menit dalam satu sesi.", visible: role.value === "patient" },
     { to: "/hasil", icon: RiBarChartBoxLine, title: "Hasil skrining", body: "Lihat riwayat dan perkembangan hasilmu.", visible: role.value === "patient" },
     { to: "/pasien", icon: RiUserHeartLine, title: "Pasien saya", body: "Lihat hasil pasien yang ditugaskan dan catat pendampingan.", visible: isProfessional.value },
     { to: "/pengguna", icon: RiUserStarLine, title: "Pengguna", body: "Buat akun dosen dan psikolog, lihat semua pengguna.", visible: role.value === "admin" },
     { to: "/penugasan", icon: RiTeamLine, title: "Penugasan", body: "Tentukan profesional pendamping untuk pasien.", visible: role.value === "admin" },
+    { to: "/pimpinan-kampus", icon: RiBuilding2Line, title: "Pimpinan kampus", body: "Nomor WhatsApp rektorat, dekan, dan kaprodi penerima hasil tes.", visible: role.value === "admin" },
     { to: "/chat", icon: RiChat3Line, title: "Chat", body: role.value === "patient" ? "Kirim pesan ke dosen atau psikolog." : "Balas pesan dari pasien.", visible: role.value !== "admin" },
-    { to: "/video", icon: RiVideoOnLine, title: "Rekaman video", body: "Uji perekaman video. Analisis AI belum aktif.", visible: role.value === "patient" },
     { to: "/kelola-artikel", icon: RiEdit2Line, title: "Kelola artikel edukasi", body: "Tulis, perbarui, dan terbitkan artikel.", visible: role.value !== "patient" },
     { to: "/profil", icon: RiUserSettingsLine, title: "Profil", body: "Perbarui data diri dan ganti password.", visible: true }
   ].filter((action) => action.visible)
@@ -36,11 +48,13 @@ const recent = ref<CarePatientSummary[]>([]);
 // Pasien dari notifikasi penugasan yang belum dibaca; ditandai dibaca saat halaman Pasien saya dibuka.
 const newPatients = ref<CarePatientSummary[]>([]);
 const overviewError = ref<string | null>(null);
+const loading = ref(false);
 const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
 
 onMounted(async () => {
   const token = auth.token;
   if (!token || role.value === "patient") return;
+  loading.value = true;
   try {
     if (role.value === "admin") {
       const [{ users }, { assignments }] = await Promise.all([api.adminUsers(token), api.assignments(token)]);
@@ -72,6 +86,8 @@ onMounted(async () => {
     }
   } catch (caught) {
     overviewError.value = caught instanceof Error ? caught.message : "Ringkasan tidak dapat dimuat.";
+  } finally {
+    loading.value = false;
   }
 });
 </script>
@@ -81,6 +97,7 @@ onMounted(async () => {
     <h1 id="dashboard-title" class="page-title">{{ title }}</h1>
     <p v-if="auth.user" class="page-lead">Halo, {{ auth.user.fullName }}.</p>
 
+    <AppLoading v-if="loading" class="mt-8 text-body-lg">Memuat ringkasan…</AppLoading>
     <AppAlert v-if="overviewError" class="mt-8" tone="danger">{{ overviewError }}</AppAlert>
     <AppAlert v-if="newPatients.length" class="mt-8" tone="info" :title="`${newPatients.length} pasien baru ditugaskan kepadamu`">
       <p>{{ newPatients.map((item) => item.patient.fullName).join(", ") }}.</p>

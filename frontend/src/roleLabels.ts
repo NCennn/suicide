@@ -29,6 +29,7 @@ export const roleNames: Record<Role, string> = {
 export const followUpStatusLabels: Record<FollowUpStatus, string> = {
   no_action: "Belum ada tindakan",
   periodic_monitoring: "Pemantauan berkala",
+  psychologist_referral: "Pendampingan psikolog internal",
   external_psychologist: "Pendampingan psikolog eksternal",
   psychiatrist_referral: "Pendampingan psikiater",
   completed: "Selesai"

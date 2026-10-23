@@ -2,7 +2,10 @@ import type { Request, Response } from "express";
 import { User } from "../models/index.js";
 import { ok } from "../utils/apiResponse.js";
 import { createStaffAccount } from "../services/authService.js";
+import { createCampusLeader, deleteCampusLeader, listCampusLeaders } from "../services/campusLeaderService.js";
 import { validateStaffInput } from "../validators/authValidators.js";
+import { validateCampusLeaderInput } from "../validators/campusLeaderValidators.js";
+import { requireId } from "../validators/collaborationValidators.js";
 
 export async function listUsers(_req: Request, res: Response) {
   const users = await User.findAll({
@@ -15,4 +18,17 @@ export async function listUsers(_req: Request, res: Response) {
 
 export async function createUser(req: Request, res: Response) {
   res.status(201).json(ok({ user: await createStaffAccount(req.user!.id, validateStaffInput(req.body)) }));
+}
+
+export async function listCampusLeadersController(_req: Request, res: Response) {
+  res.json(ok({ contacts: await listCampusLeaders() }));
+}
+
+export async function createCampusLeaderController(req: Request, res: Response) {
+  res.status(201).json(ok({ contact: await createCampusLeader(req.user!.id, validateCampusLeaderInput(req.body)) }));
+}
+
+export async function deleteCampusLeaderController(req: Request, res: Response) {
+  await deleteCampusLeader(req.user!.id, requireId(req.params.contactId, "contactId"));
+  res.json(ok({ deleted: true }));
 }

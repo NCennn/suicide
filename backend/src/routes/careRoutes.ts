@@ -13,6 +13,7 @@ import {
   recommendExternalPsychologistController,
   recommendPsychiatristController,
   recommendPsychologistController,
+  updateDepressionStatusController,
   updateFollowUpController
 } from "../controllers/careController.js";
 
@@ -30,3 +31,4 @@ careRoutes.post("/consultations/:flowId/recommend-psychologist", asyncHandler(re
 careRoutes.post("/consultations/:flowId/recommend-external-psychologist", asyncHandler(recommendExternalPsychologistController));
 careRoutes.post("/consultations/:flowId/recommend-psychiatrist", asyncHandler(recommendPsychiatristController));
 careRoutes.post("/consultations/:flowId/complete", asyncHandler(completeConsultationController));
+careRoutes.patch("/consultations/:flowId/depression-status", asyncHandler(updateDepressionStatusController));

@@ -3,7 +3,7 @@ import { Router, type NextFunction, type Request, type Response } from "express"
 import { env } from "../config/env.js";
 import { HttpError } from "../errors/httpError.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
-import { deliveryResultController, pendingMessagesController } from "../controllers/whatsappOutboxController.js";
+import { deliveryResultController, pendingMessagesController, reportPdfController } from "../controllers/whatsappOutboxController.js";
 
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
@@ -21,4 +21,5 @@ function requireWorkerToken(req: Request, _res: Response, next: NextFunction) {
 export const whatsappOutboxRoutes = Router();
 whatsappOutboxRoutes.use(requireWorkerToken);
 whatsappOutboxRoutes.get("/pending", asyncHandler(pendingMessagesController));
+whatsappOutboxRoutes.get("/:messageId/report.pdf", asyncHandler(reportPdfController));
 whatsappOutboxRoutes.post("/:messageId/result", asyncHandler(deliveryResultController));

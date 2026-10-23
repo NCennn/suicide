@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { onBeforeRouteLeave, RouterLink, useRoute, useRouter } from "vue-router";
 import { RiArrowLeftLine, RiEyeLine, RiPencilLine } from "@remixicon/vue";
+import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import ArticleBody from "../components/ArticleBody.vue";
 import BlockEditor from "../components/BlockEditor.vue";
@@ -115,7 +116,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
       </div>
     </header>
 
-    <p v-if="loading" class="p-8 text-body-lg text-neutral-500" role="status">Memuat artikel…</p>
+    <AppLoading v-if="loading" class="p-8 text-body-lg">Memuat artikel…</AppLoading>
 
     <div v-else class="flex flex-1 flex-col lg:flex-row">
       <main class="min-w-0 flex-1 px-4 py-8 sm:px-8 lg:py-12">

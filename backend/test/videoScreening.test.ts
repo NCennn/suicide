@@ -6,7 +6,7 @@ import { HttpError } from "../src/errors/httpError.js";
 const findOne = vi.fn();
 const sent: Record<string, unknown>[] = [];
 let workerMode: "ok" | "garbage" | "crash" = "ok";
-let workerReport: object = { results: [] };
+const workerReport = { results: [] };
 // Worker palsu: membalas tiap pesan baris-JSON seperti scripts/screening_worker.py.
 const spawn = vi.fn((..._args: unknown[]) => {
   const child = Object.assign(new EventEmitter(), {
@@ -32,20 +32,20 @@ const env = vi.hoisted(() => ({ screeningDatasetDir: null as string | null, medi
 
 vi.mock("../src/config/env.js", () => ({ env }));
 vi.mock("node:child_process", () => ({ spawn }));
-const flowCount = vi.fn(async () => 0);
-const createFlow = vi.fn(async () => ({ id: 9 }));
-const assignLecturerForFlow = vi.fn();
-const transaction = {};
+const consentFindOne = vi.fn();
+const profileFindOne = vi.fn();
+const videoCreate = vi.fn();
 vi.mock("../src/models/index.js", () => ({
-  Consent: {},
-  ConsultationFlow: { count: flowCount, findOne: vi.fn() },
-  VideoSession: { findOne },
-  sequelize: { transaction: (callback: (t: object) => unknown) => callback(transaction) }
+  Consent: { findOne: consentFindOne },
+  ConsultationFlow: { findOne: vi.fn() },
+  PatientProfile: { findOne: profileFindOne },
+  VideoSession: { findOne, create: videoCreate }
 }));
 vi.mock("../src/services/auditService.js", () => ({ writeAudit: vi.fn() }));
-vi.mock("../src/services/consultationFlowService.js", () => ({ assignLecturerForFlow, createFlow, listFlowsBySource: vi.fn(), presentConsultation: vi.fn() }));
+// Tanpa createFlow: skrining video tidak lagi membuat alur (status tes dari DASS-21).
+vi.mock("../src/services/consultationFlowService.js", () => ({ listFlowsBySource: vi.fn(), presentConsultation: vi.fn() }));
 
-const { getMyVideoMediaPath, getMyVideoSession, predictVideoClass, runScreening, storeVideoChunk } = await import("../src/services/videoService.js");
+const { getMyVideoMediaPath, getMyVideoSession, runScreening, startVideoSession, storeVideoChunk } = await import("../src/services/videoService.js");
 
 describe("video screening trial", () => {
   it("is disabled unless SCREENING_DATASET_DIR is set", async () => {
@@ -69,7 +69,7 @@ describe("video screening trial", () => {
     await expect(runScreening("patient-a", "3")).resolves.toEqual({ results: [] });
     expect(spawn.mock.calls[0][1]).toEqual(expect.arrayContaining(["scripts/screening_worker.py", "large-v3-turbo"]));
     expect(sent.at(-1)).toMatchObject({ session: 3, path: "/media/u/3.video", final: true });
-    expect(update).toHaveBeenCalledWith({ screeningReport: { results: [] } }, { transaction });
+    expect(update).toHaveBeenCalledWith({ screeningReport: { results: [] } });
   });
 
   it("accepts numeric ids from MySQL bigint columns", async () => {
@@ -77,7 +77,7 @@ describe("video screening trial", () => {
     const update = vi.fn();
     findOne.mockResolvedValue({ id: 20, storageKey: "42/20.video", update });
     await expect(runScreening(42 as unknown as string, "20")).resolves.toEqual({ results: [] });
-    expect(update).toHaveBeenCalledWith({ screeningReport: { results: [] } }, { transaction });
+    expect(update).toHaveBeenCalledWith({ screeningReport: { results: [] } });
   });
 
   it("survives a non-JSON line from the worker", async () => {
@@ -101,49 +101,22 @@ describe("video screening trial", () => {
   });
 });
 
-const result = (model: string, prediction: string) => ({ model, prediction, probabilities: {} });
+describe("integrated test start (video = stage 1)", () => {
+  it("requires the current consent, the parent number, and faculty/study program before recording", async () => {
+    consentFindOne.mockResolvedValue(null);
+    await expect(startVideoSession("patient-a")).rejects.toMatchObject({ status: 403, code: "CONSENT_REQUIRED" });
+    expect(consentFindOne).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ policyVersion: "kalbu-video-consent-v0.4" }) }));
 
-describe("video consultation flow", () => {
-  it("maps the main result like the patient report and skips wajib_penanganan", () => {
-    const report = (prediction: string) => ({ results: [result("binary/lr", "perlu_perhatian"), result("demo/hierarki lr", prediction)] });
-    expect(predictVideoClass(report("ringan"))).toEqual({ label: "Depresi ringan", track: "lecturer_only" });
-    expect(predictVideoClass(report("sedang_berat"))?.track).toBe("lecturer_then_psychologist");
-    expect(predictVideoClass(report("wajib_penanganan"))).toBeNull();
-    expect(predictVideoClass({ results: [result("binary/lr", "x"), result("multiclass/lr", "tidak_depresi")] })?.track).toBe("lecturer_only");
-    expect(predictVideoClass({ results: [] })).toBeNull();
-  });
+    consentFindOne.mockResolvedValue({ policyVersion: "kalbu-video-consent-v0.4" });
+    profileFindOne.mockResolvedValue({ parentWhatsapp: null, faculty: "Teknik", studyProgram: "Informatika" });
+    await expect(startVideoSession("patient-a")).rejects.toMatchObject({ status: 409, code: "PARENT_WHATSAPP_REQUIRED" });
+    profileFindOne.mockResolvedValue({ parentWhatsapp: "6281200000000", faculty: "Teknik", studyProgram: null });
+    await expect(startVideoSession("patient-a")).rejects.toMatchObject({ status: 409, code: "STUDY_PROGRAM_REQUIRED" });
+    expect(videoCreate).not.toHaveBeenCalled();
 
-  it("creates one flow per recording and assigns a lecturer after the report is saved", async () => {
-    env.screeningDatasetDir = "/dataset";
-    workerReport = { results: [result("demo/hierarki lr", "sedang_berat")] };
-    createFlow.mockClear();
-    assignLecturerForFlow.mockClear();
-    findOne.mockResolvedValue({ id: 11, storageKey: "u/11.video", update: vi.fn() });
-    await runScreening("1", "11");
-    expect(createFlow).toHaveBeenCalledWith({ videoSessionId: 11 }, 1, "lecturer_then_psychologist", transaction);
-    expect(assignLecturerForFlow).toHaveBeenCalledWith({ id: 9 }, "Depresi sedang - berat");
-
-    // Coba ulang: alur sudah ada.
-    flowCount.mockResolvedValueOnce(1);
-    await runScreening("1", "11");
-    expect(createFlow).toHaveBeenCalledTimes(1);
-    expect(assignLecturerForFlow).toHaveBeenCalledTimes(1);
-  });
-
-  it("keeps the report when auto-assignment fails and makes no flow for wajib_penanganan", async () => {
-    env.screeningDatasetDir = "/dataset";
-    workerReport = { results: [result("demo/hierarki lr", "ringan")] };
-    assignLecturerForFlow.mockRejectedValueOnce(new Error("no lecturer"));
-    findOne.mockResolvedValue({ id: 12, storageKey: "u/12.video", update: vi.fn() });
-    await expect(runScreening("1", "12")).resolves.toEqual(workerReport);
-
-    createFlow.mockClear();
-    assignLecturerForFlow.mockClear();
-    workerReport = { results: [result("demo/hierarki lr", "wajib_penanganan")] };
-    await expect(runScreening("1", "12")).resolves.toEqual(workerReport);
-    expect(createFlow).not.toHaveBeenCalled();
-    expect(assignLecturerForFlow).not.toHaveBeenCalled();
-    workerReport = { results: [] };
+    profileFindOne.mockResolvedValue({ parentWhatsapp: "6281200000000", faculty: "Teknik", studyProgram: "Informatika" });
+    videoCreate.mockResolvedValue({ id: 30 });
+    await expect(startVideoSession("patient-a")).resolves.toEqual({ id: 30 });
   });
 });
 

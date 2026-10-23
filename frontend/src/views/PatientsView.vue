@@ -2,8 +2,10 @@
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { RiArrowRightSLine, RiSearchLine, RiUserHeartLine } from "@remixicon/vue";
+import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import PageHeader from "../components/PageHeader.vue";
+import StatusBadge from "../components/StatusBadge.vue";
 import { api } from "../api";
 import { formatDate } from "../format";
 import { useAuthStore } from "../stores/auth";
@@ -58,7 +60,7 @@ onMounted(async () => {
   <PageHeader title-id="patients-title" title="Pasien saya" />
   <section class="page [&>:first-child]:mt-0" aria-labelledby="patients-title">
 
-    <p v-if="loading" class="mt-8 text-body-lg text-neutral-500" role="status">Memuat pasien…</p>
+    <AppLoading v-if="loading" class="mt-8 text-body-lg">Memuat pasien…</AppLoading>
     <AppAlert v-else-if="error" class="mt-8" tone="danger">{{ error }}</AppAlert>
     <div v-else-if="patients.length === 0" class="mt-8 flex flex-col items-center gap-2 rounded-surface border border-dashed border-neutral-200 p-10 text-center">
       <RiUserHeartLine class="h-8 w-8 text-neutral-400" aria-hidden="true" />
@@ -94,7 +96,7 @@ onMounted(async () => {
               <span class="flex flex-wrap items-center gap-2 text-title-md text-neutral-950">
                 {{ item.patient.fullName }}
                 <span v-if="newAssignments.has(String(item.assignmentId))" class="badge bg-primary-light text-primary-900">Baru</span>
-                <span v-if="isDone(item)" class="badge bg-successLight text-neutral-800">Selesai</span>
+                <StatusBadge v-if="isDone(item)" tone="success">Selesai</StatusBadge>
               </span>
               <span class="block text-body-md text-neutral-600">
                 {{ [item.patient.studentId, item.patient.university].filter(Boolean).join(", ") || "Data mahasiswa belum diisi" }}

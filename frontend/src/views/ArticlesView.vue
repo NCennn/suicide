@@ -2,6 +2,7 @@
 import { onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import { RiArrowRightLine, RiBookOpenLine } from "@remixicon/vue";
+import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import { api } from "../api";
 import { useAuthStore } from "../stores/auth";
@@ -35,7 +36,7 @@ onMounted(async () => {
 
       <AppAlert v-if="error" class="mt-6" tone="danger">{{ error }}</AppAlert>
 
-      <p v-if="loading" class="mt-8 text-center text-body-lg text-neutral-500" role="status">Memuat artikel…</p>
+      <AppLoading v-if="loading" class="mt-8 justify-center text-body-lg">Memuat artikel…</AppLoading>
       <ul v-else-if="articles.length" class="mt-10 grid gap-6 md:grid-cols-6">
         <li v-for="(article, index) in articles" :key="article.id" :class="index < 2 ? 'md:col-span-3' : 'md:col-span-2'">
           <article class="card flex h-full flex-col overflow-hidden shadow-sm">

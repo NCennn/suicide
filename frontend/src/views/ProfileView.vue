@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
+import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import PageHeader from "../components/PageHeader.vue";
 import { api } from "../api";
@@ -11,7 +12,7 @@ const isPatient = ref(false);
 const loading = ref(true);
 const loadError = ref<string | null>(null);
 
-const form = reactive({ fullName: "", studentId: "", university: "", sex: "" as "" | "male" | "female", phone: "", parentWhatsapp: "" });
+const form = reactive({ fullName: "", studentId: "", university: "", faculty: "", studyProgram: "", sex: "" as "" | "male" | "female", phone: "", parentWhatsapp: "" });
 const saving = ref(false);
 
 const passwords = reactive({ currentPassword: "", newPassword: "", confirm: "" });
@@ -26,6 +27,8 @@ onMounted(async () => {
       fullName: result.user.fullName,
       studentId: result.profile?.studentId ?? "",
       university: result.profile?.university ?? "",
+      faculty: result.profile?.faculty ?? "",
+      studyProgram: result.profile?.studyProgram ?? "",
       sex: result.profile?.sex ?? "",
       phone: result.profile?.phone ?? "",
       parentWhatsapp: result.profile?.parentWhatsapp ?? ""
@@ -42,7 +45,16 @@ async function saveProfile() {
   saving.value = true;
   try {
     const payload = isPatient.value
-      ? { fullName: form.fullName, studentId: form.studentId, university: form.university, sex: form.sex || null, phone: form.phone, parentWhatsapp: form.parentWhatsapp }
+      ? {
+          fullName: form.fullName,
+          studentId: form.studentId,
+          university: form.university,
+          faculty: form.faculty,
+          studyProgram: form.studyProgram,
+          sex: form.sex || null,
+          phone: form.phone,
+          parentWhatsapp: form.parentWhatsapp
+        }
       : { fullName: form.fullName };
     const result = await api.updateProfile(auth.token, payload);
     if (auth.user) auth.user.fullName = result.user.fullName;
@@ -77,7 +89,7 @@ async function changePassword() {
   <PageHeader title-id="profile-title" title="Profil" />
   <section class="page [&>:first-child]:mt-0" aria-labelledby="profile-title">
 
-    <p v-if="loading" class="mt-8 text-body-lg text-neutral-500" role="status">Memuat profil…</p>
+    <AppLoading v-if="loading" class="mt-8 text-body-lg">Memuat profil…</AppLoading>
     <AppAlert v-else-if="loadError" class="mt-8" tone="danger">{{ loadError }}</AppAlert>
 
     <template v-else>
@@ -106,6 +118,17 @@ async function changePassword() {
             <label for="profile-university" class="field-label">Universitas</label>
             <input id="profile-university" v-model="form.university" class="input" maxlength="160" autocomplete="organization" />
           </div>
+          <div class="grid gap-5 sm:grid-cols-2">
+            <div class="field">
+              <label for="profile-faculty" class="field-label">Fakultas</label>
+              <input id="profile-faculty" v-model="form.faculty" class="input" maxlength="160" autocomplete="off" aria-describedby="profile-unit-hint" required />
+            </div>
+            <div class="field">
+              <label for="profile-study-program" class="field-label">Program studi</label>
+              <input id="profile-study-program" v-model="form.studyProgram" class="input" maxlength="160" autocomplete="off" aria-describedby="profile-unit-hint" required />
+            </div>
+          </div>
+          <p id="profile-unit-hint" class="field-hint">Wajib sebelum tes. Menentukan dekan dan kaprodi yang menerima notifikasi hasil tesmu; tulis sesuai nama resmi.</p>
           <div class="field">
             <label for="profile-phone" class="field-label">No. handphone</label>
             <input id="profile-phone" v-model="form.phone" class="input" type="tel" maxlength="32" autocomplete="tel" aria-describedby="profile-phone-hint" />
@@ -125,7 +148,7 @@ async function changePassword() {
               required
             />
             <p id="profile-parent-wa-hint" class="field-hint">
-              Wajib. Setiap perubahan tahap konsultasimu dikirim otomatis ke nomor ini. Skor dan hasil skrining tidak dikirim.
+              Wajib. Setiap perubahan tahap konsultasi dan status hasil tesmu dikirim otomatis ke nomor ini. Skor tidak dikirim.
             </p>
           </div>
         </template>

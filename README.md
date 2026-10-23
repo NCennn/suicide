@@ -94,6 +94,7 @@ Semua endpoint memakai prefix `/api/v1`.
 - `POST /api/v1/care/consultations/:flowId/recommend-external-psychologist` — psikolog internal yang ditugaskan merujuk pasien ke psikolog.
 - `POST /api/v1/care/consultations/:flowId/recommend-psychiatrist` — psikolog yang ditugaskan merujuk pasien ke psikiater.
 - `POST /api/v1/care/consultations/:flowId/complete` — profesional di tahap aktif (dosen/psikolog internal/psikolog/psikiater) menutup alur.
+- Keempat endpoint rujuk/selesai di atas wajib body `{ note }` (1–5000 karakter); catatan disimpan sebagai catatan pendampingan laporan DASS-21 alur itu. Alur tanpa laporan DASS-21 ditolak 409 `CONSULTATION_NOTE_UNAVAILABLE`.
 - `GET /api/v1/whatsapp-outbox/pending`, `POST /api/v1/whatsapp-outbox/:id/result` — khusus worker WhatsApp (token `WHATSAPP_WORKER_TOKEN`), lihat `Docs/04-chat-penugasan-dan-dashboard.md`.
 
 Token dikirim dengan header:

@@ -3,7 +3,7 @@
 import qrcode from "qrcode-terminal";
 import whatsapp from "whatsapp-web.js";
 
-const { Client, LocalAuth } = whatsapp;
+const { Client, LocalAuth, MessageMedia } = whatsapp;
 
 function requireEnv(name) {
   const value = process.env[name];
@@ -26,11 +26,22 @@ async function api(path, init = {}) {
   return (await response.json()).data;
 }
 
+async function fetchReport(id) {
+  const response = await fetch(`${apiUrl}/whatsapp-outbox/${id}/report.pdf`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok) throw new Error(`report #${id} -> HTTP ${response.status}`);
+  const data = Buffer.from(await response.arrayBuffer()).toString("base64");
+  return new MessageMedia("application/pdf", data, "ringkasan-hasil-tes-kalbu.pdf");
+}
+
 async function send(client, message) {
+  // PDF diambil juga saat MOCK agar endpoint laporan ikut teruji.
+  const report = message.withReport ? await fetchReport(message.id) : null;
   if (dryRun) return;
   const chatId = await client.getNumberId(message.to);
   if (!chatId) throw new Error("number is not registered on WhatsApp");
-  await client.sendMessage(chatId._serialized, message.body);
+  // Satu pesan (PDF + teks sebagai keterangan) agar percobaan ulang tidak menggandakan teks.
+  if (report) await client.sendMessage(chatId._serialized, report, { caption: message.body, sendMediaAsDocument: true });
+  else await client.sendMessage(chatId._serialized, message.body);
 }
 
 async function poll(client) {
