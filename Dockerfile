@@ -13,7 +13,7 @@ RUN npm run build
 
 # shortcut: image api memuat devDependencies (dibutuhkan sequelize-cli untuk migration), pisahkan bila ukuran image jadi masalah.
 FROM build AS api
-RUN mkdir /media && chown node:node /media
+RUN mkdir -p /media && chown node:node /media
 USER node
 WORKDIR /app/backend
 EXPOSE 4000
