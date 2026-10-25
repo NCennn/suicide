@@ -10,3 +10,8 @@ coverage/
 .aws/
 .codex/
 graphify-out/
+private-media/
+
+# Sesi WhatsApp worker = kredensial akun
+.wwebjs_auth/
+.wwebjs_cache/
