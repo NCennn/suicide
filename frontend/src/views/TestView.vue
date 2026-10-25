@@ -111,8 +111,8 @@ async function onSubmitted() {
           Jika keluar atau memuat ulang halaman, tes diulang dari tahap 1.
         </li>
         <li class="flex gap-3">
-          <RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />Hasil diproses setelah kedua tahap selesai, lalu dikirim lewat WhatsApp ke orang
-          tua/wali dan pimpinan kampus (tanpa skor).
+          <RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />Hasil diproses setelah kedua tahap selesai, lalu laporan hasil tes dikirim lewat
+          WhatsApp ke orang tua/wali dan pimpinan kampus (tanpa rekaman dan transkrip).
         </li>
       </ul>
       <AppAlert class="mt-6" tone="warning" title="Persetujuan rekaman">
@@ -122,8 +122,11 @@ async function onSubmitted() {
           perangkatmu; jika tidak, audio dikirim ke layanan pengenalan suara milik browser (misalnya Google pada Chrome/Edge).
         </p>
         <p>
-          Kamu juga menyetujui bahwa tahap konsultasi dan status hasil tes (tanpa skor) dikirim lewat WhatsApp ke orang tua/wali dan pimpinan kampus
-          (rektorat, dekan, dan kaprodi sesuai fakultas/prodimu), termasuk setiap kali status diperbarui oleh psikolog atau psikiater.
+          Kamu juga menyetujui bahwa laporan hasil tes yang sama dengan yang kamu lihat (biodata, hasil skrining, skor DASS-21, rekomendasi, serta tahap
+          konsultasi dan profesional pendampingnya; tanpa indikator video, rekaman, dan transkrip) dikirim lewat WhatsApp ke orang tua/wali dan pimpinan
+          kampus (rektorat, dekan, dan kaprodi sesuai fakultas/prodimu), begitu pula setiap perubahan tahap konsultasi. Setiap kali status diperbarui oleh
+          psikolog internal, psikolog, atau psikiater, yang dikirim adalah laporan peninjauan berisi status baru dan alasan perubahan yang ditulis
+          profesional tersebut (tanpa skor DASS-21, indikator video, rekaman, dan transkrip).
         </p>
       </AppAlert>
       <AppAlert v-if="error" class="mt-6" tone="danger">{{ error }}</AppAlert>

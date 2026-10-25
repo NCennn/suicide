@@ -2,6 +2,7 @@
 // Tidak mencatat nomor tujuan maupun isi pesan ke log.
 import qrcode from "qrcode-terminal";
 import whatsapp from "whatsapp-web.js";
+import { renderReport } from "./renderReport.mjs";
 
 const { Client, LocalAuth, MessageMedia } = whatsapp;
 
@@ -12,6 +13,9 @@ function requireEnv(name) {
 }
 
 const apiUrl = requireEnv("KALBU_API_URL").replace(/\/$/, "");
+// URL aplikasi (frontend) tempat laporan hasil tes dicetak (/laporan/whatsapp).
+const appUrl = requireEnv("KALBU_APP_URL").replace(/\/$/, "");
+const reportFileName = "laporan-hasil-tes-kalbu.pdf";
 const token = requireEnv("WHATSAPP_WORKER_TOKEN");
 const pollIntervalMs = Number(process.env.POLL_INTERVAL_MS ?? 30000);
 // MOCK (development): pesan tidak dikirim, hanya ditandai terkirim.
@@ -26,16 +30,27 @@ async function api(path, init = {}) {
   return (await response.json()).data;
 }
 
+// Tes lama (consent v0.4): PDF ringkasan tanpa skor dari backend.
 async function fetchReport(id) {
   const response = await fetch(`${apiUrl}/whatsapp-outbox/${id}/report.pdf`, { headers: { Authorization: `Bearer ${token}` } });
   if (!response.ok) throw new Error(`report #${id} -> HTTP ${response.status}`);
   const data = Buffer.from(await response.arrayBuffer()).toString("base64");
-  return new MessageMedia("application/pdf", data, "ringkasan-hasil-tes-kalbu.pdf");
+  return new MessageMedia("application/pdf", data, reportFileName);
+}
+
+// Tes dengan consent v0.5: laporan hasil tes yang sama dengan di aplikasi, dicetak dengan browser milik WhatsApp Web.
+async function attachment(client, message) {
+  if (!message.fullReport) return message.withReport ? fetchReport(message.id) : null;
+  const { report } = await api(`/whatsapp-outbox/${message.id}/report`);
+  // MOCK tidak membuka WhatsApp Web, jadi tidak ada browser untuk mencetak; datanya tetap diambil agar endpoint ikut teruji.
+  if (dryRun) return null;
+  const pdf = await renderReport(client.pupBrowser, appUrl, report);
+  return new MessageMedia("application/pdf", pdf.toString("base64"), reportFileName);
 }
 
 async function send(client, message) {
   // PDF diambil juga saat MOCK agar endpoint laporan ikut teruji.
-  const report = message.withReport ? await fetchReport(message.id) : null;
+  const report = await attachment(client, message);
   if (dryRun) return;
   const chatId = await client.getNumberId(message.to);
   if (!chatId) throw new Error("number is not registered on WhatsApp");

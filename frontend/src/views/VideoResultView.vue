@@ -14,13 +14,24 @@ import { printReport } from "../printReport";
 import { roleNames } from "../roleLabels";
 import { reportBands } from "../scoreScale";
 import { useAuthStore } from "../stores/auth";
-import type { CategoryBand, QuestionnaireReport, VideoSessionDetail } from "../types";
+import type { CategoryBand, DepressionStatusChange, PatientProfileData, QuestionnaireReport, QuestionnaireVersion, VideoSessionDetail } from "../types";
 import { detectKeywords, mainResult, reportTemplate, videoReportTemplateVersion, wellbeingTips } from "../videoReportTemplates";
 
 // Halaman pasien (/pasien/:id) menyematkan laporan tes terakhir: id dari props, header dan navigasi bawah milik halaman itu.
-const props = defineProps<{ patientId?: string; id?: string; embedded?: boolean }>();
+const props = defineProps<{ patientId?: string; id?: string; embedded?: boolean; shared?: boolean }>();
 const route = useRoute();
 const auth = useAuthStore();
+// Laporan untuk WhatsApp orang tua dan pimpinan kampus (/laporan/whatsapp, Docs/06 keputusan M): data disisipkan worker sebelum
+// halaman dimuat, jadi tanpa login dan tanpa API. Server hanya mengirim data hasil; bagian indikator video, rekaman, dan transkrip disembunyikan.
+type SharedReport = {
+  session: VideoSessionDetail;
+  report: QuestionnaireReport | null;
+  questionnaire: QuestionnaireVersion | null;
+  patient: { fullName: string; email: string } & Partial<PatientProfileData>;
+  // Pesan perubahan status: perubahan yang dilaporkan, beserta catatan profesional.
+  statusChange: DepressionStatusChange | null;
+};
+const sharedReport = props.shared ? ((window as Window & { __KALBU_REPORT__?: SharedReport }).__KALBU_REPORT__ ?? null) : null;
 const session = ref<VideoSessionDetail | null>(null);
 // Laporan DASS-21 dari tes yang sama; menentukan hasil tes.
 const report = ref<QuestionnaireReport | null>(null);
@@ -36,8 +47,27 @@ const justSaved = computed(() => route.query.baru === "1");
 
 // Prediksi model video tidak ditampilkan di laporan; hanya dipakai untuk memunculkan kontak darurat.
 const main = computed(() => mainResult(session.value?.screeningReport?.results ?? []));
-// Hasil tes hanya dari DASS-21.
-const template = computed(() => reportTemplate(report.value?.prediction?.status));
+// Laporan peninjauan (Docs/06 keputusan P dan Q): setelah psikolog internal/psikolog/psikiater mengubah status, laporan tes dibuka sebagai
+// laporan perubahan terbaru (yang lain lewat ?perubahan=id dari Riwayat tes): dengan alasan, tanpa skor DASS-21, indikator video,
+// rekaman, dan transkrip. ?perubahan=awal: laporan hasil tes sebelum perubahan pertama.
+const change = computed(() => {
+  if (props.shared) return sharedReport?.statusChange ?? null;
+  if (route.query.perubahan === "awal") return null;
+  const changes = session.value?.statusChanges ?? [];
+  return changes.find((item) => String(item.id) === route.query.perubahan) ?? changes[0] ?? null;
+});
+// Hasil tes dari DASS-21, kecuali di laporan peninjauan.
+const template = computed(() => reportTemplate(change.value?.to ?? report.value?.prediction?.status));
+const title = computed(() => (change.value ? "Laporan peninjauan profesional" : "Laporan hasil tes"));
+const reviewer = computed(() => {
+  const by = change.value?.changedBy;
+  return by ? `${by.fullName} (${roleNames[by.role]})` : "profesional pendamping";
+});
+// Catatan penutup satu paragraf; disclaimer DASS-21 tidak dipakai di laporan peninjauan.
+const closingNote = computed(() => {
+  const disclaimer = "Bukan diagnosis. Untuk penanganan lebih lanjut, konsultasikan dengan psikolog atau psikiater profesional.";
+  return change.value ? `Dokumen ini disusun berdasarkan analisis yang dilakukan oleh ${reviewer.value}. ${disclaimer}` : report.value?.disclaimer || disclaimer;
+});
 const transcript = computed(() => session.value?.screeningReport?.transcript || session.value?.transcript || "");
 const transcriptSource = computed(() => {
   const report = session.value?.screeningReport;
@@ -47,8 +77,10 @@ const transcriptSource = computed(() => {
 });
 const recordedAt = computed(() => (session.value?.recordedAt ? formatDateTime(session.value.recordedAt) : "–"));
 const meta = computed(() => [
-  { label: "No. laporan", value: session.value?.id ?? "–" },
-  { label: "Tanggal tes", value: recordedAt.value }
+  // Satu tes bisa punya beberapa laporan peninjauan; nomornya dibedakan dengan id perubahan.
+  { label: "No. laporan", value: change.value ? `${session.value?.id}-${change.value.id}` : (session.value?.id ?? "–") },
+  { label: "Tanggal tes", value: recordedAt.value },
+  ...(change.value ? [{ label: "Tanggal peninjauan", value: formatDateTime(change.value.changedAt) }] : [])
 ]);
 
 // Persentase tiap ekspresi dari seluruh sampel overlay, terbesar dulu.
@@ -78,6 +110,15 @@ function hitList(crisis: boolean) {
 }
 
 onMounted(async () => {
+  if (props.shared) {
+    if (!sharedReport) error.value = "Data laporan tidak tersedia.";
+    else {
+      report.value = sharedReport.report;
+      bands.value = sharedReport.report ? reportBands(sharedReport.questionnaire, sharedReport.report.scoringVersion) : null;
+      session.value = sharedReport.session;
+    }
+    return;
+  }
   if (!auth.token) return;
   try {
     const id = props.id ?? String(route.params.id);
@@ -129,7 +170,7 @@ onBeforeUnmount(() => {
           <RiArrowLeftLine class="h-5 w-5" aria-hidden="true" />
         </RouterLink>
         <div class="min-w-0">
-          <p class="truncate text-title-md text-neutral-950">Laporan hasil tes</p>
+          <p class="truncate text-title-md text-neutral-950">{{ title }}</p>
           <p v-if="session" class="truncate text-body-sm text-neutral-600">{{ recordedAt }}</p>
         </div>
       </div>
@@ -161,12 +202,23 @@ onBeforeUnmount(() => {
     <template v-if="session">
       <AppAlert v-if="justSaved && !patientId" class="mx-auto mb-6 max-w-3xl print:hidden" tone="success">Jawabanmu tersimpan. Berikut hasil tesmu.</AppAlert>
 
-      <ReportSheet title-id="video-result-title" title="Laporan hasil tes" subtitle="Kuesioner DASS-21 dan rekaman video" :meta="meta">
-        <PatientBio class="mt-8" :patient-id="patientId" />
+      <ReportSheet
+        title-id="video-result-title"
+        :title="title"
+        :subtitle="change ? 'Status depresi setelah peninjauan rekaman video dan transkrip oleh profesional' : 'Kuesioner DASS-21 dan rekaman video'"
+        :meta="meta"
+        :shared="shared"
+      >
+        <PatientBio class="mt-8" :patient-id="patientId" :patient="sharedReport?.patient" />
 
         <section class="mt-8 break-inside-avoid" aria-labelledby="test-result-title">
-          <h2 id="test-result-title" class="report-heading">Hasil skrining</h2>
-          <AppAlert v-if="report?.prediction" class="mt-4" :tone="template?.tone ?? 'info'">
+          <h2 id="test-result-title" class="report-heading">{{ change ? "Hasil peninjauan" : "Hasil skrining" }}</h2>
+          <AppAlert v-if="change" class="mt-4" :tone="template?.tone ?? 'info'">
+            <p class="text-headline-sm text-neutral-950">{{ template?.label ?? change.to }}</p>
+            <p v-if="template" class="max-w-reading">{{ template.overview }}</p>
+            <p class="text-neutral-600">Diperbarui dari {{ reportTemplate(change.from)?.label ?? change.from }} oleh {{ reviewer }} setelah meninjau rekaman video dan transkrip.</p>
+          </AppAlert>
+          <AppAlert v-else-if="report?.prediction" class="mt-4" :tone="template?.tone ?? 'info'">
             <p class="text-headline-sm text-neutral-950">{{ report.prediction.label }}</p>
             <p v-if="template" class="max-w-reading">{{ template.overview }}</p>
             <p class="text-neutral-600">Ditetapkan dari kuesioner DASS-21.</p>
@@ -177,7 +229,13 @@ onBeforeUnmount(() => {
           </AppAlert>
         </section>
 
-        <section v-if="report" class="mt-8 break-inside-avoid" aria-labelledby="scores-title">
+        <section v-if="change?.note" class="mt-8 break-inside-avoid" aria-labelledby="reason-title">
+          <h2 id="reason-title" class="report-heading">Catatan dari {{ change.changedBy?.fullName ?? "profesional pendamping" }}</h2>
+          <!-- Satu paragraf: baris baru dari isian digabung; nama dan tanggal sudah ada di hasil peninjauan, kop, dan catatan. -->
+          <p class="mt-3 max-w-reading text-body-md text-neutral-800">{{ change.note }}</p>
+        </section>
+
+        <section v-if="report && !change" class="mt-8 break-inside-avoid" aria-labelledby="scores-title">
           <h2 id="scores-title" class="report-heading">Skor DASS-21</h2>
           <ReportScoreProfile :results="report.results" :bands="bands" />
           <RouterLink :to="patientId ? `/pasien/${patientId}/hasil/${report.id}` : `/hasil/${report.id}`" class="text-link mt-4 print:hidden">
@@ -220,7 +278,8 @@ onBeforeUnmount(() => {
           </dl>
         </section>
 
-        <section class="mt-8 break-inside-avoid" aria-labelledby="indicator-title">
+        <!-- Indikator video, rekaman, dan transkrip hanya di laporan hasil tes di aplikasi; tidak di laporan WhatsApp maupun laporan peninjauan. -->
+        <section v-if="!shared && !change" class="mt-8 break-inside-avoid" aria-labelledby="indicator-title">
           <h2 id="indicator-title" class="report-heading">Indikator dari rekaman video</h2>
           <p class="mt-3 text-body-md text-neutral-600">
             Kata kunci dari transkrip (daftar draf) dan perkiraan ekspresi dari overlay kamera. Keduanya eksperimen, bukan pengukuran klinis.
@@ -241,7 +300,7 @@ onBeforeUnmount(() => {
           </dl>
         </section>
 
-        <section class="mt-8" aria-labelledby="media-title">
+        <section v-if="!shared && !change" class="mt-8" aria-labelledby="media-title">
           <h2 id="media-title" class="report-heading">Rekaman dan transkrip</h2>
           <dl class="mt-2">
             <div class="report-row">
@@ -290,9 +349,7 @@ onBeforeUnmount(() => {
 
         <section class="mt-8 break-inside-avoid" aria-labelledby="note-title">
           <h2 id="note-title" class="report-heading">Catatan</h2>
-          <p class="mt-3 text-body-md text-neutral-700">
-            {{ report?.disclaimer ?? "Bukan diagnosis. Untuk penanganan lebih lanjut, konsultasikan dengan psikolog atau psikiater profesional." }}
-          </p>
+          <p class="mt-3 text-body-md text-neutral-700">{{ closingNote }}</p>
         </section>
 
         <template #footer>

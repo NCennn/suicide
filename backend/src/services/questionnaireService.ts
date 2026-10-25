@@ -208,7 +208,8 @@ export function listMyQuestionnaireReports(userId: string) {
   return listQuestionnaireReportsForPatient(userId);
 }
 
-export async function getQuestionnaireReportForPatient(actorUserId: string, patientId: string, reportId: string) {
+// actorUserId null = dibaca sistem (laporan untuk WhatsApp orang tua dan pimpinan kampus).
+export async function getQuestionnaireReportForPatient(actorUserId: string | null, patientId: string, reportId: string) {
   const report = await QuestionnaireReport.findOne({
     where: { id: reportId, userId: patientId },
     include: [reportVersionInclude]

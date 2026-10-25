@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
-import { RiEdit2Line } from "@remixicon/vue";
+import { RiArrowDownSLine, RiEdit2Line } from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import PageHeader from "../components/PageHeader.vue";
 import ResultScores from "../components/ResultScores.vue";
 import ScoreTrendChart from "../components/ScoreTrendChart.vue";
+import StatusHistory from "../components/StatusHistory.vue";
 import { api } from "../api";
 import { alertDialog } from "../dialog";
 import { formatDateTime } from "../format";
@@ -44,6 +45,10 @@ const rows = computed(() => (record.value ? resultRows(record.value.reports, rec
 
 function notesFor(reportId: string) {
   return record.value?.followUps.filter((note) => String(note.reportId) === String(reportId)) ?? [];
+}
+
+function changesFor(reportId: string) {
+  return record.value?.statusChanges.filter((change) => String(change.reportId) === String(reportId)) ?? [];
 }
 
 function isAuthor(note: FollowUpNote) {
@@ -112,20 +117,30 @@ onMounted(load);
       <section class="mt-8" aria-label="Hasil tes dan pendampingan">
         <p v-if="rows.length === 0" class="mt-2 text-body-lg text-neutral-600">Pasien belum mengikuti tes.</p>
 
-        <article v-for="row in rows" :key="row.key" class="mt-6 border-t border-neutral-100 pt-6" :aria-labelledby="row.key">
-          <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <!-- Akordeon per tes (pola details seperti ChatView); tes terakhir (baris pertama) terbuka saat halaman dibuka. -->
+        <details v-for="(row, index) in rows" :key="row.key" class="group mt-6 border-t border-neutral-100 pt-6" :open="index === 0" :aria-labelledby="row.key">
+          <!-- Panah selalu di kanan wadah, juga saat tanggal dan hasil turun menjadi dua baris di ponsel. -->
+          <summary class="relative flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 pr-8 [&::-webkit-details-marker]:hidden">
             <h3 :id="row.key" class="text-title-lg text-neutral-950">{{ row.date ? formatDateTime(row.date) : "–" }}</h3>
             <span v-if="row.report?.prediction" class="badge bg-primary-light text-primary-900">Hasil: {{ row.report.prediction.label }}</span>
+            <RiArrowDownSLine class="absolute right-0 top-1/2 h-5 w-5 -translate-y-1/2 text-neutral-500 transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div class="mt-4 flex justify-end">
+            <RouterLink
+              :to="row.videoId ? `/pasien/${record.patient.id}/hasil/video/${row.videoId}` : `/pasien/${record.patient.id}/hasil/${row.report?.id}`"
+              class="btn-outline btn-sm"
+            >
+              Lihat laporan lengkap
+            </RouterLink>
           </div>
-          <RouterLink
-            :to="row.videoId ? `/pasien/${record.patient.id}/hasil/video/${row.videoId}` : `/pasien/${record.patient.id}/hasil/${row.report?.id}`"
-            class="btn-outline btn-sm mt-4"
-          >
-            Lihat laporan lengkap
-          </RouterLink>
 
           <template v-if="row.report">
             <ResultScores class="mt-4" :results="row.report.results" />
+            <StatusHistory
+              class="mt-5"
+              :changes="changesFor(row.report.id)"
+              :report-path="row.videoId ? `/pasien/${record.patient.id}/hasil/video/${row.videoId}` : undefined"
+            />
 
             <div class="mt-5 space-y-3">
               <div v-for="note in notesFor(row.report.id)" :key="note.id" class="rounded-surface border border-neutral-100 bg-neutral-light p-4">
@@ -162,7 +177,7 @@ onMounted(load);
             </form>
             <button v-else class="btn-outline btn-sm mt-4" type="button" @click="openNew(row.report!.id)">Tambah catatan pendampingan</button>
           </template>
-        </article>
+        </details>
       </section>
     </template>
   </section>

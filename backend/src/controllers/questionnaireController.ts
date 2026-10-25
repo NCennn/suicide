@@ -12,6 +12,7 @@ import {
   startQuestionnaireSession,
   submitQuestionnaireSession
 } from "../services/questionnaireService.js";
+import { listDepressionStatusChanges } from "../services/consultationFlowService.js";
 
 function requireUser(req: Request) {
   if (!req.user) {
@@ -58,7 +59,8 @@ export async function submitSession(req: Request, res: Response) {
 
 export async function myReports(req: Request, res: Response) {
   const user = requireUser(req);
-  res.json(ok({ reports: await listMyQuestionnaireReports(user.id) }));
+  const [reports, statusChanges] = await Promise.all([listMyQuestionnaireReports(user.id), listDepressionStatusChanges(user.id)]);
+  res.json(ok({ reports, statusChanges }));
 }
 
 export async function myReportDetail(req: Request, res: Response) {

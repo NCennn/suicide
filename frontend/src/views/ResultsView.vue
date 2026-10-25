@@ -6,15 +6,17 @@ import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import PageHeader from "../components/PageHeader.vue";
 import ScoreTrendChart from "../components/ScoreTrendChart.vue";
+import StatusHistory from "../components/StatusHistory.vue";
 import { api } from "../api";
 import { formatDateTime, formatDuration } from "../format";
 import { resultRows } from "../resultRows";
 import { useAuthStore } from "../stores/auth";
-import type { QuestionnaireReport, VideoSession } from "../types";
+import type { DepressionStatusChange, QuestionnaireReport, VideoSession } from "../types";
 
 const auth = useAuthStore();
 const reports = ref<QuestionnaireReport[]>([]);
 const videos = ref<VideoSession[]>([]);
+const statusChanges = ref<DepressionStatusChange[]>([]);
 const loading = ref(true);
 const error = ref<string | null>(null);
 // Satu baris per tes yang membuka laporan video; hasilnya dari DASS-21.
@@ -35,11 +37,16 @@ const trend = computed(() => {
   }));
 });
 
+function changesFor(reportId: string) {
+  return statusChanges.value.filter((change) => String(change.reportId) === String(reportId));
+}
+
 onMounted(async () => {
   if (!auth.token) return;
   try {
     const [questionnaire, video] = await Promise.all([api.myQuestionnaireReports(auth.token), api.myVideoSessions(auth.token)]);
     reports.value = questionnaire.reports;
+    statusChanges.value = questionnaire.statusChanges;
     videos.value = video.sessions.filter((session) => session.status === "recorded");
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Hasil tidak dapat dimuat. Muat ulang halaman.";
@@ -96,6 +103,12 @@ onMounted(async () => {
               </span>
               <RiArrowRightSLine class="h-5 w-5 shrink-0 text-neutral-400 group-hover:text-primary" aria-hidden="true" />
             </RouterLink>
+            <StatusHistory
+              v-if="row.report"
+              class="px-5 pb-5"
+              :changes="changesFor(row.report.id)"
+              :report-path="row.videoId ? `/hasil/video/${row.videoId}` : undefined"
+            />
           </li>
         </ul>
       </section>

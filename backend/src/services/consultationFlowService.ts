@@ -4,6 +4,7 @@ import {
   Assignment,
   CampusLeaderContact,
   ConsultationFlow,
+  DepressionStatusChange,
   FollowUpNote,
   Notification,
   PatientProfile,
@@ -85,20 +86,24 @@ export function stepStates(flow: StepFlow): Array<{ label: string; state: StepSt
   });
 }
 
-// Isi pesan menyebut tahap dan, untuk alur tes terpadu (consent v0.4), status hasil skrining; skor tidak pernah dikirim.
+// Isi pesan menyebut tahap, profesional pendamping (bila sudah ada), dan, untuk alur tes terpadu (consent v0.4), status hasil skrining;
+// skor tidak pernah dikirim.
 export function whatsappMessage(
   patientName: string,
   track: ConsultationTrack,
   status: ConsultationStatus,
   depressionStatus: DepressionStatus | null = null,
-  recipient: WhatsappRecipient = "parent"
+  recipient: WhatsappRecipient = "parent",
+  professionalName: string | null = null
 ): string {
   const steps = consultationSteps[track];
   const index = currentStepIndex(track, status);
   const stage = status === "completed" ? "telah *selesai*" : `saat ini berada pada tahap *${steps[index]}* (tahap ${index + 1} dari ${steps.length})`;
+  // Gelar seperti "M.Psi." sudah diakhiri titik.
+  const professional = professionalName ? ` Profesional pendamping: *${professionalName}*${professionalName.endsWith(".") ? "" : "."}` : "";
   const result = depressionStatus ? ` Status hasil skrining: *${depressionClasses[depressionStatus].label}* (skrining awal, bukan diagnosis).` : "";
   return (
-    `Yth. Bapak/Ibu, kami informasikan bahwa pendampingan ${recipient === "parent" ? "ananda" : "mahasiswa"} ${patientName} di aplikasi Kalbu ${stage}.${result} ` +
+    `Yth. Bapak/Ibu, kami informasikan bahwa pendampingan ${recipient === "parent" ? "ananda" : "mahasiswa"} ${patientName} di aplikasi Kalbu ${stage}.${professional}${result} ` +
     "Pesan ini bersifat rahasia dan dikirim otomatis, mohon tidak dibalas."
   );
 }
@@ -132,8 +137,9 @@ export async function currentProfessional(patientId: number | string, status: Co
 }
 
 // Orang tua selalu; pimpinan kampus hanya untuk alur tes terpadu (punya status depresi = consent v0.4), alur lama tetap ke orang tua saja.
-// withReport: hanya pesan setelah tes yang membawa PDF ringkasan; perubahan tahap berikutnya cukup teks.
-async function enqueueWhatsapp(flow: ConsultationFlow, transaction: Transaction, withReport = false) {
+// withReport: pesan setelah tes membawa laporan hasil tes, pesan perubahan status depresi membawa laporan peninjauan perubahan itu
+// (statusChangeId); perubahan tahap cukup teks.
+async function enqueueWhatsapp(flow: ConsultationFlow, transaction: Transaction, withReport = false, statusChangeId?: number) {
   const profile = await PatientProfile.findOne({ where: { userId: flow.patientId }, attributes: ["parentWhatsapp", "faculty", "studyProgram"], transaction });
   // Akun lama tanpa nomor orang tua: alur tetap berjalan, hanya WhatsApp ke orang tua yang tidak dikirim.
   const targets: Array<{ toNumber: string; recipient: WhatsappRecipient }> = profile?.parentWhatsapp ? [{ toNumber: profile.parentWhatsapp, recipient: "parent" }] : [];
@@ -143,7 +149,7 @@ async function enqueueWhatsapp(flow: ConsultationFlow, transaction: Transaction,
   }
   if (targets.length === 0) return;
   await WhatsappOutbox.bulkCreate(
-    targets.map((target) => ({ ...target, flowId: flow.id, flowStatus: flow.status, depressionStatus: flow.depressionStatus ?? null, withReport })),
+    targets.map((target) => ({ ...target, flowId: flow.id, flowStatus: flow.status, depressionStatus: flow.depressionStatus ?? null, withReport, statusChangeId })),
     { transaction }
   );
 }
@@ -202,15 +208,10 @@ function requireNoteReport(flow: ConsultationFlow) {
   if (!flow.reportId) throw new HttpError(409, "CONSULTATION_NOTE_UNAVAILABLE", "This consultation has no questionnaire report to attach the note to");
 }
 
-// Update bersyarat pada nilai lama (tahap atau status depresi): dua aksi bersamaan tidak bisa sama-sama berhasil.
-// Setiap perubahan dikirim ulang ke WhatsApp orang tua dan pimpinan kampus.
+// Update bersyarat pada tahap lama: dua aksi bersamaan tidak bisa sama-sama berhasil.
+// Setiap perubahan tahap dikirim ulang ke WhatsApp orang tua dan pimpinan kampus.
 // Catatan wajib rujuk/selesai disimpan di transaksi yang sama sebagai catatan pendampingan (hanya terlihat profesional).
-async function transition(
-  flow: ConsultationFlow,
-  from: { status: ConsultationStatus } | { depressionStatus: DepressionStatus },
-  changes: Partial<ConsultationFlow>,
-  note?: TransitionNote
-) {
+async function transition(flow: ConsultationFlow, from: { status: ConsultationStatus }, changes: Partial<ConsultationFlow>, note?: TransitionNote) {
   const created = await sequelize.transaction(async (transaction) => {
     const [updated] = await ConsultationFlow.update(changes, { where: { id: flow.id, ...from }, transaction });
     if (updated === 0) throw new HttpError(409, "CONSULTATION_STATUS_CHANGED", "Consultation status has already changed");
@@ -338,15 +339,24 @@ export async function completeConsultation(professional: Professional, flowId: s
 // Psikolog internal, psikolog, dan psikiater yang ditugaskan meninjau dan dapat memperbarui status; dosen hanya memutuskan selesai/rujuk.
 const depressionStatusEditors = ["psychologist", "external_psychologist", "psychiatrist"];
 
-export async function updateDepressionStatus(professional: Professional, flowId: string, status: DepressionStatus) {
+// Alasan wajib disimpan bersama perubahannya; laporan peninjauan perubahan itu (tanpa skor DASS-21, Docs/06 keputusan P) dikirim ke
+// orang tua dan pimpinan kampus. Update bersyarat pada status lama, seperti transition().
+export async function updateDepressionStatus(professional: Professional, flowId: string, status: DepressionStatus, note: string) {
   if (!depressionStatusEditors.includes(professional.role)) throw new HttpError(403, "FORBIDDEN", "Your role cannot change the depression status");
   const flow = await requireFlowForProfessional(professional, flowId);
   const from = flow.depressionStatus;
   // Alur lama tidak punya status maupun consent pengiriman status ke orang tua/pimpinan kampus.
   if (!from) throw new HttpError(409, "DEPRESSION_STATUS_UNAVAILABLE", "This consultation has no depression status");
   if (from === status) return presentConsultation(flow);
-  await transition(flow, { depressionStatus: from }, { depressionStatus: status });
-  // Log perubahan: siapa, kapan (created_at), dari, dan ke status apa.
+  await sequelize.transaction(async (transaction) => {
+    const [updated] = await ConsultationFlow.update({ depressionStatus: status }, { where: { id: flow.id, depressionStatus: from }, transaction });
+    if (updated === 0) throw new HttpError(409, "CONSULTATION_STATUS_CHANGED", "Consultation status has already changed");
+    await flow.reload({ transaction });
+    const change = await DepressionStatusChange.create({ flowId: flow.id, fromStatus: from, toStatus: status, note, changedBy: Number(professional.id) }, { transaction });
+    await enqueueWhatsapp(flow, transaction, true, change.id);
+    await notifyPatient(flow, transaction);
+  });
+  // Log perubahan: siapa, kapan (created_at), dari, dan ke status apa; isi alasan tidak ditulis, sama dengan catatan pendampingan.
   await writeAudit({
     actorUserId: professional.id,
     action: "consultation.depression_status_changed",
@@ -355,4 +365,34 @@ export async function updateDepressionStatus(professional: Professional, flowId:
     metadata: { from, to: status }
   });
   return presentConsultation(flow);
+}
+
+// Perubahan status alur-alur ini, terbaru dulu; tiap perubahan punya laporan peninjauan sendiri (Riwayat tes, laporan tes, WhatsApp).
+export async function listStatusChanges(flows: Array<Pick<ConsultationFlow, "id" | "reportId">>) {
+  const reportIds = new Map(flows.map((flow) => [String(flow.id), flow.reportId ?? null]));
+  const changes = await DepressionStatusChange.findAll({
+    where: { flowId: { [Op.in]: flows.map((flow) => flow.id) } },
+    include: [{ model: User, as: "professional", attributes: ["fullName", "role"] }],
+    order: [
+      ["createdAt", "DESC"],
+      ["id", "DESC"]
+    ]
+  });
+  return changes.map((change) => {
+    const professional = (change as DepressionStatusChange & { professional?: User }).professional;
+    return {
+      id: change.id,
+      reportId: reportIds.get(String(change.flowId)) ?? null,
+      from: change.fromStatus,
+      to: change.toStatus,
+      note: change.note,
+      changedAt: change.createdAt,
+      changedBy: professional ? { fullName: professional.fullName, role: professional.role } : null
+    };
+  });
+}
+
+// Riwayat tes (profesional dan pasien): perubahan status depresi semua tes pasien.
+export async function listDepressionStatusChanges(patientId: string) {
+  return listStatusChanges(await ConsultationFlow.findAll({ where: { patientId }, attributes: ["id", "reportId"] }));
 }

@@ -8,6 +8,7 @@ import type {
   CarePatientSummary,
   ChatMessage,
   DepressionStatus,
+  DepressionStatusChange,
   Contact,
   ConversationSummary,
   FollowUpNote,
@@ -132,7 +133,7 @@ export const api = {
     );
   },
   myQuestionnaireReports(token: string) {
-    return request<{ reports: QuestionnaireReport[] }>("/questionnaires/reports", {}, token);
+    return request<{ reports: QuestionnaireReport[]; statusChanges: DepressionStatusChange[] }>("/questionnaires/reports", {}, token);
   },
   myQuestionnaireReport(token: string, reportId: string) {
     return request<{ report: QuestionnaireReport }>(`/questionnaires/reports/${encodeURIComponent(reportId)}`, {}, token);
@@ -140,7 +141,7 @@ export const api = {
   profile(token: string) {
     return request<{ user: SafeUser; profile: PatientProfileData | null }>("/profile", {}, token);
   },
-  updateProfile(token: string, payload: Partial<PatientProfileData> & { fullName?: string }) {
+  updateProfile(token: string, payload: Partial<PatientProfileData> & { fullName?: string; whatsapp?: string | null }) {
     return request<{ user: SafeUser; profile: PatientProfileData | null }>("/profile", { method: "PATCH", body: JSON.stringify(payload) }, token);
   },
   changePassword(token: string, payload: { currentPassword: string; newPassword: string }) {
@@ -278,8 +279,8 @@ export const api = {
   completeConsultation(token: string, flowId: string, note: string) {
     return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/complete`, { method: "POST", body: JSON.stringify({ note }) }, token);
   },
-  updateDepressionStatus(token: string, flowId: string, depressionStatus: DepressionStatus) {
-    return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/depression-status`, { method: "PATCH", body: JSON.stringify({ depressionStatus }) }, token);
+  updateDepressionStatus(token: string, flowId: string, depressionStatus: DepressionStatus, note: string) {
+    return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/depression-status`, { method: "PATCH", body: JSON.stringify({ depressionStatus, note }) }, token);
   },
   adminUsers(token: string) {
     return request<{ users: AdminUser[] }>("/admin/users", {}, token);

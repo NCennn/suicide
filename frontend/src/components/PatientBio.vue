@@ -4,10 +4,12 @@ import { api } from "../api";
 import { useAuthStore } from "../stores/auth";
 import type { PatientProfileData } from "../types";
 
+type Bio = { fullName: string; email: string } & Partial<PatientProfileData>;
 // patientId diisi saat dibuka profesional; tanpa itu, biodata pasien yang sedang masuk.
-const props = defineProps<{ patientId: string | null }>();
+// patient: biodata yang sudah tersedia (laporan untuk WhatsApp orang tua dan pimpinan kampus), jadi tidak dimuat ulang.
+const props = defineProps<{ patientId: string | null; patient?: Bio | null }>();
 const auth = useAuthStore();
-const patient = ref<({ fullName: string; email: string } & Partial<PatientProfileData>) | null>(null);
+const patient = ref<Bio | null>(props.patient ?? null);
 const sexLabels = { male: "Laki-laki", female: "Perempuan" };
 const rows = computed(() => {
   const p = patient.value;
@@ -23,7 +25,7 @@ const rows = computed(() => {
 });
 
 onMounted(async () => {
-  if (!auth.token) return;
+  if (props.patient || !auth.token) return;
   try {
     // shortcut: patientRecord memuat seluruh rekam pasien hanya untuk biodata; buat endpoint biodata sendiri bila terasa lambat.
     if (props.patientId) patient.value = (await api.patientRecord(auth.token, props.patientId)).patient;

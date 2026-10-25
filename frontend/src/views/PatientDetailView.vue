@@ -5,7 +5,7 @@ import { RiArrowLeftLine, RiChat3Line, RiCheckboxCircleLine, RiDownload2Line, Ri
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import { api } from "../api";
-import { alertDialog, confirmDialog, noteDialog } from "../dialog";
+import { alertDialog, noteDialog } from "../dialog";
 import { formatDateTime, modelLabel } from "../format";
 import { printReport } from "../printReport";
 import { resultRows } from "../resultRows";
@@ -133,15 +133,16 @@ function canChangeStatus(consultation: Consultation) {
 async function changeStatus(consultation: Consultation) {
   const status = newStatus.value;
   if (!auth.token || !status || status === consultation.depressionStatus) return;
-  const confirmed = await confirmDialog(
+  // Alasan wajib: dicantumkan di laporan peninjauan yang dapat dilihat pasien dan dikirim ke orang tua/wali serta pimpinan kampus.
+  const note = await noteDialog(
     `Ubah status menjadi ${reportTemplates[status].label}?`,
-    "Perubahan dicatat di log dan dikirim ulang ke orang tua/wali serta pimpinan kampus.",
+    "Tulis alasan perubahan dari peninjauan rekaman video dan transkrip. Alasan ini dicantumkan di laporan peninjauan yang dapat dilihat pasien dan dikirim ke orang tua/wali serta pimpinan kampus.",
     "Ubah status"
   );
-  if (!confirmed) return;
+  if (note === null) return;
   saving.value = true;
   try {
-    await api.updateDepressionStatus(auth.token, consultation.id, status);
+    await api.updateDepressionStatus(auth.token, consultation.id, status, note);
     newStatus.value = "";
     await load();
     alertDialog("success", "Status depresi diperbarui.");
@@ -210,7 +211,7 @@ onMounted(load);
             <option value="" disabled>Pilih status</option>
             <option v-for="key in depressionStatuses" :key="key" :value="key">{{ reportTemplates[key].label }}</option>
           </select>
-          <p id="depression-status-hint" class="field-hint">Perubahan dicatat di log dan dikirim ulang ke orang tua/wali serta pimpinan kampus.</p>
+          <p id="depression-status-hint" class="field-hint">Wajib disertai alasan. Laporan peninjauan baru (tanpa skor DASS-21) dikirim ke orang tua/wali serta pimpinan kampus.</p>
         </div>
         <button class="btn-outline" type="submit" :disabled="saving || !newStatus || newStatus === latestStatus.consultation.depressionStatus">Simpan status</button>
       </form>

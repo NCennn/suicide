@@ -48,6 +48,8 @@ export const router = createRouter({
     { path: "/hasil", component: ResultsView, meta: { requiresAuth: true, roles: ["patient"] } },
     { path: "/hasil/:id", component: ResultDetailView, meta: { requiresAuth: true, report: true, roles: ["patient"] } },
     { path: "/hasil/video/:id", component: VideoResultView, meta: { requiresAuth: true, report: true, roles: ["patient"] } },
+    // Dicetak worker WhatsApp menjadi PDF untuk orang tua dan pimpinan kampus; data disisipkan worker, jadi tanpa login (Docs/06 keputusan M).
+    { path: "/laporan/whatsapp", component: VideoResultView, props: { shared: true, embedded: true }, meta: { report: true } },
     { path: "/profil", component: ProfileView, meta: { requiresAuth: true } },
     { path: "/chat", component: ChatView, meta: { requiresAuth: true, fullscreen: true } },
     { path: "/collaboration", redirect: "/chat" },

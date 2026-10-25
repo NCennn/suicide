@@ -30,7 +30,7 @@ const input = { status: "periodic_monitoring" as const, note: "Catatan uji" };
 beforeEach(() => {
   vi.clearAllMocks();
   // Bawaan: pasien 1 sudah dirujuk dosen ke psikolog.
-  flowFindAll.mockResolvedValue([{ patientId: 1 }]);
+  flowFindAll.mockResolvedValue([{ patientId: 1, status: "with_psychologist", recommendedAt: new Date() }]);
 });
 
 describe("care access control", () => {
@@ -91,30 +91,47 @@ describe("care access control", () => {
 
   it("hides an assigned patient from a psychologist until a lecturer refers them", async () => {
     assignmentFindOne.mockResolvedValue({ id: 3 });
-    flowFindAll.mockResolvedValue([]);
+    flowFindAll.mockResolvedValue([{ patientId: 1, status: "with_lecturer" }]);
     await expect(getPatientRecord(psychologist, "1")).rejects.toMatchObject({ status: 404, code: "PATIENT_NOT_FOUND" });
-    expect(flowFindAll.mock.calls[0][0].where).toHaveProperty("recommendedAt");
   });
 
   it("requires an internal psychologist referral before a psychologist sees the patient", async () => {
     assignmentFindOne.mockResolvedValue({ id: 3 });
-    flowFindAll.mockResolvedValue([]);
+    // Bawaan beforeEach: baru dirujuk ke psikolog internal.
     await expect(getPatientRecord({ id: "13", role: "external_psychologist" }, "1")).rejects.toMatchObject({ status: 404 });
-    expect(flowFindAll.mock.calls[0][0].where).toHaveProperty("externalPsychologistRecommendedAt");
   });
 
   it("requires a psychologist referral before a psychiatrist sees the patient", async () => {
     assignmentFindOne.mockResolvedValue({ id: 3 });
-    flowFindAll.mockResolvedValue([]);
+    flowFindAll.mockResolvedValue([{ patientId: 1, status: "with_external_psychologist", recommendedAt: new Date(), externalPsychologistRecommendedAt: new Date() }]);
     await expect(getPatientReport({ id: "11", role: "psychiatrist" }, "1", "7")).rejects.toMatchObject({ status: 404 });
-    expect(flowFindAll.mock.calls[0][0].where).toHaveProperty("psychiatristRecommendedAt");
   });
 
   it("lets a lecturer see an assigned patient before any referral", async () => {
     assignmentFindOne.mockResolvedValue({ id: 3 });
     getReportForPatient.mockResolvedValue({ id: 7 });
+    flowFindAll.mockResolvedValue([]);
     await expect(getPatientReport({ id: "12", role: "lecturer" }, "1", "7")).resolves.toEqual({ id: 7 });
-    expect(flowFindAll).not.toHaveBeenCalled();
+  });
+
+  it("lets earlier-stage professionals follow the patient only until the case is closed", async () => {
+    assignmentFindOne.mockResolvedValue({ id: 3 });
+    getReportForPatient.mockResolvedValue({ id: 7 });
+    const lecturer = { id: "12", role: "lecturer" };
+    // Dirujuk dosen ke psikolog internal: dosen tetap melihat progresnya.
+    await expect(getPatientReport(lecturer, "1", "7")).resolves.toEqual({ id: 7 });
+
+    // Psikolog internal menutup kasus: hanya dia yang masih melihat pasien.
+    flowFindAll.mockResolvedValue([{ patientId: 1, status: "completed", completedBy: 10, recommendedAt: new Date() }]);
+    await expect(getPatientReport(lecturer, "1", "7")).rejects.toMatchObject({ status: 404, code: "PATIENT_NOT_FOUND" });
+    await expect(getPatientReport(psychologist, "1", "7")).resolves.toEqual({ id: 7 });
+
+    // Tes baru membuka kasus baru: dosen kembali melihat pasien.
+    flowFindAll.mockResolvedValue([
+      { patientId: 1, status: "with_lecturer" },
+      { patientId: 1, status: "completed", completedBy: 10, recommendedAt: new Date() }
+    ]);
+    await expect(getPatientReport(lecturer, "1", "7")).resolves.toEqual({ id: 7 });
   });
 
   it("leaves unreferred patients out of a psychologist's patient list", async () => {
@@ -133,7 +150,7 @@ describe("care access control", () => {
     ]);
     // Urutan terbaru dulu, seperti order createdAt DESC di query.
     flowFindAll.mockResolvedValue([
-      { patientId: 1, status: "completed", depressionStatus: "ringan" },
+      { patientId: 1, status: "completed", completedBy: 12, depressionStatus: "ringan" },
       { patientId: 1, status: "with_lecturer", depressionStatus: "sedang_berat" }
     ]);
     const patients = await listMyPatients({ id: "12", role: "lecturer" });

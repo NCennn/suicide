@@ -3,31 +3,15 @@ import { HttpError } from "../errors/httpError.js";
 import { Assignment, ConsultationFlow, FollowUpNote, PatientProfile, QuestionnaireReport, User, VideoSession } from "../models/index.js";
 import type { FollowUpInput } from "../validators/careValidators.js";
 import { writeAudit } from "./auditService.js";
+import { visiblePatientIds } from "./collaborationService.js";
+import { listDepressionStatusChanges } from "./consultationFlowService.js";
 import { getQuestionnaireReportForPatient, listQuestionnaireReportsForPatient } from "./questionnaireService.js";
 import { getVideoSessionForPatient, listVideoReportsForPatient, videoMediaFile } from "./videoService.js";
 
 type Professional = { id: string; role: string };
 
-// Psikolog internal, psikolog, dan psikiater baru melihat pasien setelah dirujuk ke tahapnya
-// (dosen -> psikolog internal -> psikolog -> psikiater), walaupun penugasannya sudah ada lebih dulu (ditugaskan admin atau penugasan otomatis lama).
-const referralField = {
-  psychologist: "recommendedAt",
-  external_psychologist: "externalPsychologistRecommendedAt",
-  psychiatrist: "psychiatristRecommendedAt"
-} as const;
-
-async function visiblePatientIds(professional: Professional, patientIds: string[]) {
-  const field = referralField[professional.role as keyof typeof referralField];
-  if (!field || patientIds.length === 0) return patientIds;
-  const flows = await ConsultationFlow.findAll({
-    where: { patientId: { [Op.in]: patientIds.map(Number) }, [field]: { [Op.ne]: null } },
-    attributes: ["patientId"]
-  });
-  const referred = new Set(flows.map((flow) => String(flow.patientId)));
-  return patientIds.filter((id) => referred.has(id));
-}
-
-// Profesional hanya mengakses pasien dengan penugasan aktif (dan rujukan, untuk psikolog/psikiater); selain itu disamarkan sebagai 404.
+// Profesional hanya mengakses pasien dengan penugasan aktif yang lolos visiblePatientIds (rujukan; kasus yang sudah ditutup
+// hanya untuk profesional yang menutupnya); selain itu disamarkan sebagai 404.
 async function requireActiveAssignment(professional: Professional, patientId: string) {
   const assignment = await Assignment.findOne({ where: { professionalId: professional.id, patientId, status: "active" } });
   if (!assignment || (await visiblePatientIds(professional, [patientId])).length === 0) {
@@ -99,7 +83,7 @@ export async function listMyPatients(professional: Professional) {
 
 export async function getPatientRecord(professional: Professional, patientId: string) {
   await requireActiveAssignment(professional, patientId);
-  const [patient, profile, reports, videos, notes] = await Promise.all([
+  const [patient, profile, reports, videos, notes, statusChanges] = await Promise.all([
     User.findByPk(patientId, { attributes: ["id", "fullName", "email"] }),
     PatientProfile.findOne({ where: { userId: patientId } }),
     listQuestionnaireReportsForPatient(patientId),
@@ -108,7 +92,8 @@ export async function getPatientRecord(professional: Professional, patientId: st
       where: { patientId },
       include: [{ model: User, as: "author", attributes: ["id", "fullName", "role"] }],
       order: [["createdAt", "DESC"]]
-    })
+    }),
+    listDepressionStatusChanges(patientId)
   ]);
   if (!patient) throw new HttpError(404, "PATIENT_NOT_FOUND", "Patient not found");
   await writeAudit({ actorUserId: professional.id, action: "care.patient_record.read", targetType: "user", targetId: patientId });
@@ -125,7 +110,8 @@ export async function getPatientRecord(professional: Professional, patientId: st
     },
     reports,
     videos,
-    followUps: notes.map((note) => presentNote(note as FollowUpNote & { author?: User }))
+    followUps: notes.map((note) => presentNote(note as FollowUpNote & { author?: User })),
+    statusChanges
   };
 }
 

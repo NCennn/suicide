@@ -9,6 +9,8 @@ export type ProfileInput = {
   sex?: "male" | "female" | null;
   phone?: string | null;
   parentWhatsapp?: string;
+  // Hanya profesional: nomor notifikasi WhatsApp; null = berhenti menerima.
+  whatsapp?: string | null;
 };
 
 export type PasswordChangeInput = {
@@ -72,6 +74,8 @@ export function validateProfileInput(body: unknown): ProfileInput {
   }
   // Nomor orang tua wajib bagi pasien: boleh diganti, tidak boleh dikosongkan.
   if (record.parentWhatsapp !== undefined) input.parentWhatsapp = parseWhatsappNumber(record.parentWhatsapp, "parentWhatsapp");
+  // Nomor profesional boleh dikosongkan (berhenti menerima notifikasi WhatsApp).
+  if (record.whatsapp !== undefined) input.whatsapp = record.whatsapp === null || record.whatsapp === "" ? null : parseWhatsappNumber(record.whatsapp, "whatsapp");
   return input;
 }
 

@@ -11,14 +11,19 @@ import { HttpError } from "../errors/httpError.js";
 import { env } from "../config/env.js";
 import { Consent, ConsultationFlow, PatientProfile, VideoSession } from "../models/index.js";
 import { writeAudit } from "./auditService.js";
-import { currentProfessional, listFlowsBySource, presentConsultation } from "./consultationFlowService.js";
+import { currentProfessional, listFlowsBySource, listStatusChanges, presentConsultation } from "./consultationFlowService.js";
 import { uploadLimiter, writePrivateMedia } from "./mediaStorage.js";
 import type { RecordedVideoInput } from "../validators/videoValidators.js";
 
 // v0.2: persetujuan mencakup transkrip suara (on-device, atau layanan cloud browser bila tidak tersedia).
 // v0.3: rekaman dapat diputar oleh profesional yang ditugaskan kepada pasien.
 // v0.4: rekaman = tahap 1 tes terpadu; status hasil tes dikirim ke WhatsApp orang tua/wali dan pimpinan kampus.
-const videoConsentPolicy = "kalbu-video-consent-v0.4";
+// v0.5: yang dikirim adalah laporan hasil tes yang sama dengan di aplikasi, tanpa indikator video, rekaman, dan transkrip.
+// v0.6: setelah status diperbarui profesional, yang dikirim adalah laporan peninjauan berisi status baru dan alasan perubahan
+// (tanpa skor DASS-21, indikator video, rekaman, dan transkrip).
+const videoConsentPolicy = "kalbu-video-consent-v0.6";
+// Consent yang mencakup laporan hasil tes lengkap ke orang tua/pimpinan; tambahkan versi berikutnya selama tetap mencakupnya.
+export const fullReportConsentPolicies = ["kalbu-video-consent-v0.5", "kalbu-video-consent-v0.6"];
 
 export async function grantVideoConsent(userId: string) {
   const consent = await Consent.create({
@@ -244,6 +249,8 @@ export async function getVideoSessionForPatient(patientId: string, sessionId: st
     hasMedia: s.storageKey !== null,
     // Laporan lengkap juga menyebut profesional yang perlu dihubungi di tahap saat ini.
     consultation: flow ? { ...presentConsultation(flow), professional: await currentProfessional(flow.patientId, flow.status) } : null,
+    // Perubahan status oleh profesional, terbaru dulu; laporan dibuka sebagai laporan peninjauan (Docs/06 keputusan P).
+    statusChanges: flow ? await listStatusChanges([flow]) : [],
     // Laporan DASS-21 dari tes yang sama, ditautkan dari laporan video.
     reportId: flow?.reportId ?? null
   };

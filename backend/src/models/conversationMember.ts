@@ -8,6 +8,8 @@ export class ConversationMember extends Model<InferAttributes<ConversationMember
   declare conversationId: string;
   declare userId: string;
   declare joinedAt: CreationOptional<Date>;
+  // Terakhir membuka percakapan (GET pesan terbaru); null = belum pernah, dihitung sejak joinedAt.
+  declare lastReadAt: CreationOptional<Date | null>;
 }
 
 ConversationMember.init(
@@ -15,7 +17,8 @@ ConversationMember.init(
     id: { type: DataTypes.INTEGER.UNSIGNED, autoIncrement: true, primaryKey: true },
     conversationId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, field: "conversation_id" },
     userId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, field: "user_id" },
-    joinedAt: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW, field: "joined_at" }
+    joinedAt: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW, field: "joined_at" },
+    lastReadAt: { type: DataTypes.DATE, allowNull: true, field: "last_read_at" }
   },
   { sequelize, tableName: "conversation_members", underscored: true, timestamps: false }
 );

@@ -10,6 +10,8 @@ export class User extends Model<InferAttributes<User>, InferCreationAttributes<U
   declare email: string;
   declare passwordHash: string;
   declare fullName: string;
+  // Hanya profesional: tujuan notifikasi WhatsApp (pasien baru, pesan belum dibaca); null = tidak dikirim.
+  declare whatsapp: CreationOptional<string | null>;
   declare role: Role;
   declare status: CreationOptional<UserStatus>;
   declare createdAt: CreationOptional<Date>;
@@ -36,6 +38,10 @@ User.init(
       type: DataTypes.STRING(120),
       allowNull: false,
       field: "full_name"
+    },
+    whatsapp: {
+      type: DataTypes.STRING(20),
+      allowNull: true
     },
     role: {
       type: DataTypes.ENUM(...roles),

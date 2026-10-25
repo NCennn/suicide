@@ -9,10 +9,12 @@ import { useAuthStore } from "../stores/auth";
 
 const auth = useAuthStore();
 const isPatient = ref(false);
+// Profesional (bukan pasien/admin) dapat menerima notifikasi WhatsApp.
+const isProfessional = ref(false);
 const loading = ref(true);
 const loadError = ref<string | null>(null);
 
-const form = reactive({ fullName: "", studentId: "", university: "", faculty: "", studyProgram: "", sex: "" as "" | "male" | "female", phone: "", parentWhatsapp: "" });
+const form = reactive({ fullName: "", studentId: "", university: "", faculty: "", studyProgram: "", sex: "" as "" | "male" | "female", phone: "", parentWhatsapp: "", whatsapp: "" });
 const saving = ref(false);
 
 const passwords = reactive({ currentPassword: "", newPassword: "", confirm: "" });
@@ -23,8 +25,10 @@ onMounted(async () => {
   try {
     const result = await api.profile(auth.token);
     isPatient.value = result.user.role === "patient";
+    isProfessional.value = !isPatient.value && result.user.role !== "admin";
     Object.assign(form, {
       fullName: result.user.fullName,
+      whatsapp: result.user.whatsapp ?? "",
       studentId: result.profile?.studentId ?? "",
       university: result.profile?.university ?? "",
       faculty: result.profile?.faculty ?? "",
@@ -55,9 +59,13 @@ async function saveProfile() {
           phone: form.phone,
           parentWhatsapp: form.parentWhatsapp
         }
-      : { fullName: form.fullName };
+      : isProfessional.value
+        ? { fullName: form.fullName, whatsapp: form.whatsapp }
+        : { fullName: form.fullName };
     const result = await api.updateProfile(auth.token, payload);
     if (auth.user) auth.user.fullName = result.user.fullName;
+    // Tampilkan nomor yang sudah dinormalisasi server (628…).
+    form.whatsapp = result.user.whatsapp ?? "";
     alertDialog("success", "Profil tersimpan.");
   } catch (caught) {
     alertDialog("error", caught instanceof Error ? caught.message : "Profil gagal disimpan.");
@@ -152,6 +160,24 @@ async function changePassword() {
             </p>
           </div>
         </template>
+        <div v-if="isProfessional" class="field">
+          <label for="profile-wa" class="field-label">No. WhatsApp</label>
+          <input
+            id="profile-wa"
+            v-model="form.whatsapp"
+            class="input"
+            type="tel"
+            inputmode="tel"
+            maxlength="20"
+            placeholder="08xxxxxxxxxx"
+            autocomplete="tel"
+            aria-describedby="profile-wa-hint"
+          />
+          <p id="profile-wa-hint" class="field-hint">
+            Untuk notifikasi WhatsApp saat Anda mendapat pasien baru dan saat ada pesan chat yang belum dibaca lebih dari 1 jam. Kosongkan untuk berhenti
+            menerima.
+          </p>
+        </div>
         <button class="btn-primary" type="submit" :disabled="saving">{{ saving ? "Menyimpan…" : "Simpan profil" }}</button>
       </form>
 

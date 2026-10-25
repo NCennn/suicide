@@ -1,6 +1,6 @@
 // Template laporan hasil tes per kelas: kelas DASS-21 sama dengan label model multiclass (kalbu-dataset/models/kalbu_multiclass.joblib).
 // DRAFT: teks ini belum ditinjau psikolog; perbarui versi setiap kali isi berubah.
-export const videoReportTemplateVersion = "kalbu-video-report-draft-v1";
+export const videoReportTemplateVersion = "kalbu-video-report-draft-v2";
 
 export type ReportTemplate = {
   label: string;
@@ -60,8 +60,8 @@ export const reportTemplates: Record<string, ReportTemplate> = {
       "Perhatikan bila kuliah, hubungan, atau kesehatan fisik mulai terganggu."
     ],
     recommendations: [
-      "Hubungi dosen pendamping melalui chat; dosen dapat meneruskan ke psikolog bila diperlukan.",
-      "Jadwalkan konsultasi dengan psikolog atau layanan konseling kampus.",
+      "Konsultasikan hasil ini dengan dosen pendamping terlebih dahulu melalui chat.",
+      "Bila diperlukan, dosen akan merujukmu ke psikolog internal; konsultasi dengan psikolog internal dimulai setelah rujukan itu.",
       "Beri tahu orang terdekat yang kamu percaya; kamu tidak perlu menghadapi ini sendirian."
     ],
     urgent: false

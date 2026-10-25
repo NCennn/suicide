@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Lembar dokumen laporan: kop, isi, dan kaki. Di layar berupa kertas di atas latar abu; saat dicetak menjadi halaman A4 (@page report).
-defineProps<{ titleId: string; title: string; subtitle: string; meta: Array<{ label: string; value: string }> }>();
+// shared: laporan yang dikirim ke orang tua/wali dan pimpinan kampus lewat WhatsApp.
+defineProps<{ titleId: string; title: string; subtitle: string; meta: Array<{ label: string; value: string }>; shared?: boolean }>();
 </script>
 
 <template>
@@ -34,7 +35,10 @@ defineProps<{ titleId: string; title: string; subtitle: string; meta: Array<{ la
     <slot />
 
     <footer class="mt-10 space-y-1 border-t border-neutral-200 pt-4 text-body-sm text-neutral-500">
-      <p>Dokumen ini dibuat otomatis oleh Cemilan Kalbu dan bersifat rahasia: hanya untuk pasien dan tenaga pendamping yang ditugaskan.</p>
+      <p>
+        Dokumen ini dibuat otomatis oleh Cemilan Kalbu dan bersifat rahasia:
+        {{ shared ? "dikirim kepada orang tua/wali dan pimpinan kampus atas persetujuan pasien." : "hanya untuk pasien dan tenaga pendamping yang ditugaskan." }}
+      </p>
       <slot name="footer" />
     </footer>
   </article>

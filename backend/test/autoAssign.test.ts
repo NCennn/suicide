@@ -5,20 +5,24 @@ const assignmentCount = vi.fn();
 const assignmentFindOne = vi.fn();
 const userFindAll = vi.fn();
 const userFindByPk = vi.fn();
+const flowFindAll = vi.fn();
 const transaction = vi.fn();
+const outboxCreate = vi.fn();
 
 vi.mock("../src/models/index.js", () => ({
-  Assignment: { findAll: assignmentFindAll, count: assignmentCount, findOne: assignmentFindOne },
-  Conversation: {},
-  ConversationMember: {},
+  Assignment: { findAll: assignmentFindAll, count: assignmentCount, findOne: assignmentFindOne, create: vi.fn(async () => ({ id: 1 })) },
+  ConsultationFlow: { findAll: flowFindAll },
+  Conversation: { create: vi.fn(async () => ({ id: 9 })) },
+  ConversationMember: { findAll: vi.fn(async () => []), bulkCreate: vi.fn() },
   Message: {},
-  Notification: {},
+  Notification: { bulkCreate: vi.fn() },
   User: { findAll: userFindAll, findByPk: userFindByPk },
+  WhatsappOutbox: { create: outboxCreate },
   sequelize: { transaction }
 }));
 vi.mock("../src/services/auditService.js", () => ({ writeAudit: vi.fn() }));
 
-const { autoAssignByRole } = await import("../src/services/collaborationService.js");
+const { autoAssignByRole, createAssignment } = await import("../src/services/collaborationService.js");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -49,5 +53,39 @@ describe("autoAssignByRole", () => {
     userFindAll.mockResolvedValue([]);
     await expect(autoAssignByRole("1", "lecturer", "test")).resolves.toBeNull();
     expect(transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe("admin assignments", () => {
+  it("does not let an admin assign a psychologist before the lecturer's referral", async () => {
+    flowFindAll.mockResolvedValue([{ patientId: 1, status: "with_lecturer", recommendedAt: null }]);
+    await expect(createAssignment("99", "1", "10")).rejects.toMatchObject({ status: 409, code: "PATIENT_NOT_REFERRED" });
+    expect(transaction).not.toHaveBeenCalled();
+
+    flowFindAll.mockResolvedValue([{ patientId: 1, status: "with_psychologist", recommendedAt: new Date() }]);
+    await expect(createAssignment("99", "1", "10")).resolves.toMatchObject({ conversationId: "9" });
+  });
+
+  it("queues a WhatsApp notice without patient data only when the professional has a number", async () => {
+    transaction.mockImplementation((callback: (transaction: object) => unknown) => callback({}));
+    flowFindAll.mockResolvedValue([]);
+    userFindByPk.mockImplementation(async (id: string) =>
+      String(id) === "1" ? { id: 1, role: "patient", status: "active" } : { id: Number(id), role: "lecturer", status: "active", whatsapp: String(id) === "20" ? "6281400000000" : null }
+    );
+    await createAssignment(null, "1", "20");
+    expect(outboxCreate).toHaveBeenCalledWith(
+      { toNumber: "6281400000000", recipient: "professional", kind: "new_patient", userId: 20, conversationId: 9 },
+      { transaction: {} }
+    );
+
+    outboxCreate.mockClear();
+    await createAssignment(null, "1", "21");
+    expect(outboxCreate).not.toHaveBeenCalled();
+  });
+
+  it("still lets an admin assign a lecturer at any time", async () => {
+    userFindByPk.mockImplementation(async (id: string) => ({ id: Number(id), role: String(id) === "1" ? "patient" : "lecturer", status: "active" }));
+    flowFindAll.mockResolvedValue([]);
+    await expect(createAssignment("99", "1", "20")).resolves.toMatchObject({ conversationId: "9" });
   });
 });

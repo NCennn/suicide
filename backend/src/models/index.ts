@@ -12,6 +12,7 @@ export {
   type ConsultationTrack,
   type DepressionStatus
 } from "./consultationFlow.js";
+export { DepressionStatusChange } from "./depressionStatusChange.js";
 export { FollowUpNote, followUpStatuses, type FollowUpStatus } from "./followUpNote.js";
 export { Conversation } from "./conversation.js";
 export { ConversationMember } from "./conversationMember.js";
@@ -24,5 +25,5 @@ export { QuestionnaireReport } from "./questionnaireReport.js";
 export { QuestionnaireSession } from "./questionnaireSession.js";
 export { QuestionnaireVersion } from "./questionnaireVersion.js";
 export { VideoSession } from "./videoSession.js";
-export { WhatsappOutbox, type WhatsappRecipient } from "./whatsappOutbox.js";
+export { WhatsappOutbox, type WhatsappOutboxKind, type WhatsappRecipient } from "./whatsappOutbox.js";
 export { User, roles, type Role } from "./user.js";

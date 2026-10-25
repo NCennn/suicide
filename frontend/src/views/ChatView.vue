@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
-import { RiArrowLeftLine, RiChat3Line, RiRefreshLine, RiSearchLine, RiSendPlane2Line } from "@remixicon/vue";
+import { RiArrowDownSLine, RiArrowLeftLine, RiChat3Line, RiRefreshLine, RiSearchLine, RiSendPlane2Line } from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import AppBottomNav from "../components/AppBottomNav.vue";
@@ -9,6 +9,7 @@ import MediaNotePlayer from "../components/MediaNotePlayer.vue";
 import MediaNoteRecorder from "../components/MediaNoteRecorder.vue";
 import StatusBadge from "../components/StatusBadge.vue";
 import { api } from "../api";
+import { contactGroups } from "../contactGroups";
 import { formatDateTime } from "../format";
 import { roleNames } from "../roleLabels";
 import { useAuthStore } from "../stores/auth";
@@ -37,11 +38,17 @@ const selectedId = computed(() => (typeof route.query.c === "string" ? route.que
 const selected = computed(() => conversations.value.find((conversation) => String(conversation.id) === selectedId.value) ?? null);
 const counterpart = computed(() => selected.value?.participants[0] ?? null);
 const contactHint = computed(() =>
-  auth.user?.role === "patient" ? "Semua dosen dan psikolog yang tersedia." : "Pasien yang ditugaskan kepadamu."
+  auth.user?.role === "patient"
+    ? "Semua dosen yang tersedia. Psikolog internal, psikolog, dan psikiater muncul setelah kamu dirujuk."
+    : "Kontak dikelompokkan per pasien. Buka grup untuk melihat pasien itu dan rekan yang mendampinginya selama konsultasinya belum selesai."
 );
 const noteLabels: Record<MediaNoteKind, string> = { voice: "Voice note", video: "Video note" };
 
 const isProfessional = computed(() => ["lecturer", "psychologist", "external_psychologist", "psychiatrist"].includes(auth.user?.role ?? ""));
+// Profesional: kontak per pasien, disaring di sini; pasien: satu daftar tanpa grup, disaring server.
+const groups = computed(() =>
+  isProfessional.value ? contactGroups(contacts.value, search.value) : [{ id: "all", fullName: null, contacts: contacts.value }]
+);
 // Profesional: status pasien dari daftar "Pasien saya" (/care/patients), yang mengikuti penugasan dan aturan rujukan.
 const patients = ref(new Map<string, CarePatientSummary>());
 // Id lawan bicara yang sedang dalam proses konsultasi: bagi profesional, pasien yang belum selesai (sama dengan tab "Dalam proses");
@@ -88,7 +95,8 @@ async function loadList() {
     const term = search.value.trim();
     const [history, people] = await Promise.all([
       api.conversations(auth.token, term),
-      canStartChats.value ? api.contacts(auth.token, term) : Promise.resolve({ contacts: [] })
+      // Kontak profesional diambil utuh agar pencarian nama pasien menampilkan seluruh grupnya (contactGroups).
+      canStartChats.value ? api.contacts(auth.token, isProfessional.value ? "" : term) : Promise.resolve({ contacts: [] })
     ]);
     conversations.value = history.conversations;
     contacts.value = people.contacts;
@@ -282,30 +290,45 @@ onBeforeUnmount(() => {
 
       <div v-else class="flex-1 overflow-y-auto">
         <p class="px-4 pt-3 text-body-sm text-neutral-500">{{ contactHint }}</p>
-        <ul class="mt-2 divide-y divide-neutral-100">
-          <!-- `!` karena warna divide-y pada ul menimpa warna border li setelah baris pertama. -->
-          <li
-            v-for="contact in contacts"
-            :key="contact.id"
-            class="flex items-center gap-3 border-l-4 px-4 py-3"
-            :class="inConsultation.has(String(contact.id)) ? '!border-l-primary' : '!border-l-transparent'"
-          >
-            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-neutral-light text-title-sm text-neutral-700" aria-hidden="true">{{ contact.fullName.charAt(0) }}</span>
-            <span class="min-w-0 flex-1">
-              <span class="block truncate text-title-sm text-neutral-950">{{ contact.fullName }}</span>
-              <span class="flex flex-wrap items-center gap-1.5 text-body-sm text-neutral-500">
-                {{ roleNames[contact.role] }}
-                <StatusBadge v-for="badge in badges(contact.id)" :key="badge.label" :tone="badge.tone">{{ badge.label }}</StatusBadge>
+        <!-- Profesional: satu grup per pasien (dibuka untuk melihat pasien dan rekan yang mendampinginya); pasien: satu daftar tanpa grup. -->
+        <div class="mt-2 divide-y divide-neutral-100">
+          <component :is="group.fullName ? 'details' : 'div'" v-for="group in groups" :key="group.id" class="group">
+            <summary
+              v-if="group.fullName"
+              class="flex cursor-pointer list-none items-center gap-3 px-4 py-3 transition-colors hover:bg-neutral-light focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden"
+            >
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-title-sm text-neutral-950">{{ group.fullName }}</span>
+                <span class="text-body-sm text-neutral-500">{{ group.contacts.length }} kontak</span>
               </span>
-            </span>
-            <button type="button" class="btn-outline btn-sm" :aria-label="`Chat dengan ${contact.fullName}`" @click="startWith(contact)">
-              <RiChat3Line aria-hidden="true" />Chat
-            </button>
-          </li>
-          <li v-if="contacts.length === 0" class="p-6 text-center text-body-md text-neutral-600">
-            {{ search ? "Tidak ada kontak dengan nama itu." : "Belum ada kontak yang tersedia." }}
-          </li>
-        </ul>
+              <RiArrowDownSLine class="h-5 w-5 shrink-0 text-neutral-500 transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <ul class="divide-y divide-neutral-100" :class="{ 'border-t border-neutral-100 bg-neutral-light/50': group.fullName }">
+              <!-- `!` karena warna divide-y pada ul menimpa warna border li setelah baris pertama. -->
+              <li
+                v-for="contact in group.contacts"
+                :key="contact.id"
+                class="flex items-center gap-3 border-l-4 px-4 py-3"
+                :class="inConsultation.has(String(contact.id)) ? '!border-l-primary' : '!border-l-transparent'"
+              >
+                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-neutral-light text-title-sm text-neutral-700" aria-hidden="true">{{ contact.fullName.charAt(0) }}</span>
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-title-sm text-neutral-950">{{ contact.fullName }}</span>
+                  <span class="flex flex-wrap items-center gap-1.5 text-body-sm text-neutral-500">
+                    {{ roleNames[contact.role] }}
+                    <StatusBadge v-for="badge in badges(contact.id)" :key="badge.label" :tone="badge.tone">{{ badge.label }}</StatusBadge>
+                  </span>
+                </span>
+                <button type="button" class="btn-outline btn-sm" :aria-label="`Chat dengan ${contact.fullName}`" @click="startWith(contact)">
+                  <RiChat3Line aria-hidden="true" />Chat
+                </button>
+              </li>
+            </ul>
+          </component>
+        </div>
+        <p v-if="groups.every((group) => group.contacts.length === 0)" class="p-6 text-center text-body-md text-neutral-600">
+          {{ search ? "Tidak ada kontak dengan nama itu." : "Belum ada kontak yang tersedia." }}
+        </p>
       </div>
     </aside>
 

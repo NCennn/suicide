@@ -19,6 +19,13 @@ describe("profile validators", () => {
     expect(() => validateProfileInput({ phone: "call me" })).toThrow(HttpError);
   });
 
+  it("normalizes a professional's WhatsApp number and allows clearing it", () => {
+    expect(validateProfileInput({ whatsapp: "0812-3456-7890" })).toEqual({ whatsapp: "6281234567890" });
+    expect(validateProfileInput({ whatsapp: "" })).toEqual({ whatsapp: null });
+    expect(validateProfileInput({ whatsapp: null })).toEqual({ whatsapp: null });
+    expect(() => validateProfileInput({ whatsapp: "call me" })).toThrow(HttpError);
+  });
+
   it("requires a different new password of at least 12 characters", () => {
     expect(() => validatePasswordChange({ currentPassword: "a", newPassword: "short" })).toThrow(HttpError);
     expect(() => validatePasswordChange({ currentPassword: "same-password-1", newPassword: "same-password-1" })).toThrow(HttpError);

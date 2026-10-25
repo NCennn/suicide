@@ -6,6 +6,7 @@ const userFindAll = vi.fn();
 const assignmentCount = vi.fn();
 const assignmentFindAll = vi.fn();
 const flowFindOne = vi.fn();
+const flowFindAll = vi.fn();
 const memberFindAll = vi.fn();
 const memberFindOne = vi.fn();
 const messageFindOne = vi.fn();
@@ -14,7 +15,7 @@ const transaction = vi.fn();
 
 vi.mock("../src/models/index.js", () => ({
   Assignment: { count: assignmentCount, findAll: assignmentFindAll },
-  ConsultationFlow: { findOne: flowFindOne },
+  ConsultationFlow: { findOne: flowFindOne, findAll: flowFindAll },
   Conversation: {},
   ConversationMember: { findAll: memberFindAll, findOne: memberFindOne, count: vi.fn() },
   Message: { findOne: messageFindOne, findAll: messageFindAll },
@@ -82,6 +83,56 @@ describe("contacts in consultation", () => {
   });
 });
 
+describe("care team contacts", () => {
+  const psychologist = { id: "10", role: "psychologist" };
+  const openCase = [{ patientId: 1, status: "with_psychologist", recommendedAt: new Date() }];
+  const closedCase = [{ patientId: 1, status: "completed", completedBy: 10, recommendedAt: new Date() }];
+  // Penugasan aktif psikolog internal ini ke pasien 1, lalu penugasan aktif profesional lain ke pasien yang sama.
+  function assigned(colleagues: Array<{ id: number; fullName: string; role: string }>) {
+    assignmentFindAll.mockImplementation(async ({ where }) =>
+      where.professionalId === psychologist.id ? [{ patientId: 1 }] : colleagues.map((professional) => ({ patientId: 1, professional, patient: { id: 1, fullName: "Budi" } }))
+    );
+  }
+
+  beforeEach(() => {
+    userFindAll.mockResolvedValue([{ id: 1, fullName: "Budi", role: "patient" }]);
+  });
+
+  it("lists colleagues on the same open case with the shared patient, but not ones not yet referred", async () => {
+    assigned([
+      { id: 20, fullName: "Dosen Pendamping", role: "lecturer" },
+      { id: 40, fullName: "Psikiater Belum Dirujuk", role: "psychiatrist" }
+    ]);
+    flowFindAll.mockResolvedValue(openCase);
+    const contacts = await listContacts(psychologist);
+    expect(contacts.map((contact) => [contact.fullName, contact.patients?.map((patient) => patient.fullName)])).toEqual([
+      ["Budi", undefined],
+      ["Dosen Pendamping", ["Budi"]]
+    ]);
+  });
+
+  it("drops colleagues once the case is closed", async () => {
+    assigned([{ id: 20, fullName: "Dosen Pendamping", role: "lecturer" }]);
+    flowFindAll.mockResolvedValue(closedCase);
+    expect((await listContacts(psychologist)).map((contact) => contact.fullName)).toEqual(["Budi"]);
+  });
+
+  it("lets a professional start a chat only with a colleague on the same open case", async () => {
+    assigned([{ id: 20, fullName: "Dosen Pendamping", role: "lecturer" }]);
+    userFindByPk.mockResolvedValue({ id: 20, role: "lecturer", status: "active" });
+    flowFindAll.mockResolvedValue(openCase);
+    await expect(startConversation(psychologist, "20")).resolves.toEqual({ conversationId: "50", created: true });
+
+    transaction.mockClear();
+    flowFindAll.mockResolvedValue(closedCase);
+    await expect(startConversation(psychologist, "20")).rejects.toMatchObject({ status: 404 });
+    userFindByPk.mockResolvedValue({ id: 21, role: "lecturer", status: "active" });
+    flowFindAll.mockResolvedValue(openCase);
+    await expect(startConversation(psychologist, "21")).rejects.toMatchObject({ status: 404 });
+    expect(transaction).not.toHaveBeenCalled();
+  });
+});
+
 describe("voice and video notes", () => {
   it("only lets conversation members send or play notes", async () => {
     memberFindOne.mockResolvedValue(null);
@@ -104,7 +155,13 @@ describe("voice and video notes", () => {
     messageFindAll.mockResolvedValue([
       { id: 9, conversationId: 50, senderId: 1, body: "", clientMessageId: null, mediaKind: "voice", mediaMime: "audio/webm", mediaKey: "chat/50/x.media", createdAt: new Date() }
     ]);
+    const update = vi.fn();
+    memberFindOne.mockResolvedValue({ id: 1, update });
     const [message] = await listMessages("1", "50");
+    // Membuka pesan terbaru menandai percakapan sudah dibaca; memuat riwayat lama tidak.
+    expect(update).toHaveBeenCalledWith({ lastReadAt: expect.any(Date) });
+    await listMessages("1", "50", "2026-10-24T00:00:00.000Z");
+    expect(update).toHaveBeenCalledTimes(1);
     expect(message).toMatchObject({ id: 9, mediaKind: "voice", mediaMime: "audio/webm" });
     expect(message).not.toHaveProperty("mediaKey");
   });

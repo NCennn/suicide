@@ -67,6 +67,7 @@ export async function completeConsultationController(req: Request, res: Response
 }
 
 export async function updateDepressionStatusController(req: Request, res: Response) {
-  const consultation = await updateDepressionStatus(requireUser(req), requireId(req.params.flowId, "flowId"), validateDepressionStatusInput(req.body));
+  const { status, note } = validateDepressionStatusInput(req.body);
+  const consultation = await updateDepressionStatus(requireUser(req), requireId(req.params.flowId, "flowId"), status, note);
   res.json(ok({ consultation }));
 }

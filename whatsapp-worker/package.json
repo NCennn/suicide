@@ -5,7 +5,8 @@
   "description": "Mengirim antrean WhatsApp Kalbu ke orang tua lewat whatsapp-web.js. Sengaja bukan workspace agar Chromium tidak ikut terpasang di backend.",
   "type": "module",
   "scripts": {
-    "start": "node --env-file=.env worker.mjs"
+    "start": "node --env-file=.env worker.mjs",
+    "postinstall": "node patch-whatsapp-web.mjs"
   },
   "dependencies": {
     "qrcode-terminal": "^0.12.0",

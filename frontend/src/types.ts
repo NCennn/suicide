@@ -6,6 +6,8 @@ export type SafeUser = {
   fullName: string;
   role: Role;
   status: string;
+  // Hanya dari /profile: nomor notifikasi WhatsApp profesional.
+  whatsapp?: string | null;
 };
 
 export type QuestionnaireQuestion = {
@@ -98,6 +100,8 @@ export type Contact = Person & {
   conversationId: string | null;
   // Hanya untuk pasien: profesional yang sedang mendampingi selama alur konsultasi terbaru belum selesai.
   inConsultation: boolean;
+  // Hanya rekan pendamping (bagi profesional): pasien yang sama-sama didampingi, selama kasusnya belum selesai.
+  patients?: Array<{ id: string; fullName: string }>;
 };
 
 export type ConversationSummary = {
@@ -143,6 +147,19 @@ export type FollowUpNote = {
   author: Person | null;
 };
 
+// Perubahan status depresi oleh psikolog internal, psikolog, atau psikiater; tampil di Riwayat tes di bawah tes yang bersangkutan,
+// masing-masing dengan laporan peninjauan (Docs/06 keputusan P).
+export type DepressionStatusChange = {
+  id: string;
+  reportId: string;
+  from: DepressionStatus;
+  to: DepressionStatus;
+  // Alasan dari profesional; null untuk perubahan sebelum alasan diwajibkan, atau di laporan WhatsApp tanpa consent v0.6.
+  note: string | null;
+  changedAt: string;
+  changedBy: Pick<Person, "fullName" | "role"> | null;
+};
+
 export type AppNotification = {
   id: string;
   type: string;
@@ -176,6 +193,7 @@ export type PatientRecord = {
     consultation: Consultation | null;
   }>;
   followUps: FollowUpNote[];
+  statusChanges: DepressionStatusChange[];
 };
 
 export type AdminUser = { id: string; email: string; fullName: string; role: Role; status: string };
@@ -222,6 +240,8 @@ export type VideoSessionDetail = {
   recordedAt: string | null;
   hasMedia: boolean;
   consultation: Consultation | null;
+  // Terbaru dulu; bila ada, laporan dibuka sebagai laporan peninjauan (Docs/06 keputusan P).
+  statusChanges: DepressionStatusChange[];
   // Laporan DASS-21 dari tes yang sama; null untuk rekaman lama atau kuesioner yang belum dikirim.
   reportId: string | null;
 };

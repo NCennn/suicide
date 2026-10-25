@@ -9,7 +9,7 @@ const patientFields = ["studentId", "university", "faculty", "studyProgram", "se
 
 function present(user: User, profile: PatientProfile | null) {
   return {
-    user: { id: String(user.id), email: user.email, fullName: user.fullName, role: user.role, status: user.status },
+    user: { id: String(user.id), email: user.email, fullName: user.fullName, role: user.role, status: user.status, whatsapp: user.whatsapp ?? null },
     profile: profile
       ? {
           studentId: profile.studentId,
@@ -42,10 +42,14 @@ export async function updateProfile(userId: string, input: ProfileInput) {
   if (touchesPatientFields && user.role !== "patient") {
     throw new HttpError(403, "FORBIDDEN", "Only patients have a student profile");
   }
+  if (input.whatsapp !== undefined && (user.role === "patient" || user.role === "admin")) {
+    throw new HttpError(403, "FORBIDDEN", "Only professionals receive WhatsApp notifications");
+  }
 
   try {
     const profile = await sequelize.transaction(async (transaction) => {
       if (input.fullName !== undefined) await user.update({ fullName: input.fullName }, { transaction });
+      if (input.whatsapp !== undefined) await user.update({ whatsapp: input.whatsapp }, { transaction });
       if (user.role !== "patient") return null;
       const [record] = await PatientProfile.findOrCreate({ where: { userId }, defaults: { userId, studentId: null }, transaction });
       const changes: Partial<Pick<PatientProfile, (typeof patientFields)[number]>> = {};

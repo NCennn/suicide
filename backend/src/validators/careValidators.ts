@@ -25,10 +25,12 @@ export function validateConsultationNote(body: unknown): string {
   return validateNote((body as Record<string, unknown> | null)?.note);
 }
 
-export function validateDepressionStatusInput(body: unknown): DepressionStatus {
-  const status = (body as Record<string, unknown> | null)?.depressionStatus;
+// Alasan perubahan wajib; dicantumkan di laporan peninjauan (Docs/06 keputusan P).
+export function validateDepressionStatusInput(body: unknown): { status: DepressionStatus; note: string } {
+  const record = body as Record<string, unknown> | null;
+  const status = record?.depressionStatus;
   if (typeof status !== "string" || !depressionStatuses.includes(status as DepressionStatus)) {
     throw new HttpError(400, "VALIDATION_ERROR", "depressionStatus is invalid");
   }
-  return status as DepressionStatus;
+  return { status: status as DepressionStatus, note: validateNote(record?.note) };
 }
