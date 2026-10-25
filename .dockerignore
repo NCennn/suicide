@@ -6,7 +6,7 @@
 .github
 private-media
 graphify-out
-whatsapp-worker
+whatsapp-worker/.wwebjs_*
 .agents
 .aws
 .codex

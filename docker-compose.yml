@@ -61,8 +61,31 @@ services:
     depends_on:
       - api
 
+  whatsapp:
+    build:
+      context: .
+      target: whatsapp
+    # Opt-in lewat COMPOSE_PROFILES=whatsapp di .env, agar deploy tidak gagal sebelum token diisi.
+    profiles: [whatsapp]
+    restart: unless-stopped
+    environment:
+      KALBU_API_URL: http://api:4000/api/v1
+      KALBU_APP_URL: https://${DOMAIN}
+      WHATSAPP_WORKER_TOKEN: ${WHATSAPP_WORKER_TOKEN}
+      WHATSAPP_SESSION_PATH: /session
+      # Sandbox Chromium tidak bisa jalan di container Docker default.
+      PUPPETEER_NO_SANDBOX: "true"
+    # /dev/shm bawaan Docker (64MB) membuat Chromium crash.
+    shm_size: 256mb
+    volumes:
+      - whatsapp_session:/session
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   db:
   media:
   caddy_data:
   caddy_config:
+  whatsapp_session:
