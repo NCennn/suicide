@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import Swal from "sweetalert2";
 import { describe, expect, it, vi } from "vitest";
-import { confirmDialog, noteDialog } from "./dialog";
+import { choiceNoteDialog, confirmDialog, noteDialog } from "./dialog";
 
 // Stub test: jsdom tidak punya matchMedia (ikon) dan scrollTo (saat menutup) yang dipakai SweetAlert.
 vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {} }));
@@ -29,6 +29,30 @@ describe("confirmDialog", () => {
     expect(await pending).toBe("Perlu pendampingan lanjutan.");
 
     const cancelled = noteDialog("Selesai tanpa rujukan", "Teks", "Selesai");
+    Swal.clickCancel();
+    expect(await cancelled).toBeNull();
+  });
+
+  it("choiceNoteDialog mewajibkan pilihan dan catatan, dengan isi sebagai teks", async () => {
+    const options = [
+      { value: "ringan", label: "<b>Depresi ringan</b>" },
+      { value: "sedang_berat", label: "Depresi sedang–berat" }
+    ];
+    const pending = choiceNoteDialog("Ubah status depresi", "<i>Status saat ini</i>", "Status baru", options, "Ubah status");
+    expect(Swal.getPopup()?.querySelector("b, i")).toBeNull();
+    const input = Swal.getInput()!;
+    input.value = "Alasan.";
+    Swal.clickConfirm();
+    await vi.waitFor(() => expect(Swal.getValidationMessage()?.textContent).toBe("Status baru wajib dipilih."));
+    Swal.getPopup()!.querySelector<HTMLInputElement>('input[value="sedang_berat"]')!.click();
+    input.value = "   ";
+    Swal.clickConfirm();
+    await vi.waitFor(() => expect(Swal.getValidationMessage()?.textContent).toBe("Catatan wajib diisi."));
+    input.value = "  Hasil peninjauan video.  ";
+    Swal.clickConfirm();
+    expect(await pending).toEqual({ choice: "sedang_berat", note: "Hasil peninjauan video." });
+
+    const cancelled = choiceNoteDialog("Ubah status depresi", "Teks", "Status baru", options, "Ubah status");
     Swal.clickCancel();
     expect(await cancelled).toBeNull();
   });

@@ -9,18 +9,17 @@ import MediaNotePlayer from "../components/MediaNotePlayer.vue";
 import MediaNoteRecorder from "../components/MediaNoteRecorder.vue";
 import StatusBadge from "../components/StatusBadge.vue";
 import { api } from "../api";
-import { contactGroups } from "../contactGroups";
+import { contactGroups, outsideContacts } from "../contactGroups";
 import { formatDateTime } from "../format";
 import { roleNames } from "../roleLabels";
 import { useAuthStore } from "../stores/auth";
-import type { CarePatientSummary, ChatMessage, Contact, ConversationSummary, MediaNoteKind } from "../types";
+import type { CarePatientSummary, ChatMessage, Contact, ConversationSummary } from "../types";
 import { reportTemplates, type ReportTemplate } from "../videoReportTemplates";
 
 const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
 
-const tab = ref<"history" | "contacts">("history");
 const search = ref("");
 const conversations = ref<ConversationSummary[]>([]);
 const contacts = ref<Contact[]>([]);
@@ -42,13 +41,21 @@ const contactHint = computed(() =>
     ? "Semua dosen yang tersedia. Psikolog internal, psikolog, dan psikiater muncul setelah kamu dirujuk."
     : "Kontak dikelompokkan per pasien. Buka grup untuk melihat pasien itu dan rekan yang mendampinginya selama konsultasinya belum selesai."
 );
-const noteLabels: Record<MediaNoteKind, string> = { voice: "Voice note", video: "Video note" };
 
 const isProfessional = computed(() => ["lecturer", "psychologist", "external_psychologist", "psychiatrist"].includes(auth.user?.role ?? ""));
-// Profesional: kontak per pasien, disaring di sini; pasien: satu daftar tanpa grup, disaring server.
-const groups = computed(() =>
-  isProfessional.value ? contactGroups(contacts.value, search.value) : [{ id: "all", fullName: null, contacts: contacts.value }]
+// Profesional: kontak per pasien, disaring di sini; pasien: satu daftar tanpa grup, disaring server. Lawan bicara di luar kontak
+// ikut ditampilkan (bagi profesional di grup "Percakapan lain") karena tidak ada lagi menu riwayat chat.
+const groups = computed(() => {
+  const others = outsideContacts(contacts.value, conversations.value, search.value);
+  if (!isProfessional.value) return [{ id: "all", fullName: null, contacts: [...contacts.value, ...others] }];
+  const byPatient = contactGroups(contacts.value, search.value);
+  return others.length ? [...byPatient, { id: "others", fullName: "Percakapan lain", contacts: others }] : byPatient;
+});
+// Pesan baru per lawan bicara (chat selalu dua orang); percakapan yang sedang dibuka dianggap sudah dibaca.
+const unreadFrom = computed(
+  () => new Set(conversations.value.filter((item) => item.unread && String(item.id) !== selectedId.value).map((item) => String(item.participants[0]?.id)))
 );
+const hasNew = (contact: Contact) => unreadFrom.value.has(String(contact.id));
 // Profesional: status pasien dari daftar "Pasien saya" (/care/patients), yang mengikuti penugasan dan aturan rujukan.
 const patients = ref(new Map<string, CarePatientSummary>());
 // Id lawan bicara yang sedang dalam proses konsultasi: bagi profesional, pasien yang belum selesai (sama dengan tab "Dalam proses");
@@ -79,14 +86,6 @@ function isMine(message: ChatMessage) {
   return String(message.senderId) === String(auth.user?.id);
 }
 
-function relativeTime(value: string) {
-  const date = new Date(value);
-  const today = new Date();
-  return date.toDateString() === today.toDateString()
-    ? date.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
-    : date.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
-}
-
 async function loadList() {
   if (!auth.token) return;
   listLoading.value = true;
@@ -94,7 +93,8 @@ async function loadList() {
   try {
     const term = search.value.trim();
     const [history, people] = await Promise.all([
-      api.conversations(auth.token, term),
+      // Semua percakapan (tanpa pencarian): untuk titik pesan baru, lawan bicara di luar kontak, dan judul percakapan terbuka.
+      api.conversations(auth.token),
       // Kontak profesional diambil utuh agar pencarian nama pasien menampilkan seluruh grupnya (contactGroups).
       canStartChats.value ? api.contacts(auth.token, isProfessional.value ? "" : term) : Promise.resolve({ contacts: [] })
     ]);
@@ -113,11 +113,15 @@ async function scrollToEnd() {
 }
 
 async function loadMessages(quiet = false) {
-  if (!auth.token || !selectedId.value) return;
+  const id = selectedId.value;
+  if (!auth.token || !id) return;
   if (!quiet) messagesLoading.value = true;
   try {
     const before = messages.value.length;
-    messages.value = (await api.messages(auth.token, selectedId.value)).messages;
+    messages.value = (await api.messages(auth.token, id)).messages;
+    // Server menandai dibaca saat pesan terbaru diambil; samakan titiknya tanpa menunggu daftar dimuat ulang.
+    const opened = conversations.value.find((item) => String(item.id) === id);
+    if (opened) opened.unread = false;
     if (!quiet || messages.value.length !== before) await scrollToEnd();
   } catch (caught) {
     if (!quiet) error.value = caught instanceof Error ? caught.message : "Pesan tidak dapat dimuat.";
@@ -136,7 +140,6 @@ async function startWith(contact: Contact) {
   try {
     const { conversationId } = contact.conversationId ? { conversationId: contact.conversationId } : await api.startConversation(auth.token, contact.id);
     if (!conversations.value.some((conversation) => String(conversation.id) === String(conversationId))) await loadList();
-    tab.value = "history";
     open(conversationId);
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Percakapan tidak dapat dibuka.";
@@ -202,9 +205,12 @@ onMounted(async () => {
   }
   await loadList();
   if (selectedId.value) await loadMessages();
-  // Belum ada koneksi real-time; pesan baru diambil berkala selama tab terlihat.
-  pollTimer = window.setInterval(() => {
-    if (!document.hidden && selectedId.value) void loadMessages(true);
+  // Belum ada koneksi real-time: pesan percakapan terbuka dan titik pesan baru diambil berkala selama tab terlihat.
+  pollTimer = window.setInterval(async () => {
+    if (document.hidden || !auth.token) return;
+    // Pesan dulu (menandai percakapan terbuka dibaca), lalu daftar percakapan untuk titik pesan baru.
+    if (selectedId.value) await loadMessages(true);
+    conversations.value = (await api.conversations(auth.token).catch(() => null))?.conversations ?? conversations.value;
   }, 10000);
 });
 onBeforeUnmount(() => {
@@ -229,20 +235,6 @@ onBeforeUnmount(() => {
         <h1 id="chat-title" class="text-title-lg text-neutral-950">Chat</h1>
       </header>
       <AppAlert v-if="error && !selectedId" class="m-3" tone="danger">{{ error }}</AppAlert>
-      <div v-if="canStartChats" class="grid grid-cols-2 gap-1 border-b border-neutral-100 p-2" role="tablist" aria-label="Tampilan daftar">
-        <button
-          v-for="item in [{ key: 'history', label: 'Riwayat chat' }, { key: 'contacts', label: 'Kontak' }] as const"
-          :key="item.key"
-          type="button"
-          role="tab"
-          :aria-selected="tab === item.key"
-          class="min-h-10 rounded-control text-label-md transition-colors"
-          :class="tab === item.key ? 'bg-primary-light text-primary-800' : 'text-neutral-600 hover:bg-neutral-light'"
-          @click="tab = item.key"
-        >
-          {{ item.label }}
-        </button>
-      </div>
       <div class="border-b border-neutral-100 p-3">
         <label for="chat-search" class="sr-only">Cari nama</label>
         <div class="relative">
@@ -252,41 +244,6 @@ onBeforeUnmount(() => {
       </div>
 
       <AppLoading v-if="listLoading" class="p-5 text-body-md">Memuat…</AppLoading>
-
-      <ul v-else-if="tab === 'history'" class="flex-1 divide-y divide-neutral-100 overflow-y-auto">
-        <li v-for="conversation in conversations" :key="conversation.id">
-          <button
-            type="button"
-            class="flex w-full items-start gap-3 border-l-4 px-4 py-3 text-left transition-colors focus-visible:-outline-offset-2"
-            :class="[
-              String(conversation.id) === selectedId ? 'bg-primary-light' : 'hover:bg-neutral-light',
-              inConsultation.has(String(conversation.participants[0]?.id)) ? 'border-primary' : 'border-transparent'
-            ]"
-            :aria-current="String(conversation.id) === selectedId ? 'true' : undefined"
-            @click="open(conversation.id)"
-          >
-            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-100 text-title-sm text-primary-800" aria-hidden="true">
-              {{ conversation.participants[0]?.fullName.charAt(0) ?? "?" }}
-            </span>
-            <span class="min-w-0 flex-1">
-              <span class="flex items-baseline justify-between gap-2">
-                <span class="truncate text-title-sm text-neutral-950">{{ conversation.participants.map((person) => person.fullName).join(", ") || "Percakapan" }}</span>
-                <span class="shrink-0 text-body-sm text-neutral-500">{{ relativeTime(conversation.lastActivityAt) }}</span>
-              </span>
-              <span class="flex flex-wrap items-center gap-1.5 text-body-sm text-neutral-500">
-                {{ conversation.participants[0] ? roleNames[conversation.participants[0].role] : "" }}
-                <StatusBadge v-for="badge in badges(conversation.participants[0]?.id)" :key="badge.label" :tone="badge.tone">{{ badge.label }}</StatusBadge>
-              </span>
-              <span class="mt-1 block truncate text-body-md text-neutral-600">{{
-                conversation.lastMessage?.mediaKind ? noteLabels[conversation.lastMessage.mediaKind] : conversation.lastMessage?.body ?? "Belum ada pesan"
-              }}</span>
-            </span>
-          </button>
-        </li>
-        <li v-if="conversations.length === 0" class="p-6 text-center text-body-md text-neutral-600">
-          {{ search ? "Tidak ada percakapan dengan nama itu." : canStartChats ? "Belum ada percakapan. Pilih seseorang di tab Kontak." : "Belum ada percakapan." }}
-        </li>
-      </ul>
 
       <div v-else class="flex-1 overflow-y-auto">
         <p class="px-4 pt-3 text-body-sm text-neutral-500">{{ contactHint }}</p>
@@ -298,8 +255,15 @@ onBeforeUnmount(() => {
               class="flex cursor-pointer list-none items-center gap-3 px-4 py-3 transition-colors hover:bg-neutral-light focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden"
             >
               <span class="min-w-0 flex-1">
-                <span class="block truncate text-title-sm text-neutral-950">{{ group.fullName }}</span>
-                <span class="text-body-sm text-neutral-500">{{ group.contacts.length }} kontak</span>
+                <span class="flex items-center gap-2">
+                  <span class="truncate text-title-sm text-neutral-950">{{ group.fullName }}</span>
+                  <span v-if="group.contacts.some(hasNew)" class="h-2.5 w-2.5 shrink-0 rounded-full bg-secondary" role="img" aria-label="Ada pesan baru" />
+                </span>
+                <!-- Status depresi dan progres pasien grup ini; bagi profesional tidak lagi di baris kontak. -->
+                <span class="flex flex-wrap items-center gap-1.5 text-body-sm text-neutral-500">
+                  {{ group.contacts.length }} kontak
+                  <StatusBadge v-for="badge in badges(group.id)" :key="badge.label" :tone="badge.tone">{{ badge.label }}</StatusBadge>
+                </span>
               </span>
               <RiArrowDownSLine class="h-5 w-5 shrink-0 text-neutral-500 transition-transform group-open:rotate-180" aria-hidden="true" />
             </summary>
@@ -313,10 +277,15 @@ onBeforeUnmount(() => {
               >
                 <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-neutral-light text-title-sm text-neutral-700" aria-hidden="true">{{ contact.fullName.charAt(0) }}</span>
                 <span class="min-w-0 flex-1">
-                  <span class="block truncate text-title-sm text-neutral-950">{{ contact.fullName }}</span>
+                  <span class="flex items-center gap-2">
+                    <span class="truncate text-title-sm text-neutral-950">{{ contact.fullName }}</span>
+                    <span v-if="hasNew(contact)" class="h-2.5 w-2.5 shrink-0 rounded-full bg-secondary" role="img" aria-label="Ada pesan baru" />
+                  </span>
                   <span class="flex flex-wrap items-center gap-1.5 text-body-sm text-neutral-500">
                     {{ roleNames[contact.role] }}
-                    <StatusBadge v-for="badge in badges(contact.id)" :key="badge.label" :tone="badge.tone">{{ badge.label }}</StatusBadge>
+                    <template v-if="!isProfessional">
+                      <StatusBadge v-for="badge in badges(contact.id)" :key="badge.label" :tone="badge.tone">{{ badge.label }}</StatusBadge>
+                    </template>
                   </span>
                 </span>
                 <button type="button" class="btn-outline btn-sm" :aria-label="`Chat dengan ${contact.fullName}`" @click="startWith(contact)">

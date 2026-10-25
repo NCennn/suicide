@@ -9,6 +9,7 @@ const flowFindOne = vi.fn();
 const flowFindAll = vi.fn();
 const memberFindAll = vi.fn();
 const memberFindOne = vi.fn();
+const conversationFindAll = vi.fn();
 const messageFindOne = vi.fn();
 const messageFindAll = vi.fn();
 const transaction = vi.fn();
@@ -16,7 +17,7 @@ const transaction = vi.fn();
 vi.mock("../src/models/index.js", () => ({
   Assignment: { count: assignmentCount, findAll: assignmentFindAll },
   ConsultationFlow: { findOne: flowFindOne, findAll: flowFindAll },
-  Conversation: {},
+  Conversation: { findAll: conversationFindAll },
   ConversationMember: { findAll: memberFindAll, findOne: memberFindOne, count: vi.fn() },
   Message: { findOne: messageFindOne, findAll: messageFindAll },
   Notification: {},
@@ -25,7 +26,9 @@ vi.mock("../src/models/index.js", () => ({
 }));
 vi.mock("../src/services/auditService.js", () => ({ writeAudit: vi.fn() }));
 
-const { getMessageMedia, listContacts, listMessages, sendMediaMessage, startConversation } = await import("../src/services/collaborationService.js");
+const { getMessageMedia, listContacts, listMessages, listMyConversations, sendMediaMessage, startConversation } = await import(
+  "../src/services/collaborationService.js"
+);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -164,5 +167,27 @@ describe("voice and video notes", () => {
     expect(update).toHaveBeenCalledTimes(1);
     expect(message).toMatchObject({ id: 9, mediaKind: "voice", mediaMime: "audio/webm" });
     expect(message).not.toHaveProperty("mediaKey");
+  });
+});
+
+describe("new messages", () => {
+  it("marks a conversation unread only when the other person wrote last, after it was last opened (or joined)", async () => {
+    const at = (time: string) => new Date(`2026-10-25T${time}:00Z`);
+    memberFindAll
+      .mockResolvedValueOnce([
+        { conversationId: 50, joinedAt: at("08:00"), lastReadAt: null },
+        { conversationId: 51, joinedAt: at("08:00"), lastReadAt: at("10:00") },
+        { conversationId: 52, joinedAt: at("08:00"), lastReadAt: at("09:00") }
+      ])
+      .mockResolvedValueOnce([50, 51, 52].map((conversationId) => ({ conversationId, User: { id: 10, fullName: "Bu Dosen", role: "lecturer" } })));
+    conversationFindAll.mockResolvedValue([50, 51, 52].map((id) => ({ id, subject: null, createdAt: at("08:00") })));
+    messageFindAll.mockResolvedValueOnce([{ id: 1 }, { id: 2 }, { id: 3 }]).mockResolvedValueOnce([
+      { id: 1, conversationId: 50, senderId: 10, body: "Halo", mediaKind: null, createdAt: at("09:30") },
+      { id: 2, conversationId: 51, senderId: 10, body: "Halo", mediaKind: null, createdAt: at("09:30") },
+      { id: 3, conversationId: 52, senderId: 1, body: "Terima kasih", mediaKind: null, createdAt: at("09:30") }
+    ]);
+    const unread = Object.fromEntries((await listMyConversations("1")).map((conversation) => [conversation.id, conversation.unread]));
+    // 50: belum pernah dibuka; 51: dibuka setelah pesan terakhir; 52: pesan terakhir milik sendiri.
+    expect(unread).toEqual({ 50: true, 51: false, 52: false });
   });
 });

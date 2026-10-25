@@ -34,3 +34,11 @@ export const followUpStatusLabels: Record<FollowUpStatus, string> = {
   psychiatrist_referral: "Pendampingan psikiater",
   completed: "Selesai"
 };
+
+// Tag di kartu catatan, tanpa kata "Pendampingan"; pilihan status di formulir catatan tetap memakai label lengkap di atas.
+export const followUpTagLabels: Record<FollowUpStatus, string> = {
+  ...followUpStatusLabels,
+  psychologist_referral: "Psikolog internal",
+  external_psychologist: "Psikolog eksternal",
+  psychiatrist_referral: "Psikiater"
+};

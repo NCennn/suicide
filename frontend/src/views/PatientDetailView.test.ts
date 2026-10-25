@@ -1,0 +1,115 @@
+// @vitest-environment jsdom
+import { flushPromises, mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createMemoryHistory, createRouter } from "vue-router";
+import { api } from "../api";
+import { useAuthStore } from "../stores/auth";
+import PatientDetailView from "./PatientDetailView.vue";
+
+vi.mock("../api", () => ({
+  api: { patientRecord: vi.fn(), startConversation: vi.fn() },
+  readStoredToken: () => "token",
+  storeToken: vi.fn()
+}));
+
+// Laporan tersemat memuat datanya sendiri; di sini cukup merender slot halaman pasien (status dan catatan profesional).
+vi.mock("./ResultDetailView.vue", async () => {
+  const { defineComponent, h } = await import("vue");
+  return { default: defineComponent((_props, { slots }) => () => h("div", slots.default?.())) };
+});
+
+// jsdom belum punya showModal/close untuk <dialog>.
+HTMLDialogElement.prototype.showModal = function () {
+  this.setAttribute("open", "");
+};
+HTMLDialogElement.prototype.close = function () {
+  this.removeAttribute("open");
+};
+
+const note = (id: string, reportId: string, text: string, author: { id: string; fullName: string; role: string }) => ({
+  id,
+  reportId,
+  status: "psychologist_referral",
+  note: text,
+  createdAt: "2026-10-24T04:00:00.000Z",
+  updatedAt: "2026-10-24T04:00:00.000Z",
+  author
+});
+const lecturer = { id: "20", fullName: "Pak Budi", role: "lecturer" };
+const me = { id: "30", fullName: "Sari, M.Psi.", role: "psychologist" };
+
+async function render(status: string) {
+  vi.mocked(api.patientRecord).mockResolvedValue({
+    patient: { id: "5", fullName: "Rina", email: "rina@kampus.ac.id" },
+    reports: [
+      {
+        id: "12",
+        createdAt: "2026-10-24T03:00:00.000Z",
+        results: [],
+        prediction: null,
+        videoSessionId: null,
+        consultation: { id: "50", track: "lecturer_then_psychologist", status, depressionStatus: "ringan", steps: [] }
+      }
+    ],
+    videos: [],
+    followUps: [
+      note("1", "12", "Dirujuk: sulit tidur dua minggu.", lecturer),
+      note("2", "12", "Catatan saya sendiri.", me),
+      note("3", "11", "Catatan tes sebelumnya.", lecturer)
+    ],
+    statusChanges: []
+  } as never);
+  vi.mocked(api.startConversation).mockResolvedValue({ conversationId: "77", created: false });
+
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/:path(.*)*", component: { render: () => null } }] });
+  await router.push("/pasien/5");
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  useAuthStore().user = { ...me, email: "sari@kampus.ac.id", status: "active" } as never;
+  const wrapper = mount(PatientDetailView, { global: { plugins: [router, pinia] } });
+  await flushPromises();
+  return { wrapper, router };
+}
+
+const chatButtons = (wrapper: Awaited<ReturnType<typeof render>>["wrapper"]) => wrapper.findAll("button").filter((button) => button.text() === "Chat");
+
+describe("catatan profesional lain di halaman pasien", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("hanya catatan profesional lain untuk tes yang ditampilkan, dengan tombol chat ke penulisnya", async () => {
+    const { wrapper, router } = await render("with_psychologist");
+    const section = wrapper.get("section[aria-labelledby='professional-notes-title']");
+    expect(section.text()).toContain("Dirujuk: sulit tidur dua minggu.");
+    expect(section.text()).toContain("Pak Budi (Dosen)");
+    // Tag tanpa "Pendampingan"; tombol cukup berlabel "Chat", nama penulis untuk pembaca layar.
+    expect(section.text()).toContain("Psikolog internal");
+    expect(section.text()).not.toContain("Pendampingan");
+    expect(section.get("button").attributes("aria-label")).toBe("Chat Pak Budi");
+    expect(section.text()).not.toContain("Catatan saya sendiri.");
+    expect(section.text()).not.toContain("Catatan tes sebelumnya.");
+    // Satu di bagian desktop, satu di sheet bawah.
+    expect(chatButtons(wrapper)).toHaveLength(2);
+
+    await section.get("button").trigger("click");
+    await flushPromises();
+    expect(api.startConversation).toHaveBeenCalledWith("token", "20");
+    expect(router.currentRoute.value.fullPath).toBe("/chat?c=77");
+  });
+
+  it("tombol catatan di header membuka sheet bawah berisi catatan yang sama", async () => {
+    const { wrapper } = await render("with_psychologist");
+    const sheet = wrapper.get("dialog");
+    expect(sheet.attributes("open")).toBeUndefined();
+    await wrapper.get("button[aria-label='Catatan profesional']").trigger("click");
+    expect(sheet.attributes("open")).toBe("");
+    expect(sheet.text()).toContain("Dirujuk: sulit tidur dua minggu.");
+    expect(sheet.text()).not.toContain("Catatan saya sendiri.");
+  });
+
+  it("tanpa tombol chat setelah alur ditutup karena server tidak lagi membuka chat antarprofesional", async () => {
+    const { wrapper } = await render("completed");
+    expect(wrapper.get("section[aria-labelledby='professional-notes-title']").text()).toContain("Dirujuk: sulit tidur dua minggu.");
+    expect(chatButtons(wrapper)).toHaveLength(0);
+  });
+});

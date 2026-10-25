@@ -9,7 +9,8 @@ function percent(result: SubscaleResult) {
 </script>
 
 <template>
-  <ul class="grid gap-4 sm:grid-cols-3">
+  <!-- Kartu tanpa elemen yang bisa difokus, jadi baris gesernya sendiri yang difokus agar bisa digeser dengan keyboard. -->
+  <ul class="card-scroller" tabindex="0" aria-label="Skor DASS-21">
     <li v-for="result in results" :key="result.key" class="card p-5">
       <p class="text-label-md text-neutral-600">{{ result.label }}</p>
       <p class="mt-1 text-headline-md text-neutral-950">

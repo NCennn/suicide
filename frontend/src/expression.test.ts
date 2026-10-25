@@ -15,7 +15,20 @@ describe("classifyExpression", () => {
   });
 
   it("falls back to neutral for weak signals", () => {
-    expect(classifyExpression(shapes({ mouthSmileLeft: 0.1, browDownLeft: 0.2 }))).toBe("Netral");
+    // Nilai khas saat bicara biasa (di bawah persentil 99 dataset).
+    expect(classifyExpression(shapes({ mouthSmileLeft: 0.1, browDownLeft: 0.05, browDownRight: 0.03, mouthFrownLeft: 0.02, mouthPressLeft: 0.4 }))).toBe("Netral");
     expect(classifyExpression([])).toBe("Netral");
+  });
+
+  it("detects furrowed brows alone as Marah", () => {
+    expect(classifyExpression(shapes({ browDownLeft: 0.12, browDownRight: 0.1 }))).toBe("Marah");
+  });
+
+  it("detects sad brows relative to the person's resting brows, not surprise", () => {
+    const sadBrows = shapes({ browInnerUp: 0.7, browOuterUpLeft: 0.3, browOuterUpRight: 0.3 });
+    expect(classifyExpression(sadBrows, 0)).toBe("Sedih");
+    // Alis orang ini memang selalu begitu saat santai.
+    expect(classifyExpression(sadBrows, 0.35)).toBe("Netral");
+    expect(classifyExpression(shapes({ browInnerUp: 0.8, browOuterUpLeft: 0.8, browOuterUpRight: 0.8 }), 0)).toBe("Netral");
   });
 });

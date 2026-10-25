@@ -10,13 +10,14 @@ import { reportTemplates } from "../videoReportTemplates";
 // Riwayat perubahan status depresi satu tes, terbaru dulu (urutan dari server); badge memakai warna status yang sama dengan laporan.
 // reportPath: laporan video tes ini. Tombol "Laporan sebelumnya" membuka laporan sebelum perubahan itu: laporan peninjauan perubahan
 // sebelumnya atau, untuk perubahan pertama, laporan hasil tes awal (?perubahan=awal).
-defineProps<{ changes: DepressionStatusChange[]; reportPath?: string }>();
+// tabbed: di Riwayat tes judul ini diganti tab pada ponsel/tablet, jadi hanya tampil di desktop.
+defineProps<{ changes: DepressionStatusChange[]; reportPath?: string; tabbed?: boolean }>();
 </script>
 
 <template>
   <div v-if="changes.length">
-    <p class="text-label-md text-neutral-600">Riwayat status</p>
-    <ol class="mt-2 space-y-2">
+    <p class="text-label-md text-neutral-600" :class="{ 'hidden lg:block': tabbed }">Riwayat status</p>
+    <ol class="space-y-2" :class="tabbed ? 'lg:mt-2' : 'mt-2'">
       <!-- Kartu per perubahan; tombol di kanan, di ponsel turun ke bawah kartu dan tetap rata kanan. -->
       <li
         v-for="(change, index) in changes"

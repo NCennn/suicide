@@ -290,9 +290,11 @@ export async function startConversation(user: CurrentUser, participantId: string
 }
 
 export async function listMyConversations(userId: string, search?: string) {
-  const memberships = await ConversationMember.findAll({ where: { userId }, attributes: ["conversationId"] });
+  const memberships = await ConversationMember.findAll({ where: { userId }, attributes: ["conversationId", "joinedAt", "lastReadAt"] });
   const ids = memberships.map((member) => member.conversationId);
   if (ids.length === 0) return [];
+  // Batas sudah dibaca: terakhir dibuka, atau sejak bergabung bila belum pernah (sama dengan pengingat WhatsApp).
+  const readUntil = new Map(memberships.map((member) => [String(member.conversationId), member.lastReadAt ?? member.joinedAt]));
 
   const [conversations, members, latestIds] = await Promise.all([
     Conversation.findAll({ where: { id: { [Op.in]: ids } }, attributes: ["id", "subject", "createdAt"] }),
@@ -323,6 +325,7 @@ export async function listMyConversations(userId: string, search?: string) {
         .filter((participant): participant is User => Boolean(participant))
         .map((participant) => ({ id: participant.id, fullName: participant.fullName, role: participant.role }));
       const last = lastByConversation.get(String(conversation.id));
+      const readMark = readUntil.get(String(conversation.id));
       return {
         id: conversation.id,
         subject: conversation.subject,
@@ -335,7 +338,10 @@ export async function listMyConversations(userId: string, search?: string) {
               createdAt: last.createdAt
             }
           : null,
-        lastActivityAt: last?.createdAt ?? conversation.createdAt
+        lastActivityAt: last?.createdAt ?? conversation.createdAt,
+        // Ada pesan baru bila pesan terakhir dari lawan bicara melewati batas itu. Cukup pesan terakhir: mengirim berarti
+        // percakapan sedang dibuka, dan GET pesan terbaru menandainya dibaca.
+        unread: Boolean(last && readMark && String(last.senderId) !== String(userId) && last.createdAt > readMark)
       };
     })
     .filter((conversation) => !search || conversation.participants.some((participant) => nameMatches(participant.fullName, search)))

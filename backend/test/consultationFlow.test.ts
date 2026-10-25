@@ -140,19 +140,20 @@ describe("consultation steps", () => {
     expect(stepStates({ track: "lecturer_only", status: "completed", recommendedAt: null }).map((step) => step.state)).toEqual(["done", "done", "done"]);
   });
 
-  it("writes a formal parent message naming the stage without screening results for legacy flows", () => {
+  it("writes a formal parent message listing the student and stage without screening results for legacy flows", () => {
     const message = whatsappMessage("Budi", "lecturer_then_psychologist", "with_psychologist");
-    expect(message).toMatch(/^Yth\. Bapak\/Ibu, /);
-    expect(message).toContain("*Konsultasi psikolog internal* (tahap 4 dari 9)");
-    expect(message).toContain("Pesan ini bersifat rahasia");
+    expect(message).toBe(
+      "Yth. Bapak/Ibu, kami informasikan bahwa pendampingan mahasiswa di aplikasi Kalbu atas nama:\n\n" +
+        "Nama: ananda Budi\nTahap: Konsultasi psikolog internal\n\n" +
+        "Pesan ini bersifat rahasia dan dikirim otomatis, mohon tidak dibalas."
+    );
     expect(message).not.toMatch(/depresi|skor|berat|ringan/i);
-    expect(whatsappMessage("Budi", "lecturer_then_psychologist", "completed")).toContain("ananda Budi di aplikasi Kalbu telah *selesai*.");
+    expect(whatsappMessage("Budi", "lecturer_then_psychologist", "completed")).toContain("\nTahap: Selesai\n");
   });
 
   it("adds the screening status (no scores) and addresses campus leaders about the student", () => {
     const message = whatsappMessage("Budi", "lecturer_only", "with_lecturer", "ringan", "campus_leader");
-    expect(message).toContain("pendampingan mahasiswa Budi di aplikasi Kalbu saat ini berada pada tahap *Konsultasi dosen* (tahap 2 dari 3).");
-    expect(message).toContain("Status hasil skrining: *Depresi ringan* (skrining awal, bukan diagnosis).");
+    expect(message).toContain("\n\nNama: Budi\nTahap: Konsultasi dosen\nStatus hasil skrining: Depresi ringan (skrining awal, bukan diagnosis)\n\n");
     expect(message).not.toMatch(/skor/i);
   });
 
@@ -166,8 +167,8 @@ describe("consultation steps", () => {
     assignmentFindOne.mockResolvedValue({ professional: { fullName: "Bu Ani", role: "lecturer" } });
     userFindByPk.mockResolvedValue({ fullName: "Pak Rudi, M.Psi." });
     const [ongoing, closed] = await listPendingMessages(10);
-    expect(ongoing.body).toContain("(tahap 2 dari 3). Profesional pendamping: *Bu Ani*. Status hasil skrining");
-    expect(closed.body).toContain("telah *selesai*. Profesional pendamping: *Pak Rudi, M.Psi.* Status hasil skrining");
+    expect(ongoing.body).toContain("\nTahap: Konsultasi dosen\nProfesional pendamping: Bu Ani\nStatus hasil skrining");
+    expect(closed.body).toContain("\nTahap: Selesai\nProfesional pendamping: Pak Rudi, M.Psi.\nStatus hasil skrining");
     expect(userFindByPk).toHaveBeenCalledWith(30, expect.anything());
   });
 });
@@ -441,8 +442,18 @@ describe("updateDepressionStatus", () => {
     expect(result.depressionStatus).toBe("sedang_berat");
   });
 
+  it("only lets the professional at the current stage change it, not one who already referred the patient onward", async () => {
+    for (const status of ["with_external_psychologist", "with_psychiatrist", "completed", "with_lecturer"]) {
+      flowFindByPk.mockResolvedValue(makeFlow({ status, depressionStatus: "ringan", externalPsychologistRecommendedAt: new Date() }));
+      await expect(updateDepressionStatus(psychologist, "5", "sedang_berat", note)).rejects.toMatchObject({ status: 409, code: "CONSULTATION_STATUS_CHANGED" });
+    }
+    expect(flowUpdate).not.toHaveBeenCalled();
+    expect(changeCreate).not.toHaveBeenCalled();
+    expect(outboxBulkCreate).not.toHaveBeenCalled();
+  });
+
   it("rejects a concurrent change without storing its reason, and hides unassigned patients", async () => {
-    flowFindByPk.mockResolvedValue(makeFlow({ depressionStatus: "ringan" }));
+    flowFindByPk.mockResolvedValue(makeFlow({ status: "with_psychiatrist", depressionStatus: "ringan" }));
     flowUpdate.mockResolvedValue([0]);
     await expect(updateDepressionStatus(psychiatrist, "5", "tidak_depresi", note)).rejects.toMatchObject({ status: 409, code: "CONSULTATION_STATUS_CHANGED" });
     expect(changeCreate).not.toHaveBeenCalled();

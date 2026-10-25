@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from "vue-router";
 import { RiArrowDownSLine, RiEdit2Line } from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
+import FollowUpNoteCard from "../components/FollowUpNoteCard.vue";
 import PageHeader from "../components/PageHeader.vue";
 import ResultScores from "../components/ResultScores.vue";
 import ScoreTrendChart from "../components/ScoreTrendChart.vue";
@@ -12,7 +13,7 @@ import { api } from "../api";
 import { alertDialog } from "../dialog";
 import { formatDateTime } from "../format";
 import { resultRows } from "../resultRows";
-import { followUpStatusLabels, roleNames } from "../roleLabels";
+import { followUpStatusLabels } from "../roleLabels";
 import { useAuthStore } from "../stores/auth";
 import type { FollowUpNote, FollowUpStatus, PatientRecord } from "../types";
 
@@ -49,6 +50,21 @@ function notesFor(reportId: string) {
 
 function changesFor(reportId: string) {
   return record.value?.statusChanges.filter((change) => String(change.reportId) === String(reportId)) ?? [];
+}
+
+// Tab per tes di ponsel/tablet: riwayat status bila status tes pernah diubah, selain itu catatan pendampingan.
+const panels = reactive<Record<string, "status" | "catatan">>({});
+
+function panelFor(reportId: string) {
+  return panels[reportId] ?? (changesFor(reportId).length ? "status" : "catatan");
+}
+
+// Label "Catatan" (bukan "Catatan pendampingan") agar dua tab muat satu baris di ponsel 360px.
+function tabsFor(reportId: string) {
+  return [
+    { key: "status", label: "Riwayat status", count: changesFor(reportId).length },
+    { key: "catatan", label: "Catatan", count: notesFor(reportId).length }
+  ] as const;
 }
 
 function isAuthor(note: FollowUpNote) {
@@ -109,7 +125,7 @@ onMounted(load);
     <template v-if="record">
       <section v-if="record.reports.length > 1" class="mt-8" aria-labelledby="patient-trend-title">
         <h3 id="patient-trend-title" class="text-title-lg text-neutral-950">Perkembangan</h3>
-        <div class="mt-4 grid gap-4 md:grid-cols-3">
+        <div class="card-scroller mt-4">
           <ScoreTrendChart v-for="series in trend" :key="series.key" :label="series.label" :max-score="series.maxScore" :points="series.points" />
         </div>
       </section>
@@ -136,46 +152,76 @@ onMounted(load);
 
           <template v-if="row.report">
             <ResultScores class="mt-4" :results="row.report.results" />
-            <StatusHistory
-              class="mt-5"
-              :changes="changesFor(row.report.id)"
-              :report-path="row.videoId ? `/pasien/${record.patient.id}/hasil/video/${row.videoId}` : undefined"
-            />
 
-            <div class="mt-5 space-y-3">
-              <div v-for="note in notesFor(row.report.id)" :key="note.id" class="rounded-surface border border-neutral-100 bg-neutral-light p-4">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="badge bg-white text-neutral-800">{{ followUpStatusLabels[note.status] }}</span>
-                  <span class="text-body-sm text-neutral-500">
-                    {{ note.author ? `${note.author.fullName} (${roleNames[note.author.role]})` : "" }}, {{ formatDateTime(note.updatedAt) }}
-                  </span>
-                </div>
-                <p class="mt-2 whitespace-pre-line text-body-lg text-neutral-800">{{ note.note }}</p>
-                <button v-if="isAuthor(note) && editor.noteId !== note.id" class="btn-ghost btn-sm mt-2" type="button" @click="openEdit(note)">
-                  <RiEdit2Line aria-hidden="true" />Ubah catatan
-                </button>
-              </div>
+            <!-- Ponsel/tablet: riwayat status dan catatan pendampingan dipisah tab (pola tab PatientsView); desktop menampilkan keduanya berurutan. -->
+            <div class="mt-5 grid grid-cols-2 gap-1 rounded-control bg-neutral-light p-1 sm:inline-grid lg:hidden" role="tablist" aria-label="Riwayat status dan catatan pendampingan">
+              <button
+                v-for="tab in tabsFor(row.report.id)"
+                :id="`tab-${tab.key}-${row.report.id}`"
+                :key="tab.key"
+                type="button"
+                role="tab"
+                :aria-selected="panelFor(row.report.id) === tab.key"
+                :aria-controls="`panel-${tab.key}-${row.report.id}`"
+                class="min-h-10 rounded-control px-2 text-label-md transition-colors sm:px-4"
+                :class="panelFor(row.report.id) === tab.key ? 'bg-white text-primary-800 shadow-sm' : 'text-neutral-600 hover:text-neutral-950'"
+                @click="panels[row.report!.id] = tab.key"
+              >
+                {{ tab.label }} ({{ tab.count }})
+              </button>
             </div>
 
-            <form v-if="editor.reportId === row.report.id" class="card mt-4 space-y-4 p-5" @submit.prevent="saveNote">
-              <h4 class="text-title-md text-neutral-950">{{ editor.noteId ? "Ubah catatan pendampingan" : "Catatan pendampingan baru" }}</h4>
-              <div class="field sm:max-w-sm">
-                <label :for="`status-${row.report.id}`" class="field-label">Status tindak lanjut</label>
-                <select :id="`status-${row.report.id}`" v-model="editor.status" class="input">
-                  <option v-for="[value, label] in statusOptions" :key="value" :value="value">{{ label }}</option>
-                </select>
+            <div
+              :id="`panel-status-${row.report.id}`"
+              class="mt-4 lg:mt-5"
+              :class="{ 'max-lg:hidden': panelFor(row.report.id) !== 'status' }"
+              role="tabpanel"
+              :aria-labelledby="`tab-status-${row.report.id}`"
+            >
+              <StatusHistory
+                tabbed
+                :changes="changesFor(row.report.id)"
+                :report-path="row.videoId ? `/pasien/${record.patient.id}/hasil/video/${row.videoId}` : undefined"
+              />
+              <p v-if="!changesFor(row.report.id).length" class="text-body-md text-neutral-600 lg:hidden">Belum ada perubahan status.</p>
+            </div>
+
+            <div
+              :id="`panel-catatan-${row.report.id}`"
+              class="mt-4 lg:mt-5"
+              :class="{ 'max-lg:hidden': panelFor(row.report.id) !== 'catatan' }"
+              role="tabpanel"
+              :aria-labelledby="`tab-catatan-${row.report.id}`"
+            >
+              <div class="space-y-3">
+                <FollowUpNoteCard v-for="note in notesFor(row.report.id)" :key="note.id" :note="note">
+                  <button v-if="isAuthor(note) && editor.noteId !== note.id" class="btn-ghost btn-sm mt-2" type="button" @click="openEdit(note)">
+                    <RiEdit2Line aria-hidden="true" />Ubah catatan
+                  </button>
+                </FollowUpNoteCard>
               </div>
-              <div class="field">
-                <label :for="`note-${row.report.id}`" class="field-label">Hasil pendampingan</label>
-                <textarea :id="`note-${row.report.id}`" v-model="editor.note" class="input" maxlength="5000" required />
-                <p class="field-hint">Hanya terlihat oleh profesional yang ditugaskan kepada pasien ini.</p>
-              </div>
-              <div class="flex flex-wrap gap-3">
-                <button class="btn-primary" type="submit" :disabled="saving || !editor.note.trim()">{{ saving ? "Menyimpan…" : "Simpan catatan" }}</button>
-                <button class="btn-outline" type="button" @click="closeEditor">Batal</button>
-              </div>
-            </form>
-            <button v-else class="btn-outline btn-sm mt-4" type="button" @click="openNew(row.report!.id)">Tambah catatan pendampingan</button>
+              <p v-if="!notesFor(row.report.id).length" class="text-body-md text-neutral-600 lg:hidden">Belum ada catatan pendampingan.</p>
+
+              <form v-if="editor.reportId === row.report.id" class="card mt-4 space-y-4 p-5" @submit.prevent="saveNote">
+                <h4 class="text-title-md text-neutral-950">{{ editor.noteId ? "Ubah catatan pendampingan" : "Catatan pendampingan baru" }}</h4>
+                <div class="field sm:max-w-sm">
+                  <label :for="`status-${row.report.id}`" class="field-label">Status tindak lanjut</label>
+                  <select :id="`status-${row.report.id}`" v-model="editor.status" class="input">
+                    <option v-for="[value, label] in statusOptions" :key="value" :value="value">{{ label }}</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label :for="`note-${row.report.id}`" class="field-label">Hasil pendampingan</label>
+                  <textarea :id="`note-${row.report.id}`" v-model="editor.note" class="input" maxlength="5000" required />
+                  <p class="field-hint">Hanya terlihat oleh profesional yang ditugaskan kepada pasien ini.</p>
+                </div>
+                <div class="flex flex-wrap gap-3">
+                  <button class="btn-primary" type="submit" :disabled="saving || !editor.note.trim()">{{ saving ? "Menyimpan…" : "Simpan catatan" }}</button>
+                  <button class="btn-outline" type="button" @click="closeEditor">Batal</button>
+                </div>
+              </form>
+              <button v-else class="btn-outline btn-sm mt-4" type="button" @click="openNew(row.report!.id)">Tambah catatan pendampingan</button>
+            </div>
           </template>
         </details>
       </section>

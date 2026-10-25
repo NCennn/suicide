@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contactGroups } from "./contactGroups";
+import { contactGroups, outsideContacts } from "./contactGroups";
 import type { Contact } from "./types";
 
 const patient = (id: string, fullName: string) => ({ id, fullName, role: "patient", conversationId: null, inConsultation: false }) as Contact;
@@ -26,5 +26,16 @@ describe("contactGroups", () => {
     expect(contactGroups(contacts, "budi").map((group) => group.contacts.length)).toEqual([3]);
     expect(contactGroups(contacts, " rina ").map((group) => group.fullName)).toEqual(["Budi"]);
     expect(contactGroups(contacts, "dosen").map((group) => group.fullName)).toEqual(["Ani", "Budi"]);
+  });
+});
+
+describe("outsideContacts", () => {
+  const conversation = (id: string, { id: personId, fullName, role }: Contact) =>
+    ({ id, subject: null, participants: [{ id: personId, fullName, role }], lastMessage: null, lastActivityAt: "2026-10-25T09:00:00Z", unread: true });
+
+  it("keeps conversations with people outside the contact list reachable, filtered by name", () => {
+    const conversations = [conversation("70", patient("5", "Sari")), conversation("71", contacts[1])];
+    expect(outsideContacts(contacts, conversations)).toEqual([{ id: "5", fullName: "Sari", role: "patient", conversationId: "70", inConsultation: false }]);
+    expect(outsideContacts(contacts, conversations, "budi")).toEqual([]);
   });
 });

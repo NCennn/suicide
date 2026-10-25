@@ -195,7 +195,11 @@ onBeforeUnmount(() => {
     </div>
   </nav>
 
-  <div class="bg-neutral-light px-3 pb-28 pt-6 sm:px-6 sm:pt-8 lg:pb-12 print:bg-white print:p-0">
+  <!-- Isi slot dari halaman yang menyematkan laporan (halaman pasien: catatan profesional lain) tampil di kanan lembar pada desktop. -->
+  <div
+    class="bg-neutral-light px-3 pb-28 pt-6 sm:px-6 sm:pt-8 lg:pb-12 print:bg-white print:p-0"
+    :class="{ 'lg:flex lg:items-start lg:justify-center lg:gap-8': $slots.default && session }"
+  >
     <AppAlert v-if="error" class="mx-auto max-w-3xl" tone="danger">{{ error }}</AppAlert>
     <AppLoading v-else-if="!session" class="mx-auto max-w-3xl text-body-lg">Memuat hasil rekaman…</AppLoading>
 
@@ -203,6 +207,7 @@ onBeforeUnmount(() => {
       <AppAlert v-if="justSaved && !patientId" class="mx-auto mb-6 max-w-3xl print:hidden" tone="success">Jawabanmu tersimpan. Berikut hasil tesmu.</AppAlert>
 
       <ReportSheet
+        :class="{ 'lg:mx-0 lg:min-w-0': $slots.default }"
         title-id="video-result-title"
         :title="title"
         :subtitle="change ? 'Status depresi setelah peninjauan rekaman video dan transkrip oleh profesional' : 'Kuesioner DASS-21 dan rekaman video'"
@@ -356,7 +361,7 @@ onBeforeUnmount(() => {
           <p>Template laporan {{ videoReportTemplateVersion }} masih draf dan belum ditinjau tenaga profesional.</p>
         </template>
       </ReportSheet>
-      <!-- Tambahan dari halaman yang menyematkan laporan ini (mis. status depresi di halaman pasien). -->
+      <!-- Tambahan dari halaman yang menyematkan laporan ini (mis. catatan profesional lain di halaman pasien). -->
       <slot />
 
       <div v-if="!patientId" class="card mx-auto mt-6 flex max-w-3xl flex-col gap-4 bg-primary-light p-6 print:hidden sm:flex-row sm:items-center sm:justify-between">

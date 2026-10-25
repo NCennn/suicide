@@ -68,7 +68,11 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="bg-neutral-light px-3 pb-12 pt-6 sm:px-6 sm:pt-8 print:bg-white print:p-0">
+  <!-- Isi slot dari halaman yang menyematkan laporan (halaman pasien: catatan profesional lain) tampil di kanan lembar pada desktop. -->
+  <div
+    class="bg-neutral-light px-3 pb-12 pt-6 sm:px-6 sm:pt-8 print:bg-white print:p-0"
+    :class="{ 'lg:flex lg:items-start lg:justify-center lg:gap-8': $slots.default && report }"
+  >
     <div v-if="!embedded" class="mx-auto max-w-3xl print:hidden">
       <RouterLink :to="patientId ? `/pasien/${patientId}/riwayat` : '/hasil'" class="text-link"><RiArrowLeftLine class="h-5 w-5" aria-hidden="true" />{{ patientId ? "Riwayat tes" : "Semua hasil" }}</RouterLink>
     </div>
@@ -77,7 +81,7 @@ onMounted(async () => {
     <AppLoading v-else-if="!report" class="mx-auto mt-6 max-w-3xl text-body-lg">Memuat hasil…</AppLoading>
 
     <template v-if="report">
-      <ReportSheet class="mt-6 print:mt-0" title-id="result-title" :title="`Laporan hasil ${report.instrumentTitle ?? 'kuesioner'}`" subtitle="Rincian skor kuesioner" :meta="meta">
+      <ReportSheet class="mt-6 print:mt-0" :class="{ 'lg:mx-0 lg:mt-0 lg:min-w-0': $slots.default }" title-id="result-title" :title="`Laporan hasil ${report.instrumentTitle ?? 'kuesioner'}`" subtitle="Rincian skor kuesioner" :meta="meta">
         <PatientBio class="mt-8" :patient-id="patientId" />
 
         <section v-if="report.prediction" class="mt-8 break-inside-avoid" aria-labelledby="prediction-title">
@@ -137,7 +141,7 @@ onMounted(async () => {
           <p class="mt-3 text-body-md text-neutral-700">{{ report.disclaimer }}</p>
         </section>
       </ReportSheet>
-      <!-- Tambahan dari halaman yang menyematkan laporan ini (mis. status depresi di halaman pasien). -->
+      <!-- Tambahan dari halaman yang menyematkan laporan ini (mis. catatan profesional lain di halaman pasien). -->
       <slot />
 
       <div v-if="!patientId" class="card mx-auto mt-6 flex max-w-3xl flex-col gap-4 bg-primary-light p-6 print:hidden sm:flex-row sm:items-center sm:justify-between">

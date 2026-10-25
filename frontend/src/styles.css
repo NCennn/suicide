@@ -91,6 +91,15 @@
     @apply rounded-surface border border-neutral-100 bg-white;
   }
 
+  /* Baris kartu: di ponsel/tablet digeser horizontal selebar layar (menembus padding .page, kartu berikut mengintip); grid 3 kolom di desktop. */
+  .card-scroller {
+    @apply -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0;
+  }
+
+  .card-scroller > * {
+    @apply w-[85%] shrink-0 snap-start sm:w-[45%] lg:w-auto;
+  }
+
   /* Formulir: label di atas input, fokus primary, error danger. */
   .field {
     @apply flex flex-col gap-1.5;

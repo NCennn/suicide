@@ -86,8 +86,8 @@ export function stepStates(flow: StepFlow): Array<{ label: string; state: StepSt
   });
 }
 
-// Isi pesan menyebut tahap, profesional pendamping (bila sudah ada), dan, untuk alur tes terpadu (consent v0.4), status hasil skrining;
-// skor tidak pernah dikirim.
+// Data dari aplikasi ditulis per baris agar mudah dibaca: nama, tahap, profesional pendamping (bila sudah ada), dan, untuk alur tes terpadu
+// (consent v0.4), status hasil skrining; skor tidak pernah dikirim.
 export function whatsappMessage(
   patientName: string,
   track: ConsultationTrack,
@@ -96,16 +96,17 @@ export function whatsappMessage(
   recipient: WhatsappRecipient = "parent",
   professionalName: string | null = null
 ): string {
-  const steps = consultationSteps[track];
-  const index = currentStepIndex(track, status);
-  const stage = status === "completed" ? "telah *selesai*" : `saat ini berada pada tahap *${steps[index]}* (tahap ${index + 1} dari ${steps.length})`;
-  // Gelar seperti "M.Psi." sudah diakhiri titik.
-  const professional = professionalName ? ` Profesional pendamping: *${professionalName}*${professionalName.endsWith(".") ? "" : "."}` : "";
-  const result = depressionStatus ? ` Status hasil skrining: *${depressionClasses[depressionStatus].label}* (skrining awal, bukan diagnosis).` : "";
-  return (
-    `Yth. Bapak/Ibu, kami informasikan bahwa pendampingan ${recipient === "parent" ? "ananda" : "mahasiswa"} ${patientName} di aplikasi Kalbu ${stage}.${professional}${result} ` +
+  const rows = [
+    `Nama: ${recipient === "parent" ? "ananda " : ""}${patientName}`,
+    `Tahap: ${consultationSteps[track][currentStepIndex(track, status)]}`,
+    professionalName ? `Profesional pendamping: ${professionalName}` : null,
+    depressionStatus ? `Status hasil skrining: ${depressionClasses[depressionStatus].label} (skrining awal, bukan diagnosis)` : null
+  ];
+  return [
+    "Yth. Bapak/Ibu, kami informasikan bahwa pendampingan mahasiswa di aplikasi Kalbu atas nama:",
+    rows.filter(Boolean).join("\n"),
     "Pesan ini bersifat rahasia dan dikirim otomatis, mohon tidak dibalas."
-  );
+  ].join("\n\n");
 }
 
 export function presentConsultation(flow: ConsultationFlow) {
@@ -336,7 +337,8 @@ export async function completeConsultation(professional: Professional, flowId: s
   return presentConsultation(flow);
 }
 
-// Psikolog internal, psikolog, dan psikiater yang ditugaskan meninjau dan dapat memperbarui status; dosen hanya memutuskan selesai/rujuk.
+// Psikolog internal, psikolog, dan psikiater yang ditugaskan meninjau dan dapat memperbarui status selama alur di tahap mereka;
+// dosen hanya memutuskan selesai/rujuk.
 const depressionStatusEditors = ["psychologist", "external_psychologist", "psychiatrist"];
 
 // Alasan wajib disimpan bersama perubahannya; laporan peninjauan perubahan itu (tanpa skor DASS-21, Docs/06 keputusan P) dikirim ke
@@ -344,6 +346,11 @@ const depressionStatusEditors = ["psychologist", "external_psychologist", "psych
 export async function updateDepressionStatus(professional: Professional, flowId: string, status: DepressionStatus, note: string) {
   if (!depressionStatusEditors.includes(professional.role)) throw new HttpError(403, "FORBIDDEN", "Your role cannot change the depression status");
   const flow = await requireFlowForProfessional(professional, flowId);
+  // Penugasan perujuk tetap aktif setelah merujuk, jadi tahap yang menentukan: setelah merujuk (atau alur selesai) status tidak bisa diubah lagi.
+  const stage: ConsultationStatus = flow.status;
+  if (stage === "completed" || stageRoles[stage] !== professional.role) {
+    throw new HttpError(409, "CONSULTATION_STATUS_CHANGED", "This consultation is not at your stage");
+  }
   const from = flow.depressionStatus;
   // Alur lama tidak punya status maupun consent pengiriman status ke orang tua/pimpinan kampus.
   if (!from) throw new HttpError(409, "DEPRESSION_STATUS_UNAVAILABLE", "This consultation has no depression status");

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 
 export type TrendPoint = { date: string; score: number; category: string | null };
 
@@ -39,11 +39,28 @@ const shortDate = (value: string) =>
 const longDate = (value: string) => new Date(value).toLocaleString("id-ID", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 const active = ref<number | null>(null);
+const figure = ref<HTMLElement | null>(null);
+const tooltip = ref<HTMLElement | null>(null);
+// Tooltip yang melewati tepi kartu digeser kembali ke dalam; di baris geser ponsel/tablet bagian yang keluar
+// memperlebar area gulir sehingga seluruh baris ikut bergeser.
+const nudge = ref(0);
+watch(active, async () => {
+  nudge.value = 0;
+  await nextTick();
+  const card = figure.value?.getBoundingClientRect();
+  const tip = tooltip.value?.getBoundingClientRect();
+  if (card && tip) nudge.value = Math.max(card.left - tip.left, Math.min(0, card.right - tip.right));
+});
 const tooltipStyle = computed(() => {
   if (active.value === null) return {};
   const left = (x(active.value) / width) * 100;
   const top = (y(props.points[active.value].score) / height) * 100;
-  return { left: `${left}%`, top: `${top}%`, transform: `translate(${left > 60 ? "-100%" : left < 40 ? "0" : "-50%"}, calc(-100% - 12px))` };
+  return {
+    left: `${left}%`,
+    top: `${top}%`,
+    marginLeft: `${nudge.value}px`,
+    transform: `translate(${left > 60 ? "-100%" : left < 40 ? "0" : "-50%"}, calc(-100% - 12px))`
+  };
 });
 
 function describe(point: TrendPoint) {
@@ -52,7 +69,7 @@ function describe(point: TrendPoint) {
 </script>
 
 <template>
-  <figure class="card p-4">
+  <figure ref="figure" class="card p-4">
     <figcaption class="flex items-baseline justify-between gap-2">
       <span class="text-title-md text-neutral-950">{{ label }}</span>
       <span v-if="points.length" class="text-body-md text-neutral-600">Terakhir {{ points[points.length - 1].score }}</span>
@@ -96,6 +113,7 @@ function describe(point: TrendPoint) {
       </svg>
       <div
         v-if="active !== null"
+        ref="tooltip"
         class="pointer-events-none absolute z-10 whitespace-nowrap rounded-control border border-neutral-100 bg-white px-3 py-2 shadow-sm"
         :style="tooltipStyle"
         role="presentation"

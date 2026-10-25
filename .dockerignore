@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+.git
+.github
+private-media
+graphify-out
+whatsapp-worker
+.agents
+.aws
+.codex

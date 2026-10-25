@@ -110,6 +110,8 @@ export type ConversationSummary = {
   participants: Person[];
   lastMessage: { body: string; mediaKind: MediaNoteKind | null; senderId: string; createdAt: string } | null;
   lastActivityAt: string;
+  // Ada pesan baru dari lawan bicara sejak percakapan terakhir dibuka (dihitung server).
+  unread: boolean;
 };
 
 export type MediaNoteKind = "voice" | "video";

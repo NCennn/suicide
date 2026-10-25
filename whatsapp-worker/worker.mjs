@@ -115,5 +115,11 @@ if (dryRun) {
     console.error(`WhatsApp disconnected: ${reason}`);
     process.exit(1);
   });
-  client.initialize();
+  await client.initialize();
+  // Koneksi Puppeteer ke Chromium bisa putus (mis. setelah laptop sleep) tanpa event di atas; tanpa ini tiap kirim gagal
+  // "Attempted to use detached Frame" dan menghabiskan jatah percobaan sampai pesan ditandai failed.
+  client.pupBrowser.on("disconnected", () => {
+    console.error("Chromium connection lost; restart the worker");
+    process.exit(1);
+  });
 }

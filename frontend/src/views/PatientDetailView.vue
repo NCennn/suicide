@@ -1,12 +1,23 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
-import { RiArrowLeftLine, RiChat3Line, RiCheckboxCircleLine, RiDownload2Line, RiHistoryLine, RiUserSharedLine } from "@remixicon/vue";
+import {
+  RiArrowLeftLine,
+  RiChat3Line,
+  RiCheckboxCircleLine,
+  RiCloseLine,
+  RiDownload2Line,
+  RiEdit2Line,
+  RiHistoryLine,
+  RiStickyNoteLine,
+  RiUserSharedLine
+} from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
+import FollowUpNoteCard from "../components/FollowUpNoteCard.vue";
 import { api } from "../api";
-import { alertDialog, noteDialog } from "../dialog";
-import { formatDateTime, modelLabel } from "../format";
+import { alertDialog, choiceNoteDialog, noteDialog } from "../dialog";
+import { formatDateTime } from "../format";
 import { printReport } from "../printReport";
 import { resultRows } from "../resultRows";
 import { useAuthStore } from "../stores/auth";
@@ -25,43 +36,27 @@ const saving = ref(false);
 // Laporan yang disematkan memuat datanya sendiri; kunci baru membuatnya memuat ulang setelah tahap atau status berubah.
 const reportKey = ref(0);
 
-const classLabel = (label: string) => reportTemplates[label]?.label ?? modelLabel(label);
-
-// Kategori Depresi DASS-21 dipetakan ke kelas laporan video agar label dan warna status seragam (sama dengan questionnaireInterpretation).
-const dassClass: Record<string, string> = { normal: "tidak_depresi", ringan: "ringan", sedang: "sedang_berat", berat: "sedang_berat", "sangat berat": "sedang_berat" };
-
-// Status dan alur konsultasi dari tes terbaru, DASS-21 atau rekaman video; keduanya sudah terurut terbaru dulu dari server.
+// Alur konsultasi (berisi status depresi) dari tes terbaru, DASS-21 atau rekaman video; keduanya sudah terurut terbaru dulu dari server.
 const latestStatus = computed(() => {
   const report = record.value?.reports[0];
   const video = record.value?.videos.find((item) => item.recordedAt && mainResult(item.results));
-  const depression = report?.results.find((item) => item.key === "depression");
-  // Tes terpadu: status dari alur (awal dari DASS-21, dapat diperbarui psikolog/psikiater); alur lama: dari kategori DASS-21.
-  const status = report?.consultation?.depressionStatus;
-  const fromDass = report && {
-    source: "Kuesioner DASS-21",
-    consultation: report.consultation,
-    date: report.createdAt,
-    template: reportTemplates[status ?? dassClass[depression?.category?.toLowerCase() ?? ""]],
-    label: report.prediction?.label ?? "Kategori belum ditetapkan",
-    detail:
-      (depression ? `Skor depresi ${depression.score}${depression.maxScore ? ` / ${depression.maxScore}` : ""}, kategori ${depression.category ?? "belum ditetapkan"}.` : "") +
-      (status && status !== report.prediction?.status ? " Status telah diperbarui oleh profesional." : "")
-  };
-  const prediction = video && mainResult(video.results)!.prediction;
-  const fromVideo = video && {
-    source: "Rekaman video",
-    consultation: video.consultation,
-    date: video.recordedAt!,
-    template: reportTemplates[prediction!],
-    label: classLabel(prediction!),
-    detail: "Model eksperimen, belum tervalidasi."
-  };
+  const fromDass = report && { consultation: report.consultation, date: report.createdAt };
+  const fromVideo = video && { consultation: video.consultation, date: video.recordedAt! };
   if (!fromDass || !fromVideo) return fromDass || fromVideo || null;
   return new Date(fromVideo.date) > new Date(fromDass.date) ? fromVideo : fromDass;
 });
 
 // Halaman pasien = laporan tes terakhir; satu tes = laporan DASS-21 + rekaman video (sama dengan baris teratas Riwayat tes).
 const latest = computed(() => (record.value ? (resultRows(record.value.reports, record.value.videos)[0] ?? null) : null));
+
+// Catatan pendampingan profesional lain untuk tes yang ditampilkan; catatan sendiri tetap di Riwayat tes.
+const otherNotes = computed(() =>
+  (record.value?.followUps ?? []).filter((note) => String(note.reportId) === String(latest.value?.report?.id) && String(note.author?.id) !== String(auth.user?.id))
+);
+// Server hanya membuka chat antarprofesional selama alur tes terbaru belum ditutup (rekan pendamping); server tetap memvalidasi.
+const canChatAuthors = computed(() => Boolean(latestStatus.value?.consultation && latestStatus.value.consultation.status !== "completed"));
+// Sheet bawah berisi catatan profesional lain (ponsel/tablet).
+const notesSheet = ref<HTMLDialogElement | null>(null);
 
 async function load() {
   if (!auth.token) return;
@@ -122,28 +117,30 @@ async function decide(consultation: Consultation, refer: boolean) {
   }
 }
 
-// Psikolog internal, psikolog, dan psikiater; alur lama tanpa status tidak dapat diubah (server juga menolak).
+// Psikolog internal, psikolog, dan psikiater, hanya di tahap aktif mereka (setelah merujuk atau selesai, tidak lagi);
+// alur lama tanpa status tidak dapat diubah. Server juga menolak keduanya.
 const depressionStatuses: DepressionStatus[] = ["tidak_depresi", "ringan", "sedang_berat"];
-const newStatus = ref<DepressionStatus | "">("");
 
 function canChangeStatus(consultation: Consultation) {
-  return consultation.depressionStatus !== null && ["psychologist", "external_psychologist", "psychiatrist"].includes(auth.user?.role ?? "");
+  return consultation.depressionStatus !== null && ["psychologist", "external_psychologist", "psychiatrist"].includes(auth.user?.role ?? "") && canComplete(consultation);
 }
 
+// Tombol di bilah bawah membuka modal berisi daftar status baru dan alasan; status saat ini tidak ditawarkan karena server mengabaikannya.
 async function changeStatus(consultation: Consultation) {
-  const status = newStatus.value;
-  if (!auth.token || !status || status === consultation.depressionStatus) return;
+  const current = consultation.depressionStatus;
+  if (!auth.token || !current) return;
   // Alasan wajib: dicantumkan di laporan peninjauan yang dapat dilihat pasien dan dikirim ke orang tua/wali serta pimpinan kampus.
-  const note = await noteDialog(
-    `Ubah status menjadi ${reportTemplates[status].label}?`,
-    "Tulis alasan perubahan dari peninjauan rekaman video dan transkrip. Alasan ini dicantumkan di laporan peninjauan yang dapat dilihat pasien dan dikirim ke orang tua/wali serta pimpinan kampus.",
+  const picked = await choiceNoteDialog(
+    "Ubah status depresi",
+    `Status saat ini: ${reportTemplates[current].label}. Tulis alasan perubahan dari peninjauan rekaman video dan transkrip. Alasan ini dicantumkan di laporan peninjauan yang dapat dilihat pasien dan dikirim ke orang tua/wali serta pimpinan kampus.`,
+    "Status baru",
+    depressionStatuses.filter((key) => key !== current).map((value) => ({ value, label: reportTemplates[value].label })),
     "Ubah status"
   );
-  if (note === null) return;
+  if (!picked) return;
   saving.value = true;
   try {
-    await api.updateDepressionStatus(auth.token, consultation.id, status, note);
-    newStatus.value = "";
+    await api.updateDepressionStatus(auth.token, consultation.id, picked.choice, picked.note);
     await load();
     alertDialog("success", "Status depresi diperbarui.");
   } catch (caught) {
@@ -153,27 +150,36 @@ async function changeStatus(consultation: Consultation) {
   }
 }
 
-async function openChat() {
-  if (!auth.token || !record.value) return;
+// Chat pasien (header) atau penulis catatan (kartu catatan).
+async function openChat(participantId: string) {
+  if (!auth.token) return;
+  // Sheet modal berada di atas dialog galat SweetAlert, jadi ditutup dulu.
+  notesSheet.value?.close();
   try {
-    const { conversationId } = await api.startConversation(auth.token, record.value.patient.id);
+    const { conversationId } = await api.startConversation(auth.token, participantId);
     await router.push({ path: "/chat", query: { c: String(conversationId) } });
   } catch (caught) {
     alertDialog("error", caught instanceof Error ? caught.message : "Chat tidak dapat dibuka.");
   }
 }
 
+// Ketuk latar di luar isi sheet menutupnya; Esc sudah ditangani <dialog>.
+function closeOnBackdrop(event: MouseEvent) {
+  if (event.target === notesSheet.value) notesSheet.value?.close();
+}
+
 onMounted(load);
 </script>
 
 <template>
-  <!-- Header glass seperti halaman laporan: menempel di bawah navbar (lg) atau di atas layar; aksi turun ke baris kedua bila sempit. -->
+  <!-- Header glass seperti halaman laporan: menempel di bawah navbar (lg) atau di atas layar, satu baris (turun ke baris kedua
+       hanya di layar < 360px). Judul dan tanggal hanya di desktop; di ponsel/tablet ada tombol catatan profesional (sheet bawah). -->
   <header class="sticky top-0 z-20 border-b border-white/60 bg-white/70 shadow-sm backdrop-blur-md lg:top-16 print:hidden">
     <div class="mx-auto flex max-w-page flex-wrap items-center gap-2 px-4 py-3 sm:px-6 lg:px-8">
       <RouterLink to="/pasien" class="btn-ghost btn-sm shrink-0" aria-label="Kembali ke daftar pasien">
         <RiArrowLeftLine class="h-5 w-5" aria-hidden="true" />
       </RouterLink>
-      <div class="min-w-[9rem] flex-1">
+      <div class="hidden min-w-[9rem] flex-1 lg:block">
         <p class="truncate text-title-md text-neutral-950">Laporan Hasil Tes</p>
         <p class="truncate text-body-sm text-neutral-600">{{ latest?.date ? formatDateTime(latest.date) : "–" }}</p>
       </div>
@@ -184,7 +190,13 @@ onMounted(load);
         <RouterLink :to="`/pasien/${patientId}/riwayat`" class="icon-btn" aria-label="Riwayat tes" title="Riwayat tes">
           <RiHistoryLine aria-hidden="true" />
         </RouterLink>
-        <button class="btn-primary btn-sm ml-1" type="button" :disabled="!record" @click="openChat"><RiChat3Line aria-hidden="true" />Chat pasien</button>
+        <button v-if="latest" class="icon-btn lg:hidden" type="button" aria-label="Catatan profesional" title="Catatan profesional" @click="notesSheet?.showModal()">
+          <RiStickyNoteLine aria-hidden="true" />
+        </button>
+        <!-- Label pendek di ponsel agar header muat satu baris; nama aksesibel tetap "Chat pasien". -->
+        <button class="btn-primary btn-sm ml-1" type="button" aria-label="Chat pasien" :disabled="!record" @click="record && openChat(record.patient.id)">
+          <RiChat3Line aria-hidden="true" /><span class="sm:hidden">Chat</span><span class="hidden sm:inline">Chat pasien</span>
+        </button>
       </div>
     </div>
   </header>
@@ -198,32 +210,32 @@ onMounted(load);
   </div>
 
   <component :is="latest.videoId ? VideoResultView : ResultDetailView" v-else :id="latest.videoId ?? latest.report?.id" :key="reportKey" :patient-id="patientId" embedded>
-    <!-- Status depresi terkini (dapat diperbarui psikolog/psikiater) beserta formulirnya; tidak ikut dicetak. -->
-    <section v-if="latestStatus" class="mx-auto mt-6 max-w-3xl space-y-4 rounded-surface border border-neutral-100 bg-white p-5 shadow-sm print:hidden" aria-labelledby="status-title">
-      <h2 id="status-title" class="text-title-md text-neutral-950">Status depresi saat ini</h2>
-      <AppAlert :tone="latestStatus.template?.tone ?? 'info'" :title="latestStatus.template?.label ?? latestStatus.label">
-        <p>Dari {{ latestStatus.source }}, {{ formatDateTime(latestStatus.date) }}. {{ latestStatus.detail }}</p>
-      </AppAlert>
-      <form v-if="latestStatus.consultation && canChangeStatus(latestStatus.consultation)" class="flex flex-wrap items-end gap-3" @submit.prevent="changeStatus(latestStatus.consultation)">
-        <div class="field min-w-[14rem] flex-1">
-          <label for="depression-status" class="field-label">Perbarui status depresi</label>
-          <select id="depression-status" v-model="newStatus" class="input" aria-describedby="depression-status-hint">
-            <option value="" disabled>Pilih status</option>
-            <option v-for="key in depressionStatuses" :key="key" :value="key">{{ reportTemplates[key].label }}</option>
-          </select>
-          <p id="depression-status-hint" class="field-hint">Wajib disertai alasan. Laporan peninjauan baru (tanpa skor DASS-21) dikirim ke orang tua/wali serta pimpinan kampus.</p>
-        </div>
-        <button class="btn-outline" type="submit" :disabled="saving || !newStatus || newStatus === latestStatus.consultation.depressionStatus">Simpan status</button>
-      </form>
+    <!-- Catatan profesional lain di kanan laporan pada desktop (w-72 + gap-8 laporan: lembar dan catatan selebar isi header);
+         di ponsel/tablet dibuka dari tombol catatan di header. Tidak ikut dicetak. -->
+    <section
+      v-if="otherNotes.length"
+      class="hidden w-72 shrink-0 space-y-4 rounded-surface border border-neutral-100 bg-white p-5 shadow-sm lg:block print:hidden"
+      aria-labelledby="professional-notes-title"
+    >
+      <h2 id="professional-notes-title" class="text-title-md text-neutral-950">Catatan profesional lain</h2>
+      <FollowUpNoteCard v-for="note in otherNotes" :key="note.id" :note="note">
+        <button v-if="note.author && canChatAuthors" class="btn-outline btn-sm mt-3" type="button" :aria-label="`Chat ${note.author.fullName}`" @click="openChat(note.author.id)">
+          <RiChat3Line aria-hidden="true" />Chat
+        </button>
+      </FollowUpNoteCard>
     </section>
   </component>
 
-  <!-- Bilah bawah: menempel di dasar layar, hanya untuk profesional di tahap aktif; server tetap memvalidasi. Bertumpuk di ponsel. -->
+  <!-- Bilah bawah: menempel di dasar layar, hanya untuk profesional di tahap aktif; server tetap memvalidasi.
+       Tombol memenuhi kontainer selebar header (padding sama), sama lebar per kolom; bertumpuk di ponsel. -->
   <div
     v-if="latestStatus?.consultation && canComplete(latestStatus.consultation)"
     class="sticky bottom-0 z-20 border-t border-white/60 bg-white/70 pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_2px_rgb(0_0_0/0.05)] backdrop-blur-md print:hidden"
   >
-    <div class="mx-auto grid max-w-page gap-2 px-4 py-3 sm:flex sm:justify-end sm:px-6 lg:px-8">
+    <div class="mx-auto grid max-w-page gap-2 px-4 py-3 sm:auto-cols-fr sm:grid-flow-col sm:px-6 lg:px-8">
+      <button v-if="canChangeStatus(latestStatus.consultation)" class="btn-outline" type="button" :disabled="saving" @click="changeStatus(latestStatus.consultation)">
+        <RiEdit2Line aria-hidden="true" />Ubah status depresi
+      </button>
       <button :class="nextStage(latestStatus.consultation) ? 'btn-outline' : 'btn-primary'" type="button" :disabled="saving" @click="decide(latestStatus.consultation, false)">
         <RiCheckboxCircleLine aria-hidden="true" />Selesai tanpa rujukan
       </button>
@@ -232,4 +244,25 @@ onMounted(load);
       </button>
     </div>
   </div>
+
+  <!-- Sheet bawah catatan profesional lain (ponsel/tablet); <dialog> modal menangani fokus, Esc, dan latar. -->
+  <dialog
+    ref="notesSheet"
+    class="mb-0 max-h-[85dvh] w-full max-w-none rounded-t-surface bg-white p-0 shadow-lg backdrop:bg-neutral-950/40 sm:max-w-xl"
+    aria-labelledby="notes-sheet-title"
+    @click="closeOnBackdrop"
+  >
+    <div class="space-y-4 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+      <div class="flex items-center justify-between gap-2">
+        <h2 id="notes-sheet-title" class="text-title-md text-neutral-950">Catatan profesional lain</h2>
+        <button class="icon-btn" type="button" aria-label="Tutup" @click="notesSheet?.close()"><RiCloseLine aria-hidden="true" /></button>
+      </div>
+      <p v-if="!otherNotes.length" class="text-body-lg text-neutral-600">Belum ada catatan dari profesional lain untuk tes ini.</p>
+      <FollowUpNoteCard v-for="note in otherNotes" :key="note.id" :note="note">
+        <button v-if="note.author && canChatAuthors" class="btn-outline btn-sm mt-3" type="button" :aria-label="`Chat ${note.author.fullName}`" @click="openChat(note.author.id)">
+          <RiChat3Line aria-hidden="true" />Chat
+        </button>
+      </FollowUpNoteCard>
+    </div>
+  </dialog>
 </template>
