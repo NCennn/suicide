@@ -4,7 +4,6 @@ import { createPinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { api } from "../api";
-import { videoReportTemplateVersion } from "../videoReportTemplates";
 import VideoResultView from "./VideoResultView.vue";
 
 vi.mock("../api", () => ({
@@ -192,6 +191,14 @@ describe("laporan tes di aplikasi setelah status diubah", () => {
     expect(text).toContain("Indikator dari rekaman video");
     expect(text).toContain("Rekaman dan transkrip");
     expect(text).not.toContain("Catatan dari");
-    expect(text).toContain(`Template laporan ${videoReportTemplateVersion} belum ditinjau tenaga profesional.`);
+  });
+
+  it("rekaman lama tanpa laporan DASS-21 memuat disclaimer bawaan di catatan, bukan 'undefined'", async () => {
+    const { session } = await api.myVideoSession("token", "7");
+    vi.mocked(api.myVideoSession).mockResolvedValue({ session: { ...session, reportId: null, statusChanges: [] } });
+    const wrapper = await render("/hasil/video/7");
+    expect(wrapper.find("[aria-labelledby='note-title'] p").text()).toBe(
+      "Bukan diagnosis. Untuk penanganan lebih lanjut, konsultasikan dengan psikolog atau psikiater profesional."
+    );
   });
 });

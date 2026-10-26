@@ -16,7 +16,7 @@ import { roleNames } from "../roleLabels";
 import { reportBands } from "../scoreScale";
 import { useAuthStore } from "../stores/auth";
 import type { CategoryBand, DepressionStatusChange, PatientProfileData, QuestionnaireReport, QuestionnaireVersion, VideoSessionDetail } from "../types";
-import { detectKeywords, mainResult, reportTemplate, videoReportTemplateVersion, wellbeingTips } from "../videoReportTemplates";
+import { detectKeywords, mainResult, reportTemplate, wellbeingTips } from "../videoReportTemplates";
 
 // Halaman pasien (/pasien/:id) menyematkan laporan tes terakhir: id dari props, header dan navigasi bawah milik halaman itu.
 const props = defineProps<{ patientId?: string; id?: string; embedded?: boolean; shared?: boolean }>();
@@ -64,10 +64,10 @@ const reviewer = computed(() => {
   const by = change.value?.changedBy;
   return by ? `${by.fullName} (${roleNames[by.role]})` : "profesional pendamping";
 });
-// Catatan penutup satu paragraf; disclaimer DASS-21 dan catatan template draf tidak dipakai di laporan peninjauan.
+// Catatan penutup satu paragraf; disclaimer DASS-21 tidak dipakai di laporan peninjauan.
 const closingNote = computed(() => {
   const disclaimer = "Bukan diagnosis. Untuk penanganan lebih lanjut, konsultasikan dengan psikolog atau psikiater profesional.";
-  return change.value ? `Dokumen ini disusun berdasarkan analisis yang dilakukan oleh ${reviewer.value}. ${disclaimer}` : `${report.value?.disclaimer}`;
+  return change.value ? `Dokumen ini disusun berdasarkan analisis yang dilakukan oleh ${reviewer.value}. ${disclaimer}` : report.value?.disclaimer || disclaimer;
 });
 const transcript = computed(() => session.value?.screeningReport?.transcript || session.value?.transcript || "");
 const transcriptSource = computed(() => {
