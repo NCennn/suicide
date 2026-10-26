@@ -10,6 +10,7 @@ const questionFindAll = vi.fn();
 const answerBulkCreate = vi.fn();
 const reportCreate = vi.fn();
 const createFlow = vi.fn();
+const requireNoActiveConsultation = vi.fn();
 
 vi.mock("../src/models/index.js", () => ({
   Consent: { findOne: consentFindOne },
@@ -22,9 +23,10 @@ vi.mock("../src/models/index.js", () => ({
   sequelize: { transaction: (callback: (transaction: object) => unknown) => callback({}) }
 }));
 vi.mock("../src/services/auditService.js", () => ({ writeAudit: vi.fn() }));
-vi.mock("../src/services/consultationFlowService.js", () => ({ createFlow, listFlowsBySource: vi.fn(), presentConsultation: vi.fn() }));
+vi.mock("../src/services/consultationFlowService.js", () => ({ createFlow, listFlowsBySource: vi.fn(), presentConsultation: vi.fn(), requireNoActiveConsultation }));
 
 const { startQuestionnaireSession, submitQuestionnaireSession, testTimeLimitMs } = await import("../src/services/questionnaireService.js");
+const { HttpError } = await import("../src/errors/httpError.js");
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000);
 // Konfigurasi uji (bukan ambang klinis): skor depresi 10 = Ringan.
@@ -76,6 +78,20 @@ describe("questionnaire = stage 2 of the integrated test", () => {
     await expect(submitQuestionnaireSession("1", "41", [])).rejects.toMatchObject({ code: "TEST_SESSION_EXPIRED" });
     expect(answerBulkCreate).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
+  });
+
+  // Mis. tes kedua di tab lain: tes yang dikirim lebih dulu sudah membuka alur konsultasi.
+  it("rejects a test submitted while another test's consultation is open, and saves nothing", async () => {
+    const update = vi.fn();
+    sessionFindOne.mockResolvedValue({ id: "40", versionId: "1", videoSessionId: "7", status: "in_progress", update });
+    videoFindOne.mockResolvedValue({ id: "7", startedAt: minutesAgo(20) });
+    requireNoActiveConsultation.mockRejectedValueOnce(new HttpError(409, "CONSULTATION_IN_PROGRESS", "open consultation"));
+    await expect(submitQuestionnaireSession("1", "40", [])).rejects.toMatchObject({ status: 409, code: "CONSULTATION_IN_PROGRESS" });
+    expect(requireNoActiveConsultation).toHaveBeenCalledWith("1", {});
+    expect(answerBulkCreate).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(reportCreate).not.toHaveBeenCalled();
+    expect(createFlow).not.toHaveBeenCalled();
   });
 
   // Tanpa penugasan otomatis: dosen dipilih pasien lewat nomor HP dosen setelah tes (collaborationService tidak dipanggil di sini).

@@ -42,8 +42,9 @@ vi.mock("../src/models/index.js", () => ({
   VideoSession: { findOne, create: videoCreate }
 }));
 vi.mock("../src/services/auditService.js", () => ({ writeAudit: vi.fn() }));
+const requireNoActiveConsultation = vi.fn();
 // Tanpa createFlow: skrining video tidak lagi membuat alur (status tes dari DASS-21).
-vi.mock("../src/services/consultationFlowService.js", () => ({ listFlowsBySource: vi.fn(), presentConsultation: vi.fn() }));
+vi.mock("../src/services/consultationFlowService.js", () => ({ listFlowsBySource: vi.fn(), presentConsultation: vi.fn(), requireNoActiveConsultation }));
 
 const { getMyVideoMediaPath, getMyVideoSession, runScreening, startVideoSession, storeVideoChunk } = await import("../src/services/videoService.js");
 
@@ -115,6 +116,11 @@ describe("integrated test start (video = stage 1)", () => {
     expect(videoCreate).not.toHaveBeenCalled();
 
     profileFindOne.mockResolvedValue({ parentWhatsapp: "6281200000000", faculty: "Teknik", studyProgram: "Informatika" });
+    requireNoActiveConsultation.mockRejectedValueOnce(new HttpError(409, "CONSULTATION_IN_PROGRESS", "open consultation"));
+    await expect(startVideoSession("patient-a")).rejects.toMatchObject({ status: 409, code: "CONSULTATION_IN_PROGRESS" });
+    expect(requireNoActiveConsultation).toHaveBeenCalledWith("patient-a");
+    expect(videoCreate).not.toHaveBeenCalled();
+
     videoCreate.mockResolvedValue({ id: 30 });
     await expect(startVideoSession("patient-a")).resolves.toEqual({ id: 30 });
   });

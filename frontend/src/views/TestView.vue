@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { onBeforeRouteLeave, useRouter } from "vue-router";
+import { onBeforeRouteLeave, RouterLink, useRouter } from "vue-router";
 import { RiCheckLine } from "@remixicon/vue";
 import AppAlert from "../components/AppAlert.vue";
 import PageHeader from "../components/PageHeader.vue";
@@ -8,7 +8,7 @@ import ProfileCompletionDialog from "../components/ProfileCompletionDialog.vue";
 import { api } from "../api";
 import { alertDialog, confirmDialog } from "../dialog";
 import { useAuthStore } from "../stores/auth";
-import type { PatientProfileData } from "../types";
+import type { PatientProfileData, QuestionnaireReport } from "../types";
 import QuestionnaireView from "./QuestionnaireView.vue";
 import VideoView from "./VideoView.vue";
 
@@ -22,6 +22,8 @@ const finished = ref(false);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const profile = ref<PatientProfileData | null>(null);
+// Satu tes per periode konsultasi: tes yang alurnya belum ditutup profesional menahan tes baru (server juga menolak).
+const openReport = ref<QuestionnaireReport | null>(null);
 // Hasil dikirim ke orang tua dan pimpinan kampus sesuai fakultas/prodi; server juga menolak tes tanpa data ini.
 const missing = computed(() =>
   loading.value
@@ -47,14 +49,16 @@ const stepNote = { done: "Selesai", current: "Tahap saat ini", upcoming: "Beriku
 onMounted(async () => {
   if (!auth.token) return;
   try {
-    profile.value = (await api.profile(auth.token)).profile;
+    const [profileData, reportData] = await Promise.all([api.profile(auth.token), api.myQuestionnaireReports(auth.token)]);
+    profile.value = profileData.profile;
+    openReport.value = reportData.reports.find((report) => report.consultation && report.consultation.status !== "completed") ?? null;
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Profil tidak dapat dimuat. Muat ulang halaman.";
   } finally {
     loading.value = false;
   }
   // Pengguna baru: data wajib langsung diminta lewat modal, tanpa pindah ke halaman Profil.
-  if (!error.value && missing.value.length) profileDialog.value?.open();
+  if (!error.value && !openReport.value && missing.value.length) profileDialog.value?.open();
 });
 
 // Modal tidak memulai tes: persetujuan rekaman tetap lewat tombol "Setujui dan mulai".
@@ -157,12 +161,16 @@ async function onSubmitted() {
         </p>
       </AppAlert>
       <AppAlert v-if="error" class="mt-6" tone="danger">{{ error }}</AppAlert>
+      <AppAlert v-else-if="openReport" class="mt-6" tone="info" title="Kamu masih dalam masa konsultasi">
+        <p>Tes berikutnya bisa dilakukan setelah profesional pendampingmu menyelesaikan konsultasi dari tes sebelumnya.</p>
+        <RouterLink class="text-link mt-2" :to="openReport.videoSessionId ? `/hasil/video/${openReport.videoSessionId}` : '/hasil'">Lihat tahap konsultasi</RouterLink>
+      </AppAlert>
       <AppAlert v-else-if="missing.length" class="mt-6" tone="warning" title="Lengkapi profil terlebih dahulu">
         <p>Wajib diisi sebelum tes: {{ missing.join(", ") }}.</p>
         <button class="text-link mt-2" type="button" @click="profileDialog?.open()">Lengkapi sekarang</button>
       </AppAlert>
       <!-- Data wajib belum lengkap: tombol membuka modal profil (bukan tombol mati). -->
-      <button class="btn-primary mt-6" type="button" :disabled="loading || Boolean(error)" @click="missing.length ? profileDialog?.open() : (stage = 'video')">
+      <button class="btn-primary mt-6" type="button" :disabled="loading || Boolean(error) || Boolean(openReport)" @click="missing.length ? profileDialog?.open() : (stage = 'video')">
         Setujui dan mulai
       </button>
       <ProfileCompletionDialog ref="profileDialog" :profile="profile" @saved="onProfileSaved" />

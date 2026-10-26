@@ -5,6 +5,7 @@ const flowFindByPk = vi.fn();
 const flowCreate = vi.fn();
 const flowUpdate = vi.fn();
 const flowFindAll = vi.fn();
+const flowCount = vi.fn();
 const changeCreate = vi.fn();
 const changeFindAll = vi.fn();
 const assignmentCount = vi.fn();
@@ -29,7 +30,7 @@ const noteCreate = vi.fn();
 vi.mock("../src/models/index.js", () => ({
   Assignment: { count: assignmentCount, findOne: assignmentFindOne },
   CampusLeaderContact: { findAll: leaderFindAll },
-  ConsultationFlow: { create: flowCreate, findAll: flowFindAll, findByPk: flowFindByPk, update: flowUpdate },
+  ConsultationFlow: { count: flowCount, create: flowCreate, findAll: flowFindAll, findByPk: flowFindByPk, update: flowUpdate },
   ConversationMember: { findAll: memberFindAll },
   DepressionStatusChange: { create: changeCreate, findAll: changeFindAll },
   FollowUpNote: { create: noteCreate },
@@ -57,6 +58,7 @@ const {
   recommendExternalPsychologist,
   recommendPsychiatrist,
   recommendPsychologist,
+  requireNoActiveConsultation,
   stepStates,
   updateDepressionStatus,
   whatsappMessage
@@ -359,6 +361,16 @@ describe("required referral and completion notes", () => {
     flowUpdate.mockResolvedValue([0]);
     await expect(recommendPsychologist(lecturer, "5", note)).rejects.toMatchObject({ status: 409 });
     expect(noteCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("one test per consultation period", () => {
+  it("blocks a new test while an earlier test's flow is open, ignoring closed flows and legacy flows without a report", async () => {
+    flowCount.mockResolvedValue(1);
+    await expect(requireNoActiveConsultation(1)).rejects.toMatchObject({ status: 409, code: "CONSULTATION_IN_PROGRESS" });
+    expect(flowCount).toHaveBeenCalledWith({ where: { patientId: 1, status: { [Op.ne]: "completed" }, reportId: { [Op.ne]: null } }, transaction: undefined });
+    flowCount.mockResolvedValue(0);
+    await expect(requireNoActiveConsultation(1)).resolves.toBeUndefined();
   });
 });
 

@@ -11,7 +11,7 @@ import { HttpError } from "../errors/httpError.js";
 import { env } from "../config/env.js";
 import { Consent, ConsultationFlow, PatientProfile, VideoSession } from "../models/index.js";
 import { writeAudit } from "./auditService.js";
-import { currentProfessional, listFlowsBySource, listStatusChanges, presentConsultation } from "./consultationFlowService.js";
+import { currentProfessional, listFlowsBySource, listStatusChanges, presentConsultation, requireNoActiveConsultation } from "./consultationFlowService.js";
 import { uploadLimiter, writePrivateMedia } from "./mediaStorage.js";
 import type { RecordedVideoInput } from "../validators/videoValidators.js";
 
@@ -53,6 +53,7 @@ export async function startVideoSession(userId: string) {
   if (!profile.faculty || !profile.studyProgram) {
     throw new HttpError(409, "STUDY_PROGRAM_REQUIRED", "Faculty and study program are required before the test");
   }
+  await requireNoActiveConsultation(userId);
 
   const session = await VideoSession.create({ userId, consentPolicyVersion: consent.policyVersion });
   await writeAudit({ actorUserId: userId, action: "video.session.started", targetType: "video_session", targetId: session.id });

@@ -11,7 +11,7 @@ import {
   sequelize
 } from "../models/index.js";
 import { writeAudit } from "./auditService.js";
-import { createFlow, currentProfessional, listFlowsBySource, presentConsultation } from "./consultationFlowService.js";
+import { createFlow, currentProfessional, listFlowsBySource, presentConsultation, requireNoActiveConsultation } from "./consultationFlowService.js";
 import { scoreBySubscale, type ScoreAnswer } from "./questionnaireScoringService.js";
 import { interpretScores, predictDepressionClass, readScoringConfig } from "./questionnaireInterpretation.js";
 
@@ -146,6 +146,9 @@ export async function submitQuestionnaireSession(userId: string, sessionId: stri
       throw new HttpError(409, "SESSION_ALREADY_COMPLETED", "Questionnaire session is already completed");
     }
     const video = await requireTestVideo(userId, session.videoSessionId, transaction);
+    // Tes lain (mis. di tab lain) yang dikirim lebih dulu sudah membuka alur konsultasi.
+    // shortcut: dua kiriman yang tepat bersamaan bisa lolos keduanya, kunci baris pasien (FOR UPDATE) bila itu terjadi.
+    await requireNoActiveConsultation(userId, transaction);
 
     const version = await QuestionnaireVersion.findByPk(session.versionId, { transaction });
     if (!version) {

@@ -184,6 +184,13 @@ export async function createFlow(
   return flow;
 }
 
+// Satu tes per periode konsultasi: tes baru ditolak selama alur tes sebelumnya belum ditutup profesional (completeConsultation).
+// Alur lama tanpa laporan DASS-21 tidak bisa ditutup (requireNoteReport), jadi tidak ikut menahan tes.
+export async function requireNoActiveConsultation(patientId: number | string, transaction?: Transaction) {
+  const active = await ConsultationFlow.count({ where: { patientId, status: { [Op.ne]: "completed" }, reportId: { [Op.ne]: null } }, transaction });
+  if (active > 0) throw new HttpError(409, "CONSULTATION_IN_PROGRESS", "A new test is available after your current consultation is completed");
+}
+
 export async function listFlowsBySource(key: "reportId" | "videoSessionId", ids: Array<string | number>) {
   if (ids.length === 0) return new Map<string, ConsultationFlow>();
   const flows = await ConsultationFlow.findAll({ where: { [key]: { [Op.in]: ids.map(Number) } } });
