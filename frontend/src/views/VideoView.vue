@@ -93,9 +93,9 @@ async function start() {
     stream.value = camera;
     if (preview.value) preview.value.srcObject = camera;
     expressionCounts = {};
-    if (screeningEnabled && preview.value) {
+    if (preview.value) {
       const video = preview.value;
-      // Impor dinamis: bundle mediapipe (~12 MB wasm) hanya dimuat saat fitur eksperimen aktif.
+      // Impor dinamis: bundle mediapipe (~12 MB wasm) hanya dimuat saat kamera tes video menyala.
       import("../expression")
         .then(({ startExpressionDetector }) =>
           startExpressionDetector(video, (e) => {
@@ -246,7 +246,7 @@ onBeforeUnmount(() => {
             <span v-if="engine" class="text-neutral-500">· transkrip {{ engine === "on-device" ? "di perangkat" : "cloud" }}</span>
           </p>
           <!-- Tanpa aria-live: label berganti beberapa kali per detik dan akan membanjiri pembaca layar. -->
-          <p v-if="screeningEnabled" class="badge bg-black/70 text-white">
+          <p class="badge bg-black/70 text-white">
             Ekspresi (eksperimen): {{ expression === "Marah" ? "Marah/Kesal" : expression ?? "wajah tidak terdeteksi" }}
           </p>
           <button class="btn-outline" type="button" @click="stop"><RiStopCircleLine aria-hidden="true" />Hentikan</button>
