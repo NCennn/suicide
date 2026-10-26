@@ -192,5 +192,6 @@ describe("laporan tes di aplikasi setelah status diubah", () => {
     expect(text).toContain("Indikator dari rekaman video");
     expect(text).toContain("Rekaman dan transkrip");
     expect(text).not.toContain("Catatan dari");
+    expect(text).toContain(`Template laporan ${videoReportTemplateVersion} belum ditinjau tenaga profesional.`);
   });
 });

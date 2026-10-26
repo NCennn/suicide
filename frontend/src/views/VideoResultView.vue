@@ -64,10 +64,10 @@ const reviewer = computed(() => {
   const by = change.value?.changedBy;
   return by ? `${by.fullName} (${roleNames[by.role]})` : "profesional pendamping";
 });
-// Catatan penutup satu paragraf; disclaimer DASS-21 tidak dipakai di laporan peninjauan.
+// Catatan penutup satu paragraf; disclaimer DASS-21 dan catatan template draf tidak dipakai di laporan peninjauan.
 const closingNote = computed(() => {
   const disclaimer = "Bukan diagnosis. Untuk penanganan lebih lanjut, konsultasikan dengan psikolog atau psikiater profesional.";
-  return change.value ? `Dokumen ini disusun berdasarkan analisis yang dilakukan oleh ${reviewer.value}. ${disclaimer}` : report.value?.disclaimer || disclaimer;
+  return change.value ? `Dokumen ini disusun berdasarkan analisis yang dilakukan oleh ${reviewer.value}. ${disclaimer}` : `${report.value?.disclaimer}`;
 });
 const transcript = computed(() => session.value?.screeningReport?.transcript || session.value?.transcript || "");
 const transcriptSource = computed(() => {
@@ -347,7 +347,7 @@ onBeforeUnmount(() => {
 
         <section class="mt-8 break-inside-avoid" aria-labelledby="note-title">
           <h2 id="note-title" class="report-heading">Catatan</h2>
-          <p class="mt-3 text-body-md text-neutral-700">{{ closingNote }} Rekomendasi dan tips di laporan ini berasal dari template {{ videoReportTemplateVersion }} yang belum ditinjau tenaga profesional.</p>
+          <p class="mt-3 text-body-md text-neutral-700">{{ closingNote }}</p>
         </section>
       </ReportSheet>
       <!-- Tambahan dari halaman yang menyematkan laporan ini (mis. catatan profesional lain di halaman pasien). -->
