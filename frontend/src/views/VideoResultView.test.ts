@@ -4,6 +4,7 @@ import { createPinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { api } from "../api";
+import { videoReportTemplateVersion } from "../videoReportTemplates";
 import VideoResultView from "./VideoResultView.vue";
 
 vi.mock("../api", () => ({

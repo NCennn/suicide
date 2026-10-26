@@ -347,7 +347,7 @@ onBeforeUnmount(() => {
 
         <section class="mt-8 break-inside-avoid" aria-labelledby="note-title">
           <h2 id="note-title" class="report-heading">Catatan</h2>
-          <p class="mt-3 text-body-md text-neutral-700">{{ closingNote }} Template laporan {{ videoReportTemplateVersion }} belum ditinjau tenaga profesional.</p>
+          <p class="mt-3 text-body-md text-neutral-700">{{ closingNote }} Rekomendasi dan tips di laporan ini berasal dari template {{ videoReportTemplateVersion }} yang belum ditinjau tenaga profesional.</p>
         </section>
       </ReportSheet>
       <!-- Tambahan dari halaman yang menyematkan laporan ini (mis. catatan profesional lain di halaman pasien). -->
