@@ -1,10 +1,12 @@
 import { createRouter, createWebHistory } from "vue-router";
+import { api } from "./api";
 import { useAuthStore } from "./stores/auth";
 import LoginView from "./views/LoginView.vue";
 import RegisterView from "./views/RegisterView.vue";
 import DashboardView from "./views/DashboardView.vue";
 import TestView from "./views/TestView.vue";
 import ChatView from "./views/ChatView.vue";
+import LecturerView from "./views/LecturerView.vue";
 import CampusLeadersView from "./views/CampusLeadersView.vue";
 import ResultsView from "./views/ResultsView.vue";
 import ResultDetailView from "./views/ResultDetailView.vue";
@@ -40,18 +42,48 @@ export const router = createRouter({
     },
     { path: "/login", component: LoginView, meta: { guestOnly: true } },
     { path: "/register", component: RegisterView, meta: { guestOnly: true } },
-    { path: "/dashboard", component: DashboardView, meta: { requiresAuth: true } },
+    {
+      path: "/dashboard",
+      component: DashboardView,
+      meta: { requiresAuth: true },
+      // Pasien yang sudah tes tapi belum memvalidasi nomor dosen (belum punya penugasan aktif) mendarat di /dosen untuk tes terakhirnya
+      // saat masuk ke area aplikasi: aplikasi dibuka, setelah login/daftar, atau dari halaman publik (beranda situs, edukasi; meta START_LOCATION
+      // juga kosong). Dari halaman aplikasi (tombol kembali, Beranda) dasbor tetap terbuka. Gagal memuat data tidak menghalangi dasbor.
+      beforeEnter: async (_to, from) => {
+        const auth = useAuthStore();
+        if (auth.user?.role !== "patient" || !auth.token || from.meta.requiresAuth) return true;
+        const data = await Promise.all([api.assignments(auth.token), api.myQuestionnaireReports(auth.token)]).catch(() => null);
+        const latest = data?.[1].reports.find((report) => report.videoSessionId);
+        if (!data || !latest || data[0].assignments.some((assignment) => assignment.status === "active")) return true;
+        return { path: "/dosen", query: { hasil: latest.videoSessionId } };
+      }
+    },
     // Tes terpadu: rekaman video lalu kuesioner; alamat lama dialihkan.
     { path: "/tes", component: TestView, meta: { requiresAuth: true, roles: ["patient"] } },
     { path: "/questionnaire", redirect: "/tes" },
     { path: "/video", redirect: "/tes" },
     { path: "/hasil", component: ResultsView, meta: { requiresAuth: true, roles: ["patient"] } },
-    { path: "/hasil/:id", component: ResultDetailView, meta: { requiresAuth: true, report: true, roles: ["patient"] } },
+    // Laporan DASS-21 pasien dihapus: hasil, skor, dan acuan kategori ada di laporan video; tautan lama dibuka ke daftar hasil.
+    { path: "/hasil/:id", redirect: "/hasil" },
     { path: "/hasil/video/:id", component: VideoResultView, meta: { requiresAuth: true, report: true, roles: ["patient"] } },
     // Dicetak worker WhatsApp menjadi PDF untuk orang tua dan pimpinan kampus; data disisipkan worker, jadi tanpa login (Docs/06 keputusan M).
     { path: "/laporan/whatsapp", component: VideoResultView, props: { shared: true, embedded: true }, meta: { report: true } },
     { path: "/profil", component: ProfileView, meta: { requiresAuth: true } },
-    { path: "/chat", component: ChatView, meta: { requiresAuth: true, fullscreen: true } },
+    {
+      path: "/chat",
+      component: ChatView,
+      meta: { requiresAuth: true, fullscreen: true },
+      // Pasien baru bisa chat setelah terhubung dengan dosen pendamping lewat nomor HP dosen (/dosen); server tetap menolak kontak tanpa
+      // penugasan. Hanya saat masuk ke /chat (bukan saat ganti percakapan); gagal memuat penugasan tidak mengunci chat.
+      beforeEnter: async () => {
+        const auth = useAuthStore();
+        if (auth.user?.role !== "patient" || !auth.token) return true;
+        const result = await api.assignments(auth.token).catch(() => null);
+        return !result || result.assignments.some((assignment) => assignment.status === "active") || "/dosen";
+      }
+    },
+    // Setelah tes, atau dari chat selama belum punya penugasan aktif.
+    { path: "/dosen", component: LecturerView, meta: { requiresAuth: true, roles: ["patient"] } },
     { path: "/collaboration", redirect: "/chat" },
     { path: "/pasien", component: PatientsView, meta: { requiresAuth: true, roles: ["lecturer", "psychologist", "external_psychologist", "psychiatrist"] } },
     // Halaman pasien = laporan tes terakhir: tata letak laporan (tanpa navbar & navigasi bawah aplikasi di ponsel).

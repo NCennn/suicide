@@ -11,6 +11,8 @@ const auth = useAuthStore();
 const isPatient = ref(false);
 // Profesional (bukan pasien/admin) dapat menerima notifikasi WhatsApp.
 const isProfessional = ref(false);
+// Nomor dosen juga dipakai mahasiswa untuk terhubung sebagai dosen pendamping (/dosen).
+const isLecturer = ref(false);
 const loading = ref(true);
 const loadError = ref<string | null>(null);
 
@@ -26,6 +28,7 @@ onMounted(async () => {
     const result = await api.profile(auth.token);
     isPatient.value = result.user.role === "patient";
     isProfessional.value = !isPatient.value && result.user.role !== "admin";
+    isLecturer.value = result.user.role === "lecturer";
     Object.assign(form, {
       fullName: result.user.fullName,
       whatsapp: result.user.whatsapp ?? "",
@@ -174,6 +177,7 @@ async function changePassword() {
             aria-describedby="profile-wa-hint"
           />
           <p id="profile-wa-hint" class="field-hint">
+            <template v-if="isLecturer">Mahasiswa memasukkan nomor ini setelah tes untuk terhubung dengan Anda sebagai dosen pendamping; jika dikosongkan, mahasiswa tidak dapat terhubung. </template>
             Untuk notifikasi WhatsApp saat Anda mendapat pasien baru dan saat ada pesan chat yang belum dibaca lebih dari 1 jam. Kosongkan untuk berhenti
             menerima.
           </p>

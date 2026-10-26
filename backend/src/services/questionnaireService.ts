@@ -11,7 +11,7 @@ import {
   sequelize
 } from "../models/index.js";
 import { writeAudit } from "./auditService.js";
-import { assignLecturerForFlow, createFlow, currentProfessional, listFlowsBySource, presentConsultation } from "./consultationFlowService.js";
+import { createFlow, currentProfessional, listFlowsBySource, presentConsultation } from "./consultationFlowService.js";
 import { scoreBySubscale, type ScoreAnswer } from "./questionnaireScoringService.js";
 import { interpretScores, predictDepressionClass, readScoringConfig } from "./questionnaireInterpretation.js";
 
@@ -137,7 +137,7 @@ export async function startQuestionnaireSession(userId: string, videoSessionId: 
 }
 
 export async function submitQuestionnaireSession(userId: string, sessionId: string, answers: ScoreAnswer[]) {
-  const { report, flow, label } = await sequelize.transaction(async (transaction) => {
+  return sequelize.transaction(async (transaction) => {
     const session = await QuestionnaireSession.findOne({ where: { id: sessionId, userId }, transaction });
     if (!session) {
       throw new HttpError(404, "SESSION_NOT_FOUND", "Questionnaire session not found");
@@ -177,21 +177,9 @@ export async function submitQuestionnaireSession(userId: string, sessionId: stri
     const itemCounts: Record<string, number> = {};
     for (const question of questions) itemCounts[question.subscale] = (itemCounts[question.subscale] ?? 0) + 1;
     const prediction = predictDepressionClass(interpretScores(scores, readScoringConfig(version.scoringConfig), itemCounts));
-    const flow = prediction
-      ? await createFlow({ reportId: Number(report.id), videoSessionId: Number(video.id) }, Number(userId), prediction, transaction)
-      : null;
-    return { report, flow, label: prediction?.label ?? "" };
+    if (prediction) await createFlow({ reportId: Number(report.id), videoSessionId: Number(video.id) }, Number(userId), prediction, transaction);
+    return report;
   });
-
-  // Setelah laporan tersimpan: penugasan otomatis ke dosen. Kegagalan tidak membatalkan laporan.
-  if (flow) {
-    try {
-      await assignLecturerForFlow(flow, label);
-    } catch {
-      console.error("Auto-assignment failed");
-    }
-  }
-  return report;
 }
 
 // Pemanggil wajib memastikan hak akses ke patientId (pemilik atau profesional yang ditugaskan).

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { onBeforeRouteLeave, RouterLink, useRouter } from "vue-router";
+import { onBeforeRouteLeave, useRouter } from "vue-router";
 import { RiCheckLine } from "@remixicon/vue";
 import AppAlert from "../components/AppAlert.vue";
 import PageHeader from "../components/PageHeader.vue";
+import ProfileCompletionDialog from "../components/ProfileCompletionDialog.vue";
 import { api } from "../api";
-import { confirmDialog } from "../dialog";
+import { alertDialog, confirmDialog } from "../dialog";
 import { useAuthStore } from "../stores/auth";
+import type { PatientProfileData } from "../types";
 import QuestionnaireView from "./QuestionnaireView.vue";
 import VideoView from "./VideoView.vue";
 
@@ -19,7 +21,18 @@ const videoSessionId = ref<string | null>(null);
 const finished = ref(false);
 const loading = ref(true);
 const error = ref<string | null>(null);
-const missing = ref<string[]>([]);
+const profile = ref<PatientProfileData | null>(null);
+// Hasil dikirim ke orang tua dan pimpinan kampus sesuai fakultas/prodi; server juga menolak tes tanpa data ini.
+const missing = computed(() =>
+  loading.value
+    ? []
+    : [
+        !profile.value?.parentWhatsapp && "nomor WhatsApp orang tua/wali",
+        !profile.value?.faculty && "fakultas",
+        !profile.value?.studyProgram && "program studi"
+      ].filter((item): item is string => Boolean(item))
+);
+const profileDialog = ref<InstanceType<typeof ProfileCompletionDialog> | null>(null);
 const inProgress = computed(() => stage.value !== "intro" && !finished.value);
 const stages = [
   { key: "video", label: "Rekaman video" },
@@ -30,19 +43,21 @@ const currentIndex = computed(() => stages.findIndex((item) => item.key === stag
 onMounted(async () => {
   if (!auth.token) return;
   try {
-    const { profile } = await api.profile(auth.token);
-    // Hasil dikirim ke orang tua dan pimpinan kampus sesuai fakultas/prodi; server juga menolak tes tanpa data ini.
-    missing.value = [
-      !profile?.parentWhatsapp && "nomor WhatsApp orang tua/wali",
-      !profile?.faculty && "fakultas",
-      !profile?.studyProgram && "program studi"
-    ].filter((item): item is string => Boolean(item));
+    profile.value = (await api.profile(auth.token)).profile;
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Profil tidak dapat dimuat. Muat ulang halaman.";
   } finally {
     loading.value = false;
   }
+  // Pengguna baru: data wajib langsung diminta lewat modal, tanpa pindah ke halaman Profil.
+  if (!error.value && missing.value.length) profileDialog.value?.open();
 });
+
+// Modal tidak memulai tes: persetujuan rekaman tetap lewat tombol "Setujui dan mulai".
+function onProfileSaved(saved: PatientProfileData) {
+  profile.value = saved;
+  alertDialog("success", "Profil lengkap. Baca ketentuan tes, lalu tekan Setujui dan mulai.");
+}
 
 onBeforeRouteLeave(
   () =>
@@ -61,10 +76,10 @@ function onRecorded(sessionId: string) {
   window.scrollTo({ top: 0 });
 }
 
-// Hasil tes ditampilkan sebagai laporan video; laporan itu menautkan ke hasil DASS-21.
+// Setelah tes pasien memasukkan nomor HP dosen pendamping; halaman itu menautkan ke laporan hasil tes (laporan video).
 async function onSubmitted() {
   finished.value = true;
-  await router.push({ path: `/hasil/video/${videoSessionId.value}`, query: { baru: "1" } });
+  await router.push({ path: "/dosen", query: { hasil: videoSessionId.value } });
 }
 </script>
 
@@ -114,6 +129,9 @@ async function onSubmitted() {
           <RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />Hasil diproses setelah kedua tahap selesai, lalu laporan hasil tes dikirim lewat
           WhatsApp ke orang tua/wali dan pimpinan kampus (tanpa rekaman dan transkrip).
         </li>
+        <li class="flex gap-3">
+          <RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />Setelah tes, masukkan nomor HP dosen pendampingmu untuk mulai konsultasi lewat chat.
+        </li>
       </ul>
       <AppAlert class="mt-6" tone="warning" title="Persetujuan rekaman">
         <p>Dengan mulai, kamu menyetujui perekaman kamera dan mikrofon untuk pengembangan fitur skrining. Rekaman beserta laporannya (termasuk transkrip) dapat dilihat oleh dosen, psikolog, atau psikiater yang ditugaskan kepadamu. Retensi dan tujuan produksi harus disahkan sebelum rilis.</p>
@@ -132,9 +150,13 @@ async function onSubmitted() {
       <AppAlert v-if="error" class="mt-6" tone="danger">{{ error }}</AppAlert>
       <AppAlert v-else-if="missing.length" class="mt-6" tone="warning" title="Lengkapi profil terlebih dahulu">
         <p>Wajib diisi sebelum tes: {{ missing.join(", ") }}.</p>
-        <RouterLink to="/profil" class="text-link mt-2">Lengkapi di profil</RouterLink>
+        <button class="text-link mt-2" type="button" @click="profileDialog?.open()">Lengkapi sekarang</button>
       </AppAlert>
-      <button class="btn-primary mt-6" type="button" :disabled="loading || Boolean(error) || missing.length > 0" @click="stage = 'video'">Setujui dan mulai</button>
+      <!-- Data wajib belum lengkap: tombol membuka modal profil (bukan tombol mati). -->
+      <button class="btn-primary mt-6" type="button" :disabled="loading || Boolean(error)" @click="missing.length ? profileDialog?.open() : (stage = 'video')">
+        Setujui dan mulai
+      </button>
+      <ProfileCompletionDialog ref="profileDialog" :profile="profile" @saved="onProfileSaved" />
     </div>
 
     <VideoView v-else-if="stage === 'video'" @recorded="onRecorded" />

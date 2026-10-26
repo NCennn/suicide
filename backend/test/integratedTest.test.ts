@@ -10,7 +10,6 @@ const questionFindAll = vi.fn();
 const answerBulkCreate = vi.fn();
 const reportCreate = vi.fn();
 const createFlow = vi.fn();
-const assignLecturerForFlow = vi.fn();
 
 vi.mock("../src/models/index.js", () => ({
   Consent: { findOne: consentFindOne },
@@ -23,7 +22,7 @@ vi.mock("../src/models/index.js", () => ({
   sequelize: { transaction: (callback: (transaction: object) => unknown) => callback({}) }
 }));
 vi.mock("../src/services/auditService.js", () => ({ writeAudit: vi.fn() }));
-vi.mock("../src/services/consultationFlowService.js", () => ({ assignLecturerForFlow, createFlow, listFlowsBySource: vi.fn(), presentConsultation: vi.fn() }));
+vi.mock("../src/services/consultationFlowService.js", () => ({ createFlow, listFlowsBySource: vi.fn(), presentConsultation: vi.fn() }));
 
 const { startQuestionnaireSession, submitQuestionnaireSession, testTimeLimitMs } = await import("../src/services/questionnaireService.js");
 
@@ -79,11 +78,11 @@ describe("questionnaire = stage 2 of the integrated test", () => {
     expect(update).not.toHaveBeenCalled();
   });
 
-  it("creates one flow for both reports with the DASS-21 status, then assigns a lecturer", async () => {
+  // Tanpa penugasan otomatis: dosen dipilih pasien lewat nomor HP dosen setelah tes (collaborationService tidak dipanggil di sini).
+  it("creates one flow for both reports with the DASS-21 status and returns the report", async () => {
     sessionFindOne.mockResolvedValue({ id: "40", versionId: "1", videoSessionId: "7", status: "in_progress", update: vi.fn() });
     videoFindOne.mockResolvedValue({ id: "7", startedAt: minutesAgo(20) });
-    await submitQuestionnaireSession("1", "40", questions.map((question) => ({ questionId: question.id, value: 1 })));
+    await expect(submitQuestionnaireSession("1", "40", questions.map((question) => ({ questionId: question.id, value: 1 })))).resolves.toMatchObject({ id: "70" });
     expect(createFlow).toHaveBeenCalledWith({ reportId: 70, videoSessionId: 7 }, 1, expect.objectContaining({ status: "ringan", track: "lecturer_only" }), {});
-    expect(assignLecturerForFlow).toHaveBeenCalledWith({ id: 9 }, "Depresi ringan");
   });
 });

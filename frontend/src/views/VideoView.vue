@@ -27,6 +27,11 @@ const sessionId = ref<string | null>(null);
 const recordingStartedAt = ref<number | null>(null);
 const recording = ref(false);
 const saving = ref(false);
+// Bilah progres setelah rekaman berhenti: null = menyiapkan (transkrip terakhir, potongan langsung), 0..1 = bagian yang terunggah;
+// setelah 1 server menyimpan rekaman dan datanya.
+const uploadProgress = ref<number | null>(null);
+const uploadPercent = computed(() => Math.round((uploadProgress.value ?? 0) * 100));
+const saveStep = computed(() => (uploadProgress.value === null ? "Menyiapkan rekaman…" : uploadProgress.value < 1 ? "Mengunggah rekaman…" : "Menyimpan rekaman…"));
 const error = ref<string | null>(null);
 // Tes tidak dapat dijeda: rekaman yang terputus (tab tidak aktif, keluar halaman) tidak diunggah dan harus diulang.
 let discard = false;
@@ -164,17 +169,24 @@ async function finish() {
   recording.value = false;
   stopStream();
   exitFullscreen();
+  // Bilah progres tampil begitu rekaman berhenti: menunggu transkrip terakhir bisa sampai 3 detik.
+  saving.value = !discard && Boolean(currentSessionId && token) && chunks.length > 0;
+  uploadProgress.value = null;
   if (transcriber) transcript.value = await transcriber.stop();
   transcriber = null;
   interim.value = "";
-  if (discard || !currentSessionId || !token || chunks.length === 0) return;
+  if (discard || !currentSessionId || !token || chunks.length === 0) {
+    saving.value = false;
+    return;
+  }
 
   const durationMs = Math.max(1, Date.now() - (recordingStartedAt.value ?? Date.now()));
   const blob = new Blob(chunks, { type: chunks[0].type || "video/webm" });
-  saving.value = true;
   try {
     await chunkUploads;
-    await api.uploadVideoMedia(token, currentSessionId, blob);
+    uploadProgress.value = 0;
+    await api.uploadVideoMedia(token, currentSessionId, blob, (fraction) => (uploadProgress.value = fraction));
+    uploadProgress.value = 1;
     await api.recordVideoSession(token, currentSessionId, {
       mimeType: blob.type,
       durationMs,
@@ -306,7 +318,27 @@ onBeforeUnmount(() => {
       <AppAlert v-if="transcriptWarning && !recording" tone="warning">{{ transcriptWarning }}</AppAlert>
     </div>
 
-    <p v-if="saving" class="mt-6 text-body-lg text-neutral-500" role="status">Menyimpan rekaman, jangan tutup halaman ini…</p>
+    <!-- Dari rekaman berhenti sampai tersimpan; hilang saat tes lanjut ke kuesioner, atau saat gagal (pesan galat di atas). -->
+    <div v-if="saving" class="card mt-6 p-5 sm:p-6">
+      <div class="flex items-baseline justify-between gap-3">
+        <!-- Hanya tahap yang diumumkan pembaca layar; persentase ada di progressbar. -->
+        <p class="text-title-sm text-neutral-950" role="status">{{ saveStep }}</p>
+        <span v-if="uploadProgress !== null" class="text-label-md tabular-nums text-neutral-600" aria-hidden="true">{{ uploadPercent }}%</span>
+      </div>
+      <!-- Berdenyut saat menyiapkan dan saat server menyimpan (tanpa persentase yang bergerak). -->
+      <div
+        class="mt-3 h-2 overflow-hidden rounded-full bg-primary-100"
+        :class="{ 'animate-pulse': uploadProgress === null || uploadProgress === 1 }"
+        role="progressbar"
+        aria-label="Progres unggah rekaman"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        :aria-valuenow="uploadProgress === null ? undefined : uploadPercent"
+      >
+        <div class="h-full rounded-full bg-primary transition-[width] duration-300" :style="{ width: `${uploadPercent}%` }" />
+      </div>
+      <p class="mt-3 text-body-md text-neutral-500">Jangan tutup halaman ini sampai rekaman tersimpan.</p>
+    </div>
     <div v-else-if="!recording" class="mt-6 flex flex-wrap gap-3">
       <button class="btn-primary" type="button" @click="start">
         <RiRecordCircleFill aria-hidden="true" />Mulai rekam ulang

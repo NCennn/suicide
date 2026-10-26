@@ -87,9 +87,12 @@ onMounted(async () => {
         </div>
         <ul class="card mt-4 divide-y divide-neutral-100 overflow-hidden">
           <li v-for="row in rows" :key="row.key">
-            <RouterLink
-              :to="row.videoId ? `/hasil/video/${row.videoId}` : `/hasil/${row.report?.id}`"
-              class="group flex items-center gap-4 p-5 transition-colors hover:bg-primary-light focus-visible:-outline-offset-2"
+            <!-- Laporan DASS-21 tanpa rekaman (sebelum tes terpadu) tidak punya halaman lagi (/hasil/:id dihapus): cukup ringkasan di baris ini. -->
+            <component
+              :is="row.videoId ? RouterLink : 'div'"
+              :to="row.videoId ? `/hasil/video/${row.videoId}` : undefined"
+              class="group flex items-center gap-4 p-5"
+              :class="{ 'transition-colors hover:bg-primary-light focus-visible:-outline-offset-2': row.videoId }"
             >
               <span class="min-w-0 flex-1">
                 <span class="block text-title-md text-neutral-950">{{ row.date ? formatDateTime(row.date) : "–" }}</span>
@@ -101,8 +104,8 @@ onMounted(async () => {
                   <span v-if="row.video" class="badge bg-neutral-light text-neutral-700">Durasi {{ formatDuration(row.video.durationMs) }}</span>
                 </span>
               </span>
-              <RiArrowRightSLine class="h-5 w-5 shrink-0 text-neutral-400 group-hover:text-primary" aria-hidden="true" />
-            </RouterLink>
+              <RiArrowRightSLine v-if="row.videoId" class="h-5 w-5 shrink-0 text-neutral-400 group-hover:text-primary" aria-hidden="true" />
+            </component>
             <StatusHistory
               v-if="row.report"
               class="px-5 pb-5"

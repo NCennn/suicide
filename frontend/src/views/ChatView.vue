@@ -38,7 +38,7 @@ const selected = computed(() => conversations.value.find((conversation) => Strin
 const counterpart = computed(() => selected.value?.participants[0] ?? null);
 const contactHint = computed(() =>
   auth.user?.role === "patient"
-    ? "Semua dosen yang tersedia. Psikolog internal, psikolog, dan psikiater muncul setelah kamu dirujuk."
+    ? "Dosen pendampingmu. Psikolog internal, psikolog, dan psikiater muncul setelah kamu dirujuk."
     : "Kontak dikelompokkan per pasien. Buka grup untuk melihat pasien itu dan rekan yang mendampinginya selama konsultasinya belum selesai."
 );
 

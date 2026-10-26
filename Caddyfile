@@ -10,6 +10,9 @@
 	}
 
 	handle {
+		# index.html harus dicek ulang tiap kunjungan agar deploy baru langsung terpakai; /assets/* ber-hash, aman di-cache.
+		@notAssets not path /assets/*
+		header @notAssets Cache-Control "no-cache"
 		root * /srv
 		try_files {path} /index.html
 		file_server

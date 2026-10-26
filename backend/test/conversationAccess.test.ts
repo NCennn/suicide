@@ -1,4 +1,5 @@
 import { PassThrough } from "node:stream";
+import { Op } from "sequelize";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const userFindByPk = vi.fn();
@@ -37,13 +38,9 @@ beforeEach(() => {
 });
 
 describe("starting conversations", () => {
-  it("lets a patient contact any active lecturer", async () => {
-    userFindByPk.mockResolvedValue({ id: 10, role: "lecturer", status: "active" });
-    await expect(startConversation({ id: "1", role: "patient" }, "10")).resolves.toEqual({ conversationId: "50", created: true });
-  });
-
-  it("lets a patient contact a psychologist only after being assigned (lecturer recommendation)", async () => {
-    userFindByPk.mockResolvedValue({ id: 10, role: "psychologist", status: "active" });
+  // Dosen lewat nomor HP dosen setelah tes, psikolog setelah rujukan dosen; tanpa penugasan aktif kontak disamarkan sebagai 404.
+  it.each(["lecturer", "psychologist"])("lets a patient contact a %s only while assigned", async (role) => {
+    userFindByPk.mockResolvedValue({ id: 10, role, status: "active" });
     assignmentCount.mockResolvedValue(0);
     await expect(startConversation({ id: "1", role: "patient" }, "10")).rejects.toMatchObject({ status: 404 });
     expect(transaction).not.toHaveBeenCalled();
@@ -73,16 +70,15 @@ describe("starting conversations", () => {
 });
 
 describe("contacts in consultation", () => {
-  it("marks a patient's assigned professionals only while the latest consultation is ongoing", async () => {
+  it("lists only a patient's assigned professionals, marked while the latest consultation is ongoing", async () => {
     assignmentFindAll.mockResolvedValue([{ professionalId: 10 }]);
-    userFindAll.mockResolvedValue([
-      { id: 10, fullName: "Dosen Pendamping", role: "lecturer" },
-      { id: 11, fullName: "Dosen Lain", role: "lecturer" }
-    ]);
+    userFindAll.mockResolvedValue([{ id: 10, fullName: "Dosen Pendamping", role: "lecturer" }]);
     flowFindOne.mockResolvedValue({ status: "with_lecturer" });
-    expect((await listContacts({ id: "1", role: "patient" })).map((contact) => contact.inConsultation)).toEqual([true, false]);
+    expect((await listContacts({ id: "1", role: "patient" })).map((contact) => contact.inConsultation)).toEqual([true]);
+    // Bukan lagi semua dosen aktif: hanya profesional dengan penugasan aktif ke pasien ini.
+    expect(userFindAll).toHaveBeenCalledWith(expect.objectContaining({ where: { status: "active", id: { [Op.in]: [10] } } }));
     flowFindOne.mockResolvedValue({ status: "completed" });
-    expect((await listContacts({ id: "1", role: "patient" })).map((contact) => contact.inConsultation)).toEqual([false, false]);
+    expect((await listContacts({ id: "1", role: "patient" })).map((contact) => contact.inConsultation)).toEqual([false]);
   });
 });
 

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
-import { RiArrowLeftLine, RiArrowRightSLine, RiBookOpenLine, RiChat3Line, RiDownload2Line } from "@remixicon/vue";
+import { RiArrowLeftLine, RiBookOpenLine, RiChat3Line, RiDownload2Line } from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
+import CategoryBandsTable from "../components/CategoryBandsTable.vue";
 import ConsultationStepper from "../components/ConsultationStepper.vue";
 import PatientBio from "../components/PatientBio.vue";
 import ReportScoreProfile from "../components/ReportScoreProfile.vue";
@@ -226,12 +227,8 @@ onBeforeUnmount(() => {
           <AppAlert v-else-if="report?.prediction" class="mt-4" :tone="template?.tone ?? 'info'">
             <p class="text-headline-sm text-neutral-950">{{ report.prediction.label }}</p>
             <p v-if="template" class="max-w-reading">{{ template.overview }}</p>
-            <p class="text-neutral-600">Ditetapkan dari kuesioner DASS-21.</p>
-          </AppAlert>
+          </AppAlert> 
           <p v-else-if="!report" class="mt-4 text-body-md text-neutral-600">Hasil belum tersedia karena kuesioner DASS-21 untuk rekaman ini belum dikirim.</p>
-          <AppAlert v-if="urgent" class="mt-4" tone="danger" title="Kontak darurat">
-            Jika kamu memiliki pikiran untuk menyakiti diri, segera hubungi layanan darurat 112 atau layanan kesehatan jiwa Kemenkes di 119 ekstensi 8.
-          </AppAlert>
         </section>
 
         <section v-if="change?.note" class="mt-8 break-inside-avoid" aria-labelledby="reason-title">
@@ -243,10 +240,9 @@ onBeforeUnmount(() => {
         <section v-if="report && !change" class="mt-8 break-inside-avoid" aria-labelledby="scores-title">
           <h2 id="scores-title" class="report-heading">Skor DASS-21</h2>
           <ReportScoreProfile :results="report.results" :bands="bands" />
-          <RouterLink :to="patientId ? `/pasien/${patientId}/hasil/${report.id}` : `/hasil/${report.id}`" class="text-link mt-4 print:hidden">
-            Lihat rincian DASS-21<RiArrowRightSLine class="h-5 w-5" aria-hidden="true" />
-          </RouterLink>
         </section>
+        <!-- Pengganti laporan DASS-21 terpisah (/hasil/:id, dihapus); seperti skor, tidak ada di laporan peninjauan. -->
+        <CategoryBandsTable v-if="report && !change" class="mt-8" :results="report.results" :bands="bands" />
 
         <div v-if="template" class="mt-8 grid gap-8 sm:grid-cols-2">
           <section class="break-inside-avoid" aria-labelledby="attention-title">
@@ -354,12 +350,8 @@ onBeforeUnmount(() => {
 
         <section class="mt-8 break-inside-avoid" aria-labelledby="note-title">
           <h2 id="note-title" class="report-heading">Catatan</h2>
-          <p class="mt-3 text-body-md text-neutral-700">{{ closingNote }}</p>
+          <p class="mt-3 text-body-md text-neutral-700">{{ closingNote }}. Template laporan {{ videoReportTemplateVersion }} masih draf dan belum ditinjau tenaga profesional.</p>
         </section>
-
-        <template #footer>
-          <p>Template laporan {{ videoReportTemplateVersion }} masih draf dan belum ditinjau tenaga profesional.</p>
-        </template>
       </ReportSheet>
       <!-- Tambahan dari halaman yang menyematkan laporan ini (mis. catatan profesional lain di halaman pasien). -->
       <slot />

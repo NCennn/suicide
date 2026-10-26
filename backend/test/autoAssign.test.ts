@@ -22,7 +22,7 @@ vi.mock("../src/models/index.js", () => ({
 }));
 vi.mock("../src/services/auditService.js", () => ({ writeAudit: vi.fn() }));
 
-const { autoAssignByRole, createAssignment } = await import("../src/services/collaborationService.js");
+const { assignLecturerByPhone, autoAssignByRole, createAssignment } = await import("../src/services/collaborationService.js");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -52,6 +52,35 @@ describe("autoAssignByRole", () => {
     assignmentFindAll.mockResolvedValue([]);
     userFindAll.mockResolvedValue([]);
     await expect(autoAssignByRole("1", "lecturer", "test")).resolves.toBeNull();
+    expect(transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe("lecturer chosen by phone number after the test", () => {
+  beforeEach(() => {
+    flowFindAll.mockResolvedValue([]);
+    userFindByPk.mockImplementation(async (id: string) => ({ id: Number(id), role: String(id) === "1" ? "patient" : "lecturer", status: "active" }));
+  });
+
+  it("assigns the active lecturer who uses that number and returns the chat to open", async () => {
+    userFindAll.mockResolvedValue([{ id: 20 }]);
+    await expect(assignLecturerByPhone("1", "6281234567890")).resolves.toEqual({ conversationId: "9" });
+    expect(userFindAll).toHaveBeenCalledWith(expect.objectContaining({ where: { role: "lecturer", status: "active", whatsapp: "6281234567890" } }));
+    expect(userFindByPk).toHaveBeenCalledWith("20");
+  });
+
+  it("reopens the existing chat when the patient is already assigned to that lecturer", async () => {
+    userFindAll.mockResolvedValue([{ id: 20 }]);
+    assignmentFindOne.mockResolvedValue({ conversationId: 33 });
+    await expect(assignLecturerByPhone("1", "6281234567890")).resolves.toEqual({ conversationId: "33" });
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it("assigns nobody for a number no active lecturer uses, or one shared by two lecturers", async () => {
+    userFindAll.mockResolvedValue([]);
+    await expect(assignLecturerByPhone("1", "6281234567890")).rejects.toMatchObject({ status: 404, code: "LECTURER_NOT_FOUND" });
+    userFindAll.mockResolvedValue([{ id: 20 }, { id: 21 }]);
+    await expect(assignLecturerByPhone("1", "6281234567890")).rejects.toMatchObject({ status: 409, code: "LECTURER_PHONE_AMBIGUOUS" });
     expect(transaction).not.toHaveBeenCalled();
   });
 });

@@ -76,6 +76,36 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
   return result.data as T;
 }
 
+// fetch belum bisa melaporkan progres unggah, jadi berkas besar (rekaman video) diunggah lewat XHR dengan perlakuan respons yang sama
+// seperti request(). onProgress menerima 0..1.
+function upload<T>(path: string, body: Blob, token: string, onProgress?: (fraction: number) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", `${baseUrl}${path}`);
+    xhr.setRequestHeader("content-type", body.type || "video/webm");
+    xhr.setRequestHeader("authorization", `Bearer ${token}`);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(event.loaded / event.total);
+    };
+    xhr.onload = () => {
+      if (xhr.status === 401) {
+        storeToken(null);
+        window.location.assign("/login?expired=1");
+      }
+      let result: ApiResult<T> = {};
+      try {
+        result = JSON.parse(xhr.responseText) as ApiResult<T>;
+      } catch {
+        // Bukan JSON (mis. halaman galat proxy): ditolak di bawah.
+      }
+      if (xhr.status < 200 || xhr.status >= 300 || result.error) reject(new Error(result.error?.message ?? "Request failed"));
+      else resolve(result.data as T);
+    };
+    xhr.onerror = () => reject(new Error("Rekaman gagal diunggah. Periksa koneksi internet, lalu rekam ulang."));
+    xhr.send(body);
+  });
+}
+
 export type AuthResponse = {
   user: SafeUser;
   token: string;
@@ -169,12 +199,8 @@ export const api = {
       token
     );
   },
-  uploadVideoMedia(token: string, sessionId: string, media: Blob) {
-    return request<{ session: { id: string; status: string; byteSize: number } }>(
-      `/videos/sessions/${sessionId}/media`,
-      { method: "PUT", body: media, headers: { "content-type": media.type || "video/webm" } },
-      token
-    );
+  uploadVideoMedia(token: string, sessionId: string, media: Blob, onProgress?: (fraction: number) => void) {
+    return upload<{ session: { id: string; status: string; byteSize: number } }>(`/videos/sessions/${sessionId}/media`, media, token, onProgress);
   },
   uploadVideoChunk(token: string, sessionId: string, chunk: Blob) {
     return request<Record<string, never>>(
@@ -212,6 +238,10 @@ export const api = {
   },
   startConversation(token: string, participantId: string) {
     return request<{ conversationId: string; created: boolean }>("/collaboration/conversations", { method: "POST", body: JSON.stringify({ participantId }) }, token);
+  },
+  // Pasien: nomor HP dosen pendamping -> percakapan dengan dosen itu; ditolak bila tidak cocok dengan dosen aktif.
+  assignLecturer(token: string, phone: string) {
+    return request<{ conversationId: string }>("/collaboration/lecturer", { method: "POST", body: JSON.stringify({ phone }) }, token);
   },
   conversations(token: string, search = "") {
     return request<{ conversations: ConversationSummary[] }>(`/collaboration/conversations${search ? `?search=${encodeURIComponent(search)}` : ""}`, {}, token);

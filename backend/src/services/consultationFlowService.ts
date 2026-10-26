@@ -173,11 +173,7 @@ export async function createFlow(
   const flow = await ConsultationFlow.create({ ...source, patientId, track: prediction.track, depressionStatus: prediction.status }, { transaction });
   await enqueueWhatsapp(flow, transaction, true);
   await notifyPatient(flow, transaction);
-  return flow;
-}
-
-// Pasien selalu ditugaskan ke dosen dulu; kegagalan penugasan tidak membatalkan alur.
-export async function assignLecturerForFlow(flow: ConsultationFlow, label: string) {
+  // Dosen tidak ditugaskan otomatis: setelah tes pasien memasukkan nomor HP dosen pendampingnya (assignLecturerByPhone).
   await writeAudit({
     actorUserId: null,
     action: "consultation.started",
@@ -185,7 +181,7 @@ export async function assignLecturerForFlow(flow: ConsultationFlow, label: strin
     targetId: String(flow.id),
     metadata: { track: flow.track, depressionStatus: flow.depressionStatus }
   });
-  await autoAssignByRole(String(flow.patientId), "lecturer", `Otomatis dari hasil tes: ${label}`);
+  return flow;
 }
 
 export async function listFlowsBySource(key: "reportId" | "videoSessionId", ids: Array<string | number>) {

@@ -108,6 +108,37 @@ describe("laporan tes di aplikasi setelah status diubah", () => {
     expect(text).not.toContain("DASS-21");
   });
 
+  it("laporan hasil tes memuat acuan kategori, tanpa tautan ke laporan DASS-21 terpisah; laporan peninjauan tidak", async () => {
+    vi.mocked(api.myQuestionnaireReport).mockResolvedValue({
+      report: {
+        id: "12",
+        prediction: { status: "ringan", label: "Depresi ringan" },
+        results: [{ key: "depression", label: "Depresi", score: 10, maxScore: 42, category: "Ringan" }],
+        scoringVersion: "v1",
+        disclaimer: "DASS-21 adalah skrining."
+      }
+    } as never);
+    // Konfigurasi uji (bukan ambang klinis); versi skoring sama dengan laporan, jadi acuan berlaku.
+    vi.mocked(api.activeQuestionnaire).mockResolvedValue({
+      questionnaire: {
+        scoringVersion: "v1",
+        scoringConfig: { categories: { depression: [{ label: "Normal", min: 0, max: 9 }, { label: "Ringan", min: 10, max: 13 }, { label: "Sedang", min: 14, max: null }] } }
+      },
+      openQuestions: []
+    } as never);
+
+    const initial = await render("/hasil/video/7?perubahan=awal");
+    expect(initial.get("#bands-title").text()).toBe("Acuan kategori");
+    expect(initial.findAll("[aria-labelledby='bands-title'] tbody tr").map((row) => row.findAll("th, td").map((cell) => cell.text()))).toEqual([
+      ["Normal", "0–9"],
+      ["Ringan", "10–13"],
+      ["Sedang", "≥ 14"]
+    ]);
+    expect(initial.text()).not.toContain("Lihat rincian DASS-21");
+
+    expect((await render("/hasil/video/7")).find("#bands-title").exists()).toBe(false);
+  });
+
   it("menampilkan laporan hasil tes awal lewat ?perubahan=awal (tombol Laporan sebelumnya)", async () => {
     const text = (await render("/hasil/video/7?perubahan=awal")).text();
     expect(text).toContain("Laporan hasil tes");

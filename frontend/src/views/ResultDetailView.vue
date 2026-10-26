@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
-import { RiArrowLeftLine, RiChat3Line } from "@remixicon/vue";
+import { RiArrowLeftLine } from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
+import CategoryBandsTable from "../components/CategoryBandsTable.vue";
 import ConsultationStepper from "../components/ConsultationStepper.vue";
 import PatientBio from "../components/PatientBio.vue";
 import ReportScoreProfile from "../components/ReportScoreProfile.vue";
@@ -23,23 +24,8 @@ const auth = useAuthStore();
 const report = ref<QuestionnaireReport | null>(null);
 const bands = ref<Record<string, CategoryBand[]> | null>(null);
 const error = ref<string | null>(null);
-// Diisi saat dibuka profesional dari halaman pasien (/pasien/:patientId/hasil/:id).
-const patientId = props.patientId ?? (route.params.patientId ? String(route.params.patientId) : null);
-
-// Kolom tabel kategori mengikuti urutan subskala pada laporan.
-const bandRows = computed(() => {
-  if (!bands.value || !report.value) return [];
-  const columns = report.value.results.map((result) => bands.value?.[result.key] ?? []);
-  const labels = columns[0]?.map((band) => band.label) ?? [];
-  return labels.map((label) => ({
-        label,
-    ranges: columns.map((column) => {
-      const band = column.find((item) => item.label === label);
-      if (!band) return "–";
-      return band.max === null ? `≥ ${band.min}` : `${band.min}–${band.max}`;
-    })
-  }));
-});
+// Hanya profesional (/pasien/:patientId/hasil/:id): laporan DASS-21 pasien di /hasil/:id dihapus, hasil tesnya ada di laporan video.
+const patientId = props.patientId ?? String(route.params.patientId);
 const meta = computed(() =>
   report.value
     ? [
@@ -55,7 +41,7 @@ onMounted(async () => {
   try {
     const id = props.id ?? String(route.params.id);
     const [detail, active] = await Promise.all([
-      patientId ? api.careReport(auth.token, patientId, id) : api.myQuestionnaireReport(auth.token, id),
+      api.careReport(auth.token, patientId, id),
       api.activeQuestionnaire(auth.token).catch(() => null)
     ]);
     report.value = detail.report;
@@ -74,7 +60,7 @@ onMounted(async () => {
     :class="{ 'lg:flex lg:items-start lg:justify-center lg:gap-8': $slots.default && report }"
   >
     <div v-if="!embedded" class="mx-auto max-w-3xl print:hidden">
-      <RouterLink :to="patientId ? `/pasien/${patientId}/riwayat` : '/hasil'" class="text-link"><RiArrowLeftLine class="h-5 w-5" aria-hidden="true" />{{ patientId ? "Riwayat tes" : "Semua hasil" }}</RouterLink>
+      <RouterLink :to="`/pasien/${patientId}/riwayat`" class="text-link"><RiArrowLeftLine class="h-5 w-5" aria-hidden="true" />Riwayat tes</RouterLink>
     </div>
 
     <AppAlert v-if="error" class="mx-auto mt-6 max-w-3xl" tone="danger">{{ error }}</AppAlert>
@@ -116,25 +102,7 @@ onMounted(async () => {
           </dl>
         </section>
 
-        <section v-if="bandRows.length" class="mt-8 break-inside-avoid" aria-labelledby="bands-title">
-          <h2 id="bands-title" class="report-heading">Acuan kategori</h2>
-          <div class="overflow-x-auto">
-            <table class="w-full min-w-[28rem] text-left text-body-md">
-              <thead class="border-b border-neutral-200 text-label-md text-neutral-600">
-                <tr>
-                  <th scope="col" class="py-2 pr-4">Kategori</th>
-                  <th v-for="result in report.results" :key="result.key" scope="col" class="px-4 py-2">{{ result.label }}</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-neutral-100 tabular-nums text-neutral-800">
-                <tr v-for="row in bandRows" :key="row.label">
-                  <th scope="row" class="py-2.5 pr-4 text-label-md text-neutral-950">{{ row.label }}</th>
-                  <td v-for="(range, index) in row.ranges" :key="index" class="px-4 py-2.5">{{ range }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
+        <CategoryBandsTable class="mt-8" :results="report.results" :bands="bands" />
 
         <section class="mt-8 break-inside-avoid" aria-labelledby="note-title">
           <h2 id="note-title" class="report-heading">Catatan</h2>
@@ -143,14 +111,6 @@ onMounted(async () => {
       </ReportSheet>
       <!-- Tambahan dari halaman yang menyematkan laporan ini (mis. catatan profesional lain di halaman pasien). -->
       <slot />
-
-      <div v-if="!patientId" class="card mx-auto mt-6 flex max-w-3xl flex-col gap-4 bg-primary-light p-6 print:hidden sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 class="text-title-lg text-primary-950">Ingin membicarakan hasil ini?</h2>
-          <p class="mt-1 text-body-lg text-neutral-700">Kirim pesan ke dosen pendamping, atau ke psikolog setelah direkomendasikan dosen.</p>
-        </div>
-        <RouterLink to="/chat" class="btn-primary shrink-0"><RiChat3Line aria-hidden="true" />Buka chat</RouterLink>
-      </div>
     </template>
   </div>
 </template>

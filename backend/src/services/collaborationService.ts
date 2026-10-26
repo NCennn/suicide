@@ -8,12 +8,10 @@ import { writeAudit } from "./auditService.js";
 import { privateMediaPath, writePrivateMedia } from "./mediaStorage.js";
 
 const professionalRoles = ["lecturer", "psychologist", "external_psychologist", "psychiatrist"];
-// Psikolog dan psikiater hanya dapat dihubungi pasien setelah ada penugasan aktif (rujukan).
-const referralRoles = ["psychologist", "external_psychologist", "psychiatrist"];
 
 type CurrentUser = { id: string; role: string };
 
-async function requireMember(userId: string, conversationId: string) {
+async function requireMember(userId: string, conversationId: string) {  
   const member = await ConversationMember.findOne({ where: { userId, conversationId } });
   if (!member) throw new HttpError(404, "CONVERSATION_NOT_FOUND", "Conversation not found");
   return member;
@@ -179,6 +177,24 @@ export async function autoAssignByRole(patientId: string, role: "lecturer" | "ps
   return createAssignment(null, patientId, String(chosen.id), reason);
 }
 
+// Pasien memilih dosen pendampingnya sendiri dengan nomor HP dosen (users.whatsapp, diisi dosen di Profil); menggantikan penugasan
+// otomatis ke dosen. Nomor yang dipakai lebih dari satu dosen ditolak agar laporan pasien tidak terbuka ke dosen yang salah.
+export async function assignLecturerByPhone(patientId: string, whatsapp: string) {
+  const lecturers = await User.findAll({ where: { role: "lecturer", status: "active", whatsapp }, attributes: ["id"], limit: 2 });
+  if (lecturers.length === 0) {
+    throw new HttpError(404, "LECTURER_NOT_FOUND", "No active lecturer uses this phone number. Check the number, or ask your lecturer to fill in the WhatsApp number on their Kalbu profile");
+  }
+  if (lecturers.length > 1) {
+    throw new HttpError(409, "LECTURER_PHONE_AMBIGUOUS", "More than one lecturer uses this phone number. Ask your lecturer to check the WhatsApp number on their Kalbu profile");
+  }
+  const lecturerId = String(lecturers[0].id);
+  // Sudah ditugaskan ke dosen ini (mis. setelah tes berikutnya): cukup buka percakapan yang ada.
+  const existing = await Assignment.findOne({ where: { patientId, professionalId: lecturerId, status: "active" }, attributes: ["conversationId"] });
+  if (existing) return { conversationId: String(existing.conversationId) };
+  const { conversationId } = await createAssignment(patientId, patientId, lecturerId, "Dipilih mahasiswa dengan nomor HP dosen");
+  return { conversationId };
+}
+
 export async function closeAssignment(closedBy: string, assignmentId: string) {
   const assignment = await Assignment.findByPk(assignmentId);
   if (!assignment) throw new HttpError(404, "ASSIGNMENT_NOT_FOUND", "Assignment not found");
@@ -218,7 +234,7 @@ function nameMatches(fullName: string, search?: string) {
   return !search || fullName.toLocaleLowerCase("id-ID").includes(search.toLocaleLowerCase("id-ID"));
 }
 
-// Kontak yang boleh dihubungi: pasien -> semua dosen aktif + psikolog/psikiater yang ditugaskan (setelah rujukan);
+// Kontak yang boleh dihubungi: pasien -> profesional yang ditugaskan (dosen lewat nomor HP dosen, tahap berikutnya setelah rujukan);
 // profesional -> pasien yang ditugaskan + rekan pendamping (careTeam).
 export async function listContacts(user: CurrentUser, search?: string) {
   let contacts: User[] = [];
@@ -233,10 +249,7 @@ export async function listContacts(user: CurrentUser, search?: string) {
     ]);
     if (latestFlow?.status !== "completed") inConsultation = new Set(assigned.map((assignment) => String(assignment.professionalId)));
     contacts = await User.findAll({
-      where: {
-        status: "active",
-        [Op.or]: [{ role: "lecturer" }, { role: { [Op.in]: referralRoles }, id: { [Op.in]: assigned.map((assignment) => assignment.professionalId) } }]
-      },
+      where: { status: "active", id: { [Op.in]: assigned.map((assignment) => assignment.professionalId) } },
       attributes: ["id", "fullName", "role"],
       order: [["fullName", "ASC"]]
     });
@@ -269,8 +282,8 @@ export async function startConversation(user: CurrentUser, participantId: string
   if (!participant || participant.status !== "active") throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
 
   if (user.role === "patient") {
-    if (!professionalRoles.includes(participant.role)) throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
-    if (referralRoles.includes(participant.role) && !(await hasActiveAssignment(user.id, participantId))) {
+    // Termasuk dosen: pasien baru terhubung ke dosen setelah memasukkan nomor HP dosen (assignLecturerByPhone).
+    if (!professionalRoles.includes(participant.role) || !(await hasActiveAssignment(user.id, participantId))) {
       throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
     }
   } else if (professionalRoles.includes(user.role)) {

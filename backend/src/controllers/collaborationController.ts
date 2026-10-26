@@ -1,8 +1,9 @@
 import type { Request, Response } from "express";
 import { HttpError } from "../errors/httpError.js";
 import { ok } from "../utils/apiResponse.js";
-import { optionalSearch, requireId, validateAssignmentInput, validateMessageInput, validateStartConversation } from "../validators/collaborationValidators.js";
+import { optionalSearch, requireId, validateAssignmentInput, validateLecturerPhone, validateMessageInput, validateStartConversation } from "../validators/collaborationValidators.js";
 import {
+  assignLecturerByPhone,
   closeAssignment,
   createAssignment,
   getMessageMedia,
@@ -27,6 +28,13 @@ export async function createAssignmentController(req: Request, res: Response) {
   if (current.role !== "admin") throw new HttpError(403, "FORBIDDEN", "Only admins can create assignments");
   const input = validateAssignmentInput(req.body);
   res.status(201).json(ok(await createAssignment(current.id, input.patientId, input.professionalId, input.notes)));
+}
+
+// Hanya pasien: terhubung ke dosen pendamping lewat nomor HP dosen; hasilnya percakapan yang langsung dibuka.
+export async function assignLecturerController(req: Request, res: Response) {
+  const current = user(req);
+  if (current.role !== "patient") throw new HttpError(403, "FORBIDDEN", "Only patients choose their lecturer");
+  res.json(ok(await assignLecturerByPhone(current.id, validateLecturerPhone(req.body).phone)));
 }
 
 export async function listAssignmentsController(req: Request, res: Response) {
