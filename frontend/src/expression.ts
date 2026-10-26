@@ -5,10 +5,10 @@ import wasmBinaryPath from "@mediapipe/tasks-vision/vision_wasm_internal.wasm?ur
 export type Expression = "Senang" | "Sedih" | "Marah" | "Netral";
 
 // Tiap isyarat dibagi ambangnya sendiri (≈ persentil 99 isyarat itu saat bicara biasa: 480 rb frame dari 361 video dataset,
-// smoothing sama dengan di bawah). Skala blendshape berbeda jauh: alis turun jarang > 0,09, sedangkan alis dalam naik
-// rata-rata 0,3; ambang tunggal 0,3 dulu membuat Marah tidak pernah muncul.
-// shortcut: ambang dari sebaran bicara biasa, bukan dari label ekspresi; kalibrasi ulang bila ada rekaman berlabel ekspresi.
-const THRESHOLD = { smile: 0.3, browDown: 0.08, frown: 0.06, innerBrowRise: 0.3 };
+// smoothing sama dengan di bawah; alis turun ≈ persentil 98 di atas posisi istirahat orang itu). Skala blendshape berbeda jauh:
+// alis turun jarang > 0,09, sedangkan alis dalam naik rata-rata 0,3; ambang tunggal 0,3 dulu membuat Marah tidak pernah muncul.
+// shortcut: ambang dari sebaran bicara biasa + rekaman uji satu orang, bukan dari label ekspresi; kalibrasi ulang bila ada rekaman berlabel ekspresi.
+const THRESHOLD = { smile: 0.3, browDown: 0.04, frown: 0.06, innerBrowRise: 0.3, pout: 0.28 };
 const SMOOTHING = 0.3;
 const INTERVAL_MS = 200;
 
@@ -23,15 +23,25 @@ export function innerBrow(blendshapes: Category[]) {
   return mean("browInnerUp") - mean("browOuterUpLeft", "browOuterUpRight");
 }
 
-/** restingInnerBrow: innerBrow saat wajah orang ini santai; posisi alis istirahat sangat berbeda antarorang. */
-export function classifyExpression(blendshapes: Category[], restingInnerBrow = 0): Expression {
+const browDown = (blendshapes: Category[]) => lookup(blendshapes)("browDownLeft", "browDownRight");
+
+/** restingInnerBrow/restingBrowDown: innerBrow/browDown saat wajah orang ini santai; posisi alis istirahat sangat berbeda antarorang. */
+export function classifyExpression(blendshapes: Category[], restingInnerBrow = 0, restingBrowDown = 0): Expression {
   const mean = lookup(blendshapes);
   const scores: [Expression, number][] = [
     ["Senang", mean("mouthSmileLeft", "mouthSmileRight") / THRESHOLD.smile],
-    ["Sedih", Math.max(mean("mouthFrownLeft", "mouthFrownRight") / THRESHOLD.frown, (innerBrow(blendshapes) - restingInnerBrow) / THRESHOLD.innerBrowRise)],
+    // Sudut bibir turun nyaris tak terbaca (mouthFrown ≤ 0,02 di rekaman uji); cemberut sedih terbaca sebagai bibir bawah terdorong (mouthShrugLower).
+    [
+      "Sedih",
+      Math.max(
+        mean("mouthFrownLeft", "mouthFrownRight") / THRESHOLD.frown,
+        (innerBrow(blendshapes) - restingInnerBrow) / THRESHOLD.innerBrowRise,
+        mean("mouthShrugLower") / THRESHOLD.pout
+      )
+    ],
     // Alis turun/mengernyit saja: hidung mengernyit tidak pernah aktif di data nyata, bibir ditekan sering muncul saat bicara.
     // Key tetap "Marah" (tampil "Marah/Kesal") agar data lama valid.
-    ["Marah", mean("browDownLeft", "browDownRight") / THRESHOLD.browDown]
+    ["Marah", (browDown(blendshapes) - restingBrowDown) / THRESHOLD.browDown]
   ];
   const [label, score] = scores.reduce((best, x) => (x[1] > best[1] ? x : best));
   return score < 1 ? "Netral" : label;
@@ -46,15 +56,17 @@ export async function startExpressionDetector(video: HTMLVideoElement, onExpress
   // Rata-rata bergerak per blendshape agar label tidak berkedip tiap frame.
   let smoothed: Category[] = [];
   // Posisi alis istirahat: cepat turun mengikuti wajah, naik sangat lambat (~100 detik) agar ekspresi yang ditahan tidak dianggap santai.
+  const follow = (rest: number | null, value: number) => (rest === null ? value : rest + (value < rest ? 0.3 : 0.002) * (value - rest));
   let restingInnerBrow: number | null = null;
+  let restingBrowDown: number | null = null;
   const timer = setInterval(() => {
     if (video.readyState < 2) return;
     const face = landmarker.detectForVideo(video, performance.now()).faceBlendshapes[0]?.categories;
     if (!face) return onExpression(null);
     smoothed = face.map((c, i) => ({ ...c, score: smoothed[i] ? smoothed[i].score + SMOOTHING * (c.score - smoothed[i].score) : c.score }));
-    const inner = innerBrow(smoothed);
-    restingInnerBrow = restingInnerBrow === null ? inner : restingInnerBrow + (inner < restingInnerBrow ? 0.3 : 0.002) * (inner - restingInnerBrow);
-    onExpression(classifyExpression(smoothed, restingInnerBrow));
+    restingInnerBrow = follow(restingInnerBrow, innerBrow(smoothed));
+    restingBrowDown = follow(restingBrowDown, browDown(smoothed));
+    onExpression(classifyExpression(smoothed, restingInnerBrow, restingBrowDown));
   }, INTERVAL_MS);
   return () => {
     clearInterval(timer);

@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 import { RiBookOpenLine, RiHomeLine, RiInformationLine, RiArticleLine, RiLogoutBoxRLine, RiUser3Line } from "@remixicon/vue";
 import AppBottomNav from "./components/AppBottomNav.vue";
+import ChangePasswordDialog from "./components/ChangePasswordDialog.vue";
 import { useAuthStore } from "./stores/auth";
 
 const auth = useAuthStore();
@@ -12,6 +13,8 @@ const route = useRoute();
 const fullscreen = computed(() => route.meta.fullscreen === true);
 // Halaman laporan punya header sendiri; navbar disembunyikan di mobile & tablet (< lg).
 const report = computed(() => route.meta.report === true);
+// Halaman tidak dirender sampai password awal diganti: server menolak datanya (PASSWORD_CHANGE_REQUIRED).
+const mustChangePassword = computed(() => auth.user?.mustChangePassword === true);
 const isEditor = computed(() => ["admin", "lecturer", "psychologist", "external_psychologist", "psychiatrist"].includes(auth.user?.role ?? ""));
 
 async function logout() {
@@ -25,8 +28,9 @@ const navActive = "!text-primary-800 bg-primary-light";
 </script>
 
 <template>
-  <RouterView v-if="fullscreen" />
-  <div v-else class="flex min-h-screen flex-col print:pb-0 lg:pb-0" :class="{ 'pb-[calc(4rem+env(safe-area-inset-bottom))]': !report }">
+  <ChangePasswordDialog v-if="mustChangePassword" @logout="logout" />
+  <RouterView v-if="fullscreen && !mustChangePassword" />
+  <div v-else-if="!fullscreen" class="flex min-h-screen flex-col print:pb-0 lg:pb-0" :class="{ 'pb-[calc(4rem+env(safe-area-inset-bottom))]': !report }">
     <header class="sticky top-0 z-30 border-b print:hidden border-neutral-100 bg-white/95 backdrop-blur" :class="{ 'max-lg:hidden': report }">
       <div class="mx-auto flex h-16 max-w-page items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <RouterLink to="/" class="flex items-center gap-2.5 rounded-control text-title-md text-neutral-950">
@@ -67,7 +71,7 @@ const navActive = "!text-primary-800 bg-primary-light";
     </header>
 
     <main class="flex-1">
-      <RouterView />
+      <RouterView v-if="!mustChangePassword" />
     </main>
 
     <footer class="border-t border-neutral-100 bg-neutral-light print:hidden">

@@ -40,7 +40,7 @@ async function submit() {
     </form>
     <GoogleSignInButton text="signin_with" />
     <p class="mt-6 text-center text-body-md text-neutral-600">
-      Belum punya akun? <RouterLink to="/register" class="text-label-md text-primary-800 underline-offset-4 hover:underline">Daftar sebagai pasien</RouterLink>
+      Belum punya akun? <RouterLink to="/register" class="text-label-md text-primary-800 underline-offset-4 hover:underline">Daftar</RouterLink>
     </p>
   </section>
 </template>

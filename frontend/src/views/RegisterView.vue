@@ -31,7 +31,7 @@ async function submit() {
 
 <template>
   <section class="mx-auto w-full max-w-md px-4 py-12 sm:py-16" aria-labelledby="register-title">
-    <h1 id="register-title" class="page-title">Daftar sebagai pasien</h1>
+    <h1 id="register-title" class="page-title">Daftar</h1>
     <p class="page-lead">Akun ini dipakai untuk mengisi skrining dan melihat riwayat hasilmu.</p>
     <form class="card mt-8 space-y-5 p-6 sm:p-8" @submit.prevent="submit">
       <div class="field">

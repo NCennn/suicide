@@ -38,7 +38,11 @@ const stages = [
   { key: "video", label: "Rekaman video" },
   { key: "questionnaire", label: "Kuesioner DASS-21" }
 ] as const;
-const currentIndex = computed(() => stages.findIndex((item) => item.key === stage.value));
+// Pengantar termasuk tahap 1 (persiapan rekaman), jadi selalu ada tepat satu tahap aktif.
+const currentIndex = computed(() => Math.max(0, stages.findIndex((item) => item.key === stage.value)));
+const stepState = (index: number) => (index < currentIndex.value ? "done" : index === currentIndex.value ? "current" : "upcoming");
+// Status juga tertulis, tidak hanya dibedakan warna.
+const stepNote = { done: "Selesai", current: "Tahap saat ini", upcoming: "Berikutnya" } as const;
 
 onMounted(async () => {
   if (!auth.token) return;
@@ -86,27 +90,41 @@ async function onSubmitted() {
 <template>
   <PageHeader title-id="test-title" title="Tes kesehatan mental" />
   <section class="page [&>:first-child]:mt-0" aria-labelledby="test-title">
-    <!-- Gaya sama dengan ConsultationStepper: vertikal di layar kecil, horizontal mulai sm. -->
-    <ol class="mt-8 flex flex-col gap-4 sm:flex-row sm:gap-0" aria-label="Tahapan tes">
+    <!-- Dua tahap: horizontal di semua ukuran layar (ConsultationStepper tetap vertikal di ponsel karena tahapnya bisa banyak).
+         Selesai = lingkaran ungu muda bercentang; saat ini = lingkaran ungu penuh dengan lingkar cahaya; berikutnya = abu-abu. -->
+    <ol class="mt-8 flex" aria-label="Tahapan tes">
       <li
         v-for="(item, index) in stages"
         :key="item.key"
-        class="relative flex items-center gap-3 sm:flex-1 sm:flex-col sm:text-center"
-        :aria-current="stage === item.key ? 'step' : undefined"
+        class="relative flex flex-1 flex-col items-center text-center"
+        :aria-current="stepState(index) === 'current' ? 'step' : undefined"
       >
-        <span v-if="index > 0" class="absolute hidden h-0.5 bg-primary sm:block sm:left-[-50%] sm:right-1/2 sm:top-4" aria-hidden="true" />
+        <!-- Garis ke tahap sebelumnya: ungu bila tahap ini sudah dicapai. -->
         <span
-          class="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-primary text-label-md"
-          :class="index < currentIndex ? 'bg-primary text-white' : 'bg-white text-primary-900 ring-4 ring-primary-100'"
+          v-if="index > 0"
+          class="absolute left-[-50%] right-1/2 top-4 h-0.5 -translate-y-1/2"
+          :class="index <= currentIndex ? 'bg-primary' : 'bg-neutral-200'"
+          aria-hidden="true"
+        />
+        <span
+          class="relative z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 text-label-md transition-colors"
+          :class="{
+            'border-primary-100 bg-primary-100 text-primary-800': stepState(index) === 'done',
+            'border-primary bg-primary text-white ring-4 ring-primary-100': stepState(index) === 'current',
+            'border-neutral-300 bg-white text-neutral-500': stepState(index) === 'upcoming'
+          }"
           aria-hidden="true"
         >
-          <RiCheckLine v-if="index < currentIndex" class="h-4 w-4" />
+          <RiCheckLine v-if="stepState(index) === 'done'" class="h-4 w-4" />
           <template v-else>{{ index + 1 }}</template>
         </span>
-        <span class="sm:mt-2">
-          <span class="block text-label-md text-neutral-950">{{ item.label }}</span>
-          <span class="block text-body-sm text-neutral-500">{{ index < currentIndex ? "selesai" : index === currentIndex ? "tahap saat ini" : "berikutnya" }}</span>
+        <span
+          class="mt-2 block px-1 text-label-md"
+          :class="{ 'text-neutral-700': stepState(index) === 'done', 'text-primary-900': stepState(index) === 'current', 'text-neutral-500': stepState(index) === 'upcoming' }"
+        >
+          {{ item.label }}
         </span>
+        <span class="block text-body-sm" :class="stepState(index) === 'current' ? 'text-primary-800' : 'text-neutral-500'">{{ stepNote[stepState(index)] }}</span>
       </li>
     </ol>
 
@@ -134,17 +152,8 @@ async function onSubmitted() {
         </li>
       </ul>
       <AppAlert class="mt-6" tone="warning" title="Persetujuan rekaman">
-        <p>Dengan mulai, kamu menyetujui perekaman kamera dan mikrofon untuk pengembangan fitur skrining. Rekaman beserta laporannya (termasuk transkrip) dapat dilihat oleh dosen, psikolog, atau psikiater yang ditugaskan kepadamu. Retensi dan tujuan produksi harus disahkan sebelum rilis.</p>
         <p>
-          Ucapanmu juga diubah menjadi transkrip teks secara langsung dan disimpan bersama rekaman. Jika browser mendukung, proses ini berjalan di
-          perangkatmu; jika tidak, audio dikirim ke layanan pengenalan suara milik browser (misalnya Google pada Chrome/Edge).
-        </p>
-        <p>
-          Kamu juga menyetujui bahwa laporan hasil tes yang sama dengan yang kamu lihat (biodata, hasil skrining, skor DASS-21, rekomendasi, serta tahap
-          konsultasi dan profesional pendampingnya; tanpa indikator video, rekaman, dan transkrip) dikirim lewat WhatsApp ke orang tua/wali dan pimpinan
-          kampus (rektorat, dekan, dan kaprodi sesuai fakultas/prodimu), begitu pula setiap perubahan tahap konsultasi. Setiap kali status diperbarui oleh
-          psikolog internal, psikolog, atau psikiater, yang dikirim adalah laporan peninjauan berisi status baru dan alasan perubahan yang ditulis
-          profesional tersebut (tanpa skor DASS-21, indikator video, rekaman, dan transkrip).
+          Dengan memulai tes, kamu menyetujui perekaman kamera dan mikrofon serta penyimpanan rekaman dan transkrip yang dapat diakses oleh dosen, psikolog, atau psikiater yang ditugaskan. Kamu juga menyetujui pengiriman laporan hasil tes melalui WhatsApp kepada orang tua/wali dan pimpinan kampus, serta laporan peninjauan status dan alasan perubahan yang ditulis profesional terkait, tanpa mengecualikan indikator video, rekaman, transkrip, dan skor DASS-21 sesuai jenis laporan. Pemrosesan transkrip dapat dilakukan di perangkat atau melalui layanan pengenalan suara browser.
         </p>
       </AppAlert>
       <AppAlert v-if="error" class="mt-6" tone="danger">{{ error }}</AppAlert>

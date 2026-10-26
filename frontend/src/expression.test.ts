@@ -15,13 +15,20 @@ describe("classifyExpression", () => {
   });
 
   it("falls back to neutral for weak signals", () => {
-    // Nilai khas saat bicara biasa (di bawah persentil 99 dataset).
-    expect(classifyExpression(shapes({ mouthSmileLeft: 0.1, browDownLeft: 0.05, browDownRight: 0.03, mouthFrownLeft: 0.02, mouthPressLeft: 0.4 }))).toBe("Netral");
+    // Nilai khas saat bicara biasa (di bawah ambang dari dataset).
+    expect(classifyExpression(shapes({ mouthSmileLeft: 0.1, browDownLeft: 0.03, browDownRight: 0.02, mouthFrownLeft: 0.02, mouthPressLeft: 0.4, mouthShrugLower: 0.15 }))).toBe("Netral");
     expect(classifyExpression([])).toBe("Netral");
   });
 
-  it("detects furrowed brows alone as Marah", () => {
-    expect(classifyExpression(shapes({ browDownLeft: 0.12, browDownRight: 0.1 }))).toBe("Marah");
+  it("detects furrowed brows relative to the person's resting brows", () => {
+    const furrowed = shapes({ browDownLeft: 0.12, browDownRight: 0.1 });
+    expect(classifyExpression(furrowed)).toBe("Marah");
+    // Alis orang ini memang rendah saat santai.
+    expect(classifyExpression(furrowed, 0, 0.1)).toBe("Netral");
+  });
+
+  it("detects a sad pout as Sedih even when mouthFrown stays near zero", () => {
+    expect(classifyExpression(shapes({ mouthShrugLower: 0.6, mouthFrownLeft: 0.01, mouthFrownRight: 0.01 }))).toBe("Sedih");
   });
 
   it("detects sad brows relative to the person's resting brows, not surprise", () => {

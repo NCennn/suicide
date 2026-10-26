@@ -122,7 +122,7 @@ module.exports = {
             instrument_version: INSTRUMENT_VERSION,
             scoring_version: `${INSTRUMENT_VERSION}-x${MULTIPLIER}`,
             scoring_config: JSON.stringify(scoringConfig),
-            disclaimer: "DASS-21 adalah instrumen skrining awal, bukan diagnosis klinis. Hubungi tenaga profesional jika kamu membutuhkan bantuan.",
+            disclaimer: "DASS-21 adalah instrumen skrining awal, bukan diagnosis klinis. Jika kamu membutuhkan bantuan segera, hubungi +62 813-8366-8546 (Ns. Yunike, S.Kep., M.Kes., M.Psi), +62 813-8424-1551 (Prof. Dr. Ira Kusumawaty, S.Kp., M.Kes., MPH., MPSI) atau 112.",
             created_at: now,
             updated_at: now
           }

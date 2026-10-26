@@ -7,7 +7,7 @@ import { api } from "../api";
 import VideoResultView from "./VideoResultView.vue";
 
 vi.mock("../api", () => ({
-  api: { myVideoSession: vi.fn(), myQuestionnaireReport: vi.fn(), activeQuestionnaire: vi.fn() },
+  api: { myVideoSession: vi.fn(), myQuestionnaireReport: vi.fn(), activeQuestionnaire: vi.fn(), profile: vi.fn() },
   readStoredToken: () => "token",
   storeToken: vi.fn()
 }));
@@ -137,6 +137,51 @@ describe("laporan tes di aplikasi setelah status diubah", () => {
     expect(initial.text()).not.toContain("Lihat rincian DASS-21");
 
     expect((await render("/hasil/video/7")).find("#bands-title").exists()).toBe(false);
+  });
+
+  it("urutan bagian laporan hasil tes mengikuti urutan yang ditetapkan", async () => {
+    vi.mocked(api.myVideoSession).mockResolvedValue({
+      session: {
+        id: "7",
+        mimeType: "video/webm",
+        durationMs: 60000,
+        transcript: "",
+        transcriptEngine: "on-device",
+        questionSetVersion: null,
+        questionTimeline: null,
+        expressionSummary: null,
+        screeningReport: null,
+        recordedAt: "2026-10-24T03:00:00.000Z",
+        hasMedia: false,
+        reportId: "12",
+        statusChanges: [],
+        consultation: { id: "50", track: "lecturer_only", status: "with_lecturer", depressionStatus: "ringan", steps: [{ label: "Konsultasi dosen", state: "current" }], professional: null }
+      }
+    } as never);
+    vi.mocked(api.myQuestionnaireReport).mockResolvedValue({
+      report: { id: "12", prediction: { status: "ringan", label: "Depresi ringan" }, results: [{ key: "depression", label: "Depresi", score: 10, maxScore: 42, category: "Ringan" }], scoringVersion: "v1", disclaimer: "DASS-21 adalah skrining." }
+    } as never);
+    vi.mocked(api.activeQuestionnaire).mockResolvedValue({
+      questionnaire: { scoringVersion: "v1", scoringConfig: { categories: { depression: [{ label: "Normal", min: 0, max: 9 }, { label: "Ringan", min: 10, max: null }] } } },
+      openQuestions: []
+    } as never);
+    // Identitas pasien (PatientBio) baru tampil setelah biodatanya dimuat.
+    vi.mocked(api.profile).mockResolvedValue({ user: { fullName: "Budi", email: "budi@kampus.ac.id" }, profile: null } as never);
+
+    const headings = (await render("/hasil/video/7")).findAll(".report-heading").map((heading) => heading.text());
+    expect(headings).toEqual([
+      "Identitas pasien",
+      "Alur konsultasi",
+      "Hasil skrining",
+      "Indikator dari rekaman video",
+      "Rekaman dan transkrip",
+      "Skor DASS-21",
+      "Acuan kategori",
+      "Perlu diperhatikan",
+      "Rekomendasi",
+      "Tips kesehatan mental",
+      "Catatan"
+    ]);
   });
 
   it("menampilkan laporan hasil tes awal lewat ?perubahan=awal (tombol Laporan sebelumnya)", async () => {

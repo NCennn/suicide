@@ -9,6 +9,8 @@ export class User extends Model<InferAttributes<User>, InferCreationAttributes<U
   declare id: CreationOptional<string>;
   declare email: string;
   declare passwordHash: string;
+  // Akun profesional buatan admin: wajib ganti password sebelum bisa memakai platform.
+  declare mustChangePassword: CreationOptional<boolean>;
   declare fullName: string;
   // Hanya profesional: tujuan notifikasi WhatsApp (pasien baru, pesan belum dibaca); null = tidak dikirim.
   declare whatsapp: CreationOptional<string | null>;
@@ -33,6 +35,12 @@ User.init(
       type: DataTypes.STRING(255),
       allowNull: false,
       field: "password_hash"
+    },
+    mustChangePassword: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+      field: "must_change_password"
     },
     fullName: {
       type: DataTypes.STRING(120),

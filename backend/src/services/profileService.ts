@@ -73,6 +73,6 @@ export async function changePassword(userId: string, input: PasswordChangeInput)
   if (!(await argon2.verify(user.passwordHash, input.currentPassword))) {
     throw new HttpError(400, "INVALID_CURRENT_PASSWORD", "Current password is incorrect");
   }
-  await user.update({ passwordHash: await argon2.hash(input.newPassword, { type: argon2.argon2id }) });
+  await user.update({ passwordHash: await argon2.hash(input.newPassword, { type: argon2.argon2id }), mustChangePassword: false });
   await writeAudit({ actorUserId: userId, action: "auth.password.changed", targetType: "user", targetId: userId });
 }

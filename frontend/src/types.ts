@@ -6,6 +6,8 @@ export type SafeUser = {
   fullName: string;
   role: Role;
   status: string;
+  // Akun profesional buatan admin: password wajib diganti sebelum memakai platform.
+  mustChangePassword?: boolean;
   // Hanya dari /profile: nomor notifikasi WhatsApp profesional.
   whatsapp?: string | null;
 };

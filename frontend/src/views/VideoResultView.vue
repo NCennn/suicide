@@ -217,48 +217,6 @@ onBeforeUnmount(() => {
       >
         <PatientBio class="mt-8" :patient-id="patientId" :patient="sharedReport?.patient" />
 
-        <section class="mt-8 break-inside-avoid" aria-labelledby="test-result-title">
-          <h2 id="test-result-title" class="report-heading">{{ change ? "Hasil peninjauan" : "Hasil skrining" }}</h2>
-          <AppAlert v-if="change" class="mt-4" :tone="template?.tone ?? 'info'">
-            <p class="text-headline-sm text-neutral-950">{{ template?.label ?? change.to }}</p>
-            <p v-if="template" class="max-w-reading">{{ template.overview }}</p>
-            <p class="text-neutral-600">Diperbarui dari {{ reportTemplate(change.from)?.label ?? change.from }} oleh {{ reviewer }} setelah meninjau rekaman video dan transkrip.</p>
-          </AppAlert>
-          <AppAlert v-else-if="report?.prediction" class="mt-4" :tone="template?.tone ?? 'info'">
-            <p class="text-headline-sm text-neutral-950">{{ report.prediction.label }}</p>
-            <p v-if="template" class="max-w-reading">{{ template.overview }}</p>
-          </AppAlert> 
-          <p v-else-if="!report" class="mt-4 text-body-md text-neutral-600">Hasil belum tersedia karena kuesioner DASS-21 untuk rekaman ini belum dikirim.</p>
-        </section>
-
-        <section v-if="change?.note" class="mt-8 break-inside-avoid" aria-labelledby="reason-title">
-          <h2 id="reason-title" class="report-heading">Catatan dari {{ change.changedBy?.fullName ?? "profesional pendamping" }}</h2>
-          <!-- Satu paragraf: baris baru dari isian digabung; nama dan tanggal sudah ada di hasil peninjauan, kop, dan catatan. -->
-          <p class="mt-3 max-w-reading text-body-md text-neutral-800">{{ change.note }}</p>
-        </section>
-
-        <section v-if="report && !change" class="mt-8 break-inside-avoid" aria-labelledby="scores-title">
-          <h2 id="scores-title" class="report-heading">Skor DASS-21</h2>
-          <ReportScoreProfile :results="report.results" :bands="bands" />
-        </section>
-        <!-- Pengganti laporan DASS-21 terpisah (/hasil/:id, dihapus); seperti skor, tidak ada di laporan peninjauan. -->
-        <CategoryBandsTable v-if="report && !change" class="mt-8" :results="report.results" :bands="bands" />
-
-        <div v-if="template" class="mt-8 grid gap-8 sm:grid-cols-2">
-          <section class="break-inside-avoid" aria-labelledby="attention-title">
-            <h2 id="attention-title" class="report-heading">Perlu diperhatikan</h2>
-            <ul class="mt-3 list-disc space-y-1.5 pl-5 text-body-md text-neutral-800 marker:text-primary">
-              <li v-for="item in template.attention" :key="item">{{ item }}</li>
-            </ul>
-          </section>
-          <section class="break-inside-avoid" aria-labelledby="recommendation-title">
-            <h2 id="recommendation-title" class="report-heading">Rekomendasi</h2>
-            <ul class="mt-3 list-disc space-y-1.5 pl-5 text-body-md text-neutral-800 marker:text-primary">
-              <li v-for="item in template.recommendations" :key="item">{{ item }}</li>
-            </ul>
-          </section>
-        </div>
-
         <section v-if="session.consultation" class="mt-8 break-inside-avoid" aria-labelledby="consultation-title">
           <h2 id="consultation-title" class="report-heading">Alur konsultasi</h2>
           <p class="mt-3 text-body-md text-neutral-600">
@@ -279,12 +237,29 @@ onBeforeUnmount(() => {
           </dl>
         </section>
 
+        <section class="mt-8 break-inside-avoid" aria-labelledby="test-result-title">
+          <h2 id="test-result-title" class="report-heading">{{ change ? "Hasil peninjauan" : "Hasil skrining" }}</h2>
+          <AppAlert v-if="change" class="mt-4" :tone="template?.tone ?? 'info'">
+            <p class="text-headline-sm text-neutral-950">{{ template?.label ?? change.to }}</p>
+            <p v-if="template" class="max-w-reading">{{ template.overview }}</p>
+            <p class="text-neutral-600">Diperbarui dari {{ reportTemplate(change.from)?.label ?? change.from }} oleh {{ reviewer }} setelah meninjau rekaman video dan transkrip.</p>
+          </AppAlert>
+          <AppAlert v-else-if="report?.prediction" class="mt-4" :tone="template?.tone ?? 'info'">
+            <p class="text-headline-sm text-neutral-950">{{ report.prediction.label }}</p>
+            <p v-if="template" class="max-w-reading">{{ template.overview }}</p>
+          </AppAlert> 
+          <p v-else-if="!report" class="mt-4 text-body-md text-neutral-600">Hasil belum tersedia karena kuesioner DASS-21 untuk rekaman ini belum dikirim.</p>
+        </section>
+
+        <section v-if="change?.note" class="mt-8 break-inside-avoid" aria-labelledby="reason-title">
+          <h2 id="reason-title" class="report-heading">Catatan dari {{ change.changedBy?.fullName ?? "profesional pendamping" }}</h2>
+          <!-- Satu paragraf: baris baru dari isian digabung; nama dan tanggal sudah ada di hasil peninjauan, kop, dan catatan. -->
+          <p class="mt-3 max-w-reading text-body-md text-neutral-800">{{ change.note }}</p>
+        </section>
+
         <!-- Indikator video, rekaman, dan transkrip hanya di laporan hasil tes di aplikasi; tidak di laporan WhatsApp maupun laporan peninjauan. -->
         <section v-if="!shared && !change" class="mt-8 break-inside-avoid" aria-labelledby="indicator-title">
           <h2 id="indicator-title" class="report-heading">Indikator dari rekaman video</h2>
-          <p class="mt-3 text-body-md text-neutral-600">
-            Kata kunci dari transkrip (daftar draf) dan perkiraan ekspresi dari overlay kamera. Keduanya eksperimen, bukan pengukuran klinis.
-          </p>
           <dl class="mt-2">
             <div v-if="hasCrisisWords" class="report-row">
               <dt class="text-label-md text-neutral-600">Kata krisis</dt>
@@ -336,6 +311,28 @@ onBeforeUnmount(() => {
           </details>
         </section>
 
+        <section v-if="report && !change" class="mt-8 break-inside-avoid" aria-labelledby="scores-title">
+          <h2 id="scores-title" class="report-heading">Skor DASS-21</h2>
+          <ReportScoreProfile :results="report.results" :bands="bands" />
+        </section>
+        <!-- Pengganti laporan DASS-21 terpisah (/hasil/:id, dihapus); seperti skor, tidak ada di laporan peninjauan. -->
+        <CategoryBandsTable v-if="report && !change" class="mt-8" :results="report.results" :bands="bands" />
+
+        <div v-if="template" class="mt-8 grid gap-8 sm:grid-cols-2">
+          <section class="break-inside-avoid" aria-labelledby="attention-title">
+            <h2 id="attention-title" class="report-heading">Perlu diperhatikan</h2>
+            <ul class="mt-3 list-disc space-y-1.5 pl-5 text-body-md text-neutral-800 marker:text-primary">
+              <li v-for="item in template.attention" :key="item">{{ item }}</li>
+            </ul>
+          </section>
+          <section class="break-inside-avoid" aria-labelledby="recommendation-title">
+            <h2 id="recommendation-title" class="report-heading">Rekomendasi</h2>
+            <ul class="mt-3 list-disc space-y-1.5 pl-5 text-body-md text-neutral-800 marker:text-primary">
+              <li v-for="item in template.recommendations" :key="item">{{ item }}</li>
+            </ul>
+          </section>
+        </div>
+
         <section class="mt-8 break-inside-avoid" aria-labelledby="tips-title">
           <h2 id="tips-title" class="report-heading">Tips kesehatan mental</h2>
           <div class="mt-4 grid gap-6 sm:grid-cols-3">
@@ -350,7 +347,7 @@ onBeforeUnmount(() => {
 
         <section class="mt-8 break-inside-avoid" aria-labelledby="note-title">
           <h2 id="note-title" class="report-heading">Catatan</h2>
-          <p class="mt-3 text-body-md text-neutral-700">{{ closingNote }}. Template laporan {{ videoReportTemplateVersion }} masih draf dan belum ditinjau tenaga profesional.</p>
+          <p class="mt-3 text-body-md text-neutral-700">{{ closingNote }} Template laporan {{ videoReportTemplateVersion }} belum ditinjau tenaga profesional.</p>
         </section>
       </ReportSheet>
       <!-- Tambahan dari halaman yang menyematkan laporan ini (mis. catatan profesional lain di halaman pasien). -->

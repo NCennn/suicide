@@ -15,6 +15,7 @@ export type SafeUser = {
   fullName: string;
   role: Role;
   status: string;
+  mustChangePassword: boolean;
 };
 
 function toSafeUser(user: User): SafeUser {
@@ -23,7 +24,8 @@ function toSafeUser(user: User): SafeUser {
     email: user.email,
     fullName: user.fullName,
     role: user.role,
-    status: user.status
+    status: user.status,
+    mustChangePassword: user.mustChangePassword
   };
 }
 
@@ -68,7 +70,7 @@ export async function registerPatient(input: RegisterInput): Promise<{ user: Saf
 export async function createStaffAccount(adminId: string, input: StaffInput): Promise<SafeUser> {
   try {
     const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
-    const user = await User.create({ email: input.email, passwordHash, fullName: input.fullName, role: input.role });
+    const user = await User.create({ email: input.email, passwordHash, fullName: input.fullName, role: input.role, mustChangePassword: true });
     await writeAudit({ actorUserId: adminId, action: "admin.user.created", targetType: "user", targetId: user.id, metadata: { role: input.role } });
     return toSafeUser(user);
   } catch (error) {
