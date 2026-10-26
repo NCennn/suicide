@@ -33,6 +33,7 @@ const users = [
 ];
 
 module.exports = {
+  users,
   // Hanya menambah akun yang belum ada; akun yang sudah ada (mis. sudah login Google) tidak diubah.
   async up(queryInterface) {
     const password = process.env.PROFESSIONAL_INITIAL_PASSWORD;
