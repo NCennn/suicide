@@ -271,7 +271,13 @@ onBeforeUnmount(() => {
           aria-labelledby="question-title"
         >
           <div :key="questionIndex" class="question-highlight rounded-surface bg-white/95 p-5 shadow-xl ring-4 ring-primary/40 sm:p-6">
-            <p class="text-label-md uppercase tracking-wide text-primary-800">Pertanyaan {{ questionIndex + 1 }} dari {{ questions.length }}</p>
+            <p class="text-label-md uppercase tracking-wide text-primary-800">
+              {{
+                currentQuestion.title == 'Petunjuk: ' 
+                ? 'Baca Petunjuk Di Bawah Ini!!'
+                : `Pertanyaan ${ questionIndex + 1 } dari ${ questions.length }`
+              }}
+              </p>
             <h2 id="question-title" class="mt-1 text-title-md text-neutral-950">{{ currentQuestion.title }}</h2>
             <p class="mt-2 text-title-lg text-neutral-950 sm:text-headline-md">{{ currentQuestion.text }}</p>
           </div>

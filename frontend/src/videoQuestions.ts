@@ -4,6 +4,10 @@ export const videoQuestionSet = {
   version: "kalbu-video-questions-v1",
   questions: [
     {
+      title: "Petunjuk: ",
+      text: "Silakan tes mikrofon Anda terlebih dahulu. Setelah itu, jawab 6 pertanyaan berikutnya dengan bercerita secara alami. Selama menjawab, usahakan untuk menatap kamera agar proses perekaman berjalan dengan baik."
+    },
+    {
       title: "Pertanyaan narasi",
       text: 'Silakan baca narasi ini: "Saat ini saya menjelaskan kondisi akademik dan emosi saya secara jujur, termasuk hal yang membuat saya tertekan atau kehilangan harapan."'
     },
