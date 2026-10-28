@@ -157,7 +157,7 @@ async function onSubmitted() {
       </ul>
       <AppAlert class="mt-6" tone="warning" title="Persetujuan rekaman">
         <p>
-          Dengan memulai tes, kamu menyetujui perekaman kamera dan mikrofon serta penyimpanan rekaman dan transkrip yang dapat diakses oleh dosen, psikolog, atau psikiater yang ditugaskan. Kamu juga menyetujui pengiriman laporan hasil tes melalui WhatsApp kepada orang tua/wali dan pimpinan kampus, serta laporan peninjauan status dan alasan perubahan yang ditulis profesional terkait, tanpa mengecualikan indikator video, rekaman, transkrip, dan skor DASS-21 sesuai jenis laporan. Pemrosesan transkrip dapat dilakukan di perangkat atau melalui layanan pengenalan suara browser.
+          Dengan memulai tes, kamu menyetujui perekaman kamera dan mikrofon serta penyimpanan rekaman dan transkrip yang dapat diakses oleh dosen, psikolog, atau psikiater yang ditugaskan. Admin Cemilan Kalbu juga dapat membaca seluruh data dan laporan tesmu, tanpa mengubahnya. Kamu juga menyetujui pengiriman laporan hasil tes melalui WhatsApp kepada orang tua/wali dan pimpinan kampus, serta laporan peninjauan status dan alasan perubahan yang ditulis profesional terkait, tanpa mengecualikan indikator video, rekaman, transkrip, dan skor DASS-21 sesuai jenis laporan. Pemrosesan transkrip dapat dilakukan di perangkat atau melalui layanan pengenalan suara browser.
         </p>
       </AppAlert>
       <AppAlert v-if="error" class="mt-6" tone="danger">{{ error }}</AppAlert>

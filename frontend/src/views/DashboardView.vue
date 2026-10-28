@@ -33,6 +33,7 @@ const actions = computed(() =>
     { to: "/tes", icon: RiFileList3Line, title: "Mulai tes", body: "Rekaman video lalu kuesioner DASS-21, minimal 5 menit dalam satu sesi.", visible: role.value === "patient" },
     { to: "/hasil", icon: RiBarChartBoxLine, title: "Hasil skrining", body: "Lihat riwayat dan perkembangan hasilmu.", visible: role.value === "patient" },
     { to: "/pasien", icon: RiUserHeartLine, title: "Pasien saya", body: "Lihat hasil pasien yang ditugaskan dan catat pendampingan.", visible: isProfessional.value },
+    { to: "/pasien", icon: RiUserHeartLine, title: "Semua pasien", body: "Lihat hasil tes dan laporan lengkap semua pasien (hanya baca).", visible: role.value === "admin" },
     { to: "/pengguna", icon: RiUserStarLine, title: "Pengguna", body: "Buat akun dosen dan psikolog, lihat semua pengguna.", visible: role.value === "admin" },
     { to: "/penugasan", icon: RiTeamLine, title: "Penugasan", body: "Tentukan profesional pendamping untuk pasien.", visible: role.value === "admin" },
     { to: "/pimpinan-kampus", icon: RiBuilding2Line, title: "Pimpinan kampus", body: "Nomor WhatsApp rektorat, dekan, dan kaprodi penerima hasil tes.", visible: role.value === "admin" },
@@ -116,7 +117,7 @@ onMounted(async () => {
         <RouterLink to="/pasien" class="text-link">Semua pasien</RouterLink>
       </div>
       <ul class="card mt-4 divide-y divide-neutral-100 overflow-hidden">
-        <li v-for="item in recent" :key="item.assignmentId">
+        <li v-for="item in recent" :key="item.patient.id">
           <RouterLink :to="`/pasien/${item.patient.id}`" class="group flex items-center gap-4 p-5 transition-colors hover:bg-primary-light focus-visible:-outline-offset-2">
             <span class="min-w-0 flex-1">
               <span class="flex flex-wrap items-baseline justify-between gap-2">

@@ -7,6 +7,8 @@ const noteFindByPk = vi.fn();
 const videoFindOne = vi.fn();
 const assignmentFindAll = vi.fn();
 const flowFindAll = vi.fn();
+const userFindOne = vi.fn();
+const userFindAll = vi.fn();
 
 vi.mock("../src/models/index.js", () => ({
   Assignment: { findOne: assignmentFindOne, findAll: assignmentFindAll },
@@ -14,12 +16,16 @@ vi.mock("../src/models/index.js", () => ({
   FollowUpNote: { create: noteCreate, findByPk: noteFindByPk, findAll: vi.fn().mockResolvedValue([]) },
   PatientProfile: { findOne: vi.fn(), findAll: vi.fn().mockResolvedValue([]) },
   QuestionnaireReport: { findByPk: reportFindByPk, findAll: vi.fn().mockResolvedValue([]) },
-  User: { findByPk: vi.fn() },
+  User: { findByPk: vi.fn(), findOne: userFindOne, findAll: userFindAll },
   VideoSession: { findOne: videoFindOne }
 }));
 vi.mock("../src/services/auditService.js", () => ({ writeAudit: vi.fn() }));
 const getReportForPatient = vi.fn();
-vi.mock("../src/services/questionnaireService.js", () => ({ listQuestionnaireReportsForPatient: vi.fn().mockResolvedValue([]), getQuestionnaireReportForPatient: getReportForPatient }));
+vi.mock("../src/services/questionnaireService.js", () => ({
+  listQuestionnaireReportsForPatient: vi.fn().mockResolvedValue([]),
+  latestResultsByPatient: vi.fn().mockResolvedValue(new Map()),
+  getQuestionnaireReportForPatient: getReportForPatient
+}));
 
 const { createFollowUp, getPatientRecord, getPatientReport, getPatientVideoMedia, getPatientVideoReport, listMyPatients, updateFollowUp } = await import(
   "../src/services/careService.js"
@@ -156,5 +162,49 @@ describe("care access control", () => {
     const patients = await listMyPatients({ id: "12", role: "lecturer" });
     expect(patients.map((item) => item.consultationStatus)).toEqual(["completed", null]);
     expect(patients.map((item) => item.depressionStatus)).toEqual(["ringan", null]);
+  });
+});
+
+// Keputusan 2026-10-28: admin membaca semua data pasien tanpa penugasan, tanpa aksi tulis.
+describe("admin read access", () => {
+  const admin = { id: "1", role: "admin" };
+
+  it("reads any patient's full report and recording without an assignment", async () => {
+    userFindOne.mockResolvedValue({ id: 2 });
+    getReportForPatient.mockResolvedValue({ id: 7 });
+    videoFindOne.mockResolvedValue({ id: 5, userId: 2, storageKey: "2/5.webm", mimeType: "video/webm" });
+    await expect(getPatientReport(admin, "2", "7")).resolves.toEqual({ id: 7 });
+    await expect(getPatientVideoMedia(admin, "5")).resolves.toMatchObject({ mimeType: "video/webm", file: expect.stringMatching(/2\/5\.webm$/) });
+    expect(getReportForPatient).toHaveBeenCalledWith("1", "2", "7");
+    expect(userFindOne).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "2", role: "patient" } }));
+    expect(assignmentFindOne).not.toHaveBeenCalled();
+  });
+
+  it("hides users who are not patients", async () => {
+    userFindOne.mockResolvedValue(null);
+    await expect(getPatientRecord(admin, "3")).rejects.toMatchObject({ status: 404, code: "PATIENT_NOT_FOUND" });
+    await expect(getPatientReport(admin, "3", "7")).rejects.toMatchObject({ status: 404, code: "PATIENT_NOT_FOUND" });
+    expect(getReportForPatient).not.toHaveBeenCalled();
+  });
+
+  it("lists every patient, without assignments", async () => {
+    userFindAll.mockResolvedValue([
+      { id: "2", fullName: "Rina" },
+      { id: "3", fullName: "Budi" }
+    ]);
+    const patients = await listMyPatients(admin);
+    expect(patients.map((item) => [item.patient.fullName, item.assignmentId])).toEqual([
+      ["Rina", null],
+      ["Budi", null]
+    ]);
+    expect(userFindAll).toHaveBeenCalledWith(expect.objectContaining({ where: { role: "patient" } }));
+    expect(assignmentFindAll).not.toHaveBeenCalled();
+  });
+
+  it("cannot write follow-up notes even if a route let the request through", async () => {
+    reportFindByPk.mockResolvedValue({ id: 7, userId: 2 });
+    assignmentFindOne.mockResolvedValue(null);
+    await expect(createFollowUp(admin, "7", input)).rejects.toMatchObject({ status: 404 });
+    expect(noteCreate).not.toHaveBeenCalled();
   });
 });

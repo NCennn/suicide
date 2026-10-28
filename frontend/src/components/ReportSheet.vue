@@ -37,7 +37,7 @@ defineProps<{ titleId: string; title: string; subtitle: string; meta: Array<{ la
     <footer class="mt-10 space-y-1 border-t border-neutral-200 pt-4 text-body-sm text-neutral-500">
       <p>
         Dokumen ini dibuat otomatis oleh Cemilan Kalbu dan bersifat rahasia:
-        {{ shared ? "dikirim kepada orang tua/wali dan pimpinan kampus atas persetujuan pasien." : "hanya untuk pasien dan tenaga pendamping yang ditugaskan." }}
+        {{ shared ? "dikirim kepada orang tua/wali dan pimpinan kampus atas persetujuan pasien." : "hanya untuk pasien, tenaga pendamping yang ditugaskan, dan admin." }}
       </p>
       <slot name="footer" />
     </footer>

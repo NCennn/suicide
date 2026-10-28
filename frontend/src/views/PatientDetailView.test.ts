@@ -39,7 +39,7 @@ const note = (id: string, reportId: string, text: string, author: { id: string; 
 const lecturer = { id: "20", fullName: "Pak Budi", role: "lecturer" };
 const me = { id: "30", fullName: "Sari, M.Psi.", role: "psychologist" };
 
-async function render(status: string) {
+async function render(status: string, user = me) {
   vi.mocked(api.patientRecord).mockResolvedValue({
     patient: { id: "5", fullName: "Rina", email: "rina@kampus.ac.id" },
     reports: [
@@ -66,7 +66,7 @@ async function render(status: string) {
   await router.push("/pasien/5");
   const pinia = createPinia();
   setActivePinia(pinia);
-  useAuthStore().user = { ...me, email: "sari@kampus.ac.id", status: "active" } as never;
+  useAuthStore().user = { ...user, email: "sari@kampus.ac.id", status: "active" } as never;
   const wrapper = mount(PatientDetailView, { global: { plugins: [router, pinia] } });
   await flushPromises();
   return { wrapper, router };
@@ -111,5 +111,21 @@ describe("catatan profesional lain di halaman pasien", () => {
     const { wrapper } = await render("completed");
     expect(wrapper.get("section[aria-labelledby='professional-notes-title']").text()).toContain("Dirujuk: sulit tidur dua minggu.");
     expect(chatButtons(wrapper)).toHaveLength(0);
+  });
+});
+
+// Keputusan 2026-10-28: admin membaca semua data pasien tanpa aksi.
+describe("admin di halaman pasien", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("hanya membaca: semua catatan tes tampil, tanpa chat dan tanpa bilah aksi tahap", async () => {
+    // Pembanding: psikolog di tahap aktif mendapat bilah aksi.
+    expect((await render("with_psychologist")).wrapper.text()).toContain("Selesai tanpa rujukan");
+
+    const { wrapper } = await render("with_psychologist", { id: "1", fullName: "Admin", role: "admin" });
+    expect(wrapper.get("section[aria-labelledby='professional-notes-title']").text()).toContain("Catatan saya sendiri.");
+    expect(wrapper.find("button[aria-label='Chat pasien']").exists()).toBe(false);
+    expect(chatButtons(wrapper)).toHaveLength(0);
+    expect(wrapper.text()).not.toContain("Selesai tanpa rujukan");
   });
 });

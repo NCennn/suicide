@@ -18,6 +18,8 @@ const patients = ref<CarePatientSummary[]>([]);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const search = ref("");
+// Admin melihat semua pasien (hanya baca); profesional hanya pasien yang ditugaskan.
+const isAdmin = computed(() => auth.user?.role === "admin");
 // Penugasan dari notifikasi yang belum dibaca; badge "Baru" bertahan selama halaman ini terbuka.
 const newAssignments = ref(new Set<string>());
 
@@ -57,14 +59,14 @@ onMounted(async () => {
 </script>
 
 <template>
-  <PageHeader title-id="patients-title" title="Pasien saya" />
+  <PageHeader title-id="patients-title" :title="isAdmin ? 'Semua pasien' : 'Pasien saya'" />
   <section class="page [&>:first-child]:mt-0" aria-labelledby="patients-title">
 
     <AppLoading v-if="loading" class="mt-8 text-body-lg">Memuat pasien…</AppLoading>
     <AppAlert v-else-if="error" class="mt-8" tone="danger">{{ error }}</AppAlert>
     <div v-else-if="patients.length === 0" class="mt-8 flex flex-col items-center gap-2 rounded-surface border border-dashed border-neutral-200 p-10 text-center">
       <RiUserHeartLine class="h-8 w-8 text-neutral-400" aria-hidden="true" />
-      <p class="text-body-lg text-neutral-600">Belum ada pasien yang ditugaskan kepadamu. Hubungi admin untuk penugasan.</p>
+      <p class="text-body-lg text-neutral-600">{{ isAdmin ? "Belum ada pasien terdaftar." : "Belum ada pasien yang ditugaskan kepadamu. Hubungi admin untuk penugasan." }}</p>
     </div>
 
     <template v-else>
@@ -90,7 +92,7 @@ onMounted(async () => {
         <input id="patient-search" v-model="search" class="input pl-10" type="search" placeholder="Cari nama, NIM, atau universitas" />
       </div>
       <ul id="panel-patients" class="card mt-4 divide-y divide-neutral-100 overflow-hidden" role="tabpanel" :aria-labelledby="`tab-${tab}`">
-        <li v-for="item in filtered" :key="item.assignmentId">
+        <li v-for="item in filtered" :key="item.patient.id">
           <RouterLink :to="`/pasien/${item.patient.id}`" class="group flex items-center gap-4 p-5 transition-colors hover:bg-primary-light focus-visible:-outline-offset-2">
             <span class="min-w-0 flex-1">
               <span class="flex flex-wrap items-center gap-2 text-title-md text-neutral-950">

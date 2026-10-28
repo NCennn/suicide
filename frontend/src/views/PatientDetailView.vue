@@ -53,8 +53,10 @@ const latest = computed(() => (record.value ? (resultRows(record.value.reports, 
 const otherNotes = computed(() =>
   (record.value?.followUps ?? []).filter((note) => String(note.reportId) === String(latest.value?.report?.id) && String(note.author?.id) !== String(auth.user?.id))
 );
+// Admin hanya membaca (keputusan 2026-10-28): tanpa chat; bilah aksi tahap tidak muncul karena admin tidak punya tahap.
+const isAdmin = computed(() => auth.user?.role === "admin");
 // Server hanya membuka chat antarprofesional selama alur tes terbaru belum ditutup (rekan pendamping); server tetap memvalidasi.
-const canChatAuthors = computed(() => Boolean(latestStatus.value?.consultation && latestStatus.value.consultation.status !== "completed"));
+const canChatAuthors = computed(() => !isAdmin.value && Boolean(latestStatus.value?.consultation && latestStatus.value.consultation.status !== "completed"));
 // Sheet bawah berisi catatan profesional lain (ponsel/tablet).
 const notesSheet = ref<HTMLDialogElement | null>(null);
 
@@ -95,13 +97,13 @@ function canComplete(consultation: Consultation) {
 }
 
 // Bilah bawah: "Rujuk ke …" atau "Selesai tanpa rujukan". Keduanya wajib catatan; server menyimpannya sebagai
-// catatan pendampingan laporan ini (hanya terlihat profesional yang ditugaskan, tampil di Riwayat tes).
+// catatan pendampingan laporan ini (hanya terlihat profesional yang ditugaskan dan admin, tampil di Riwayat tes).
 async function decide(consultation: Consultation, refer: boolean) {
   const stage = refer ? nextStage(consultation) : null;
   if (!auth.token || (refer && !stage)) return;
   const note = await noteDialog(
     stage ? `Rujuk ke ${stage}` : "Selesai tanpa rujukan",
-    `${stage ? "Tulis alasan rujukan" : "Tulis kesimpulan pendampingan"}. Catatan hanya terlihat oleh profesional yang ditugaskan; pasien dan orang tua/wali hanya diberi tahu perubahan tahapnya.`,
+    `${stage ? "Tulis alasan rujukan" : "Tulis kesimpulan pendampingan"}. Catatan hanya terlihat oleh profesional yang ditugaskan dan admin; pasien dan orang tua/wali hanya diberi tahu perubahan tahapnya.`,
     stage ? "Rujuk" : "Selesai"
   );
   if (note === null) return;
@@ -194,7 +196,7 @@ onMounted(load);
           <RiStickyNoteLine aria-hidden="true" />
         </button>
         <!-- Label pendek di ponsel agar header muat satu baris; nama aksesibel tetap "Chat pasien". -->
-        <button class="btn-primary btn-sm ml-1" type="button" aria-label="Chat pasien" :disabled="!record" @click="record && openChat(record.patient.id)">
+        <button v-if="!isAdmin" class="btn-primary btn-sm ml-1" type="button" aria-label="Chat pasien" :disabled="!record" @click="record && openChat(record.patient.id)">
           <RiChat3Line aria-hidden="true" /><span class="sm:hidden">Chat</span><span class="hidden sm:inline">Chat pasien</span>
         </button>
       </div>

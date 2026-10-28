@@ -5,7 +5,7 @@ import type { FollowUpInput } from "../validators/careValidators.js";
 import { writeAudit } from "./auditService.js";
 import { visiblePatientIds } from "./collaborationService.js";
 import { listDepressionStatusChanges } from "./consultationFlowService.js";
-import { getQuestionnaireReportForPatient, listQuestionnaireReportsForPatient } from "./questionnaireService.js";
+import { getQuestionnaireReportForPatient, latestResultsByPatient, listQuestionnaireReportsForPatient } from "./questionnaireService.js";
 import { getVideoSessionForPatient, listVideoReportsForPatient, videoMediaFile } from "./videoService.js";
 
 type Professional = { id: string; role: string };
@@ -18,6 +18,42 @@ async function requireActiveAssignment(professional: Professional, patientId: st
     throw new HttpError(404, "PATIENT_NOT_FOUND", "Patient not found");
   }
   return assignment;
+}
+
+// Admin membaca rekam semua pasien tanpa penugasan (aksi tulisnya ditolak di route); id selain pasien disamarkan sebagai 404.
+async function requireReadAccess(viewer: Professional, patientId: string) {
+  if (viewer.role === "admin") {
+    if (!(await User.findOne({ where: { id: patientId, role: "patient" }, attributes: ["id"] }))) {
+      throw new HttpError(404, "PATIENT_NOT_FOUND", "Patient not found");
+    }
+    return;
+  }
+  await requireActiveAssignment(viewer, patientId);
+}
+
+type PatientEntry = { assignmentId: string | null; assignedAt: Date | null; patientId: string; patient?: User };
+
+// Admin: semua pasien, tanpa penugasan. Profesional: pasien dengan penugasan aktif yang lolos visiblePatientIds.
+async function listPatientEntries(viewer: Professional): Promise<PatientEntry[]> {
+  if (viewer.role === "admin") {
+    // shortcut: semua pasien dalam satu respons (tab dan pencarian di klien); tambah paginasi bila pasien mencapai ribuan.
+    const patients = await User.findAll({ where: { role: "patient" }, attributes: ["id", "fullName", "status"], order: [["createdAt", "DESC"]] });
+    return patients.map((patient) => ({ assignmentId: null, assignedAt: null, patientId: patient.id, patient }));
+  }
+  const active = await Assignment.findAll({
+    where: { professionalId: viewer.id, status: "active" },
+    include: [{ model: User, as: "patient", attributes: ["id", "fullName", "status"] }],
+    order: [["createdAt", "DESC"]]
+  });
+  const visible = new Set(await visiblePatientIds(viewer, active.map((assignment) => String(assignment.patientId))));
+  return active
+    .filter((assignment) => visible.has(String(assignment.patientId)))
+    .map((assignment) => ({
+      assignmentId: assignment.id,
+      assignedAt: assignment.createdAt,
+      patientId: assignment.patientId,
+      patient: (assignment as Assignment & { patient?: User }).patient
+    }));
 }
 
 function presentNote(note: FollowUpNote & { author?: User }) {
@@ -33,46 +69,34 @@ function presentNote(note: FollowUpNote & { author?: User }) {
 }
 
 export async function listMyPatients(professional: Professional) {
-  const active = await Assignment.findAll({
-    where: { professionalId: professional.id, status: "active" },
-    include: [{ model: User, as: "patient", attributes: ["id", "fullName", "status"] }],
-    order: [["createdAt", "DESC"]]
-  });
-  const visible = new Set(await visiblePatientIds(professional, active.map((assignment) => String(assignment.patientId))));
-  const assignments = active.filter((assignment) => visible.has(String(assignment.patientId)));
-  const patientIds = assignments.map((assignment) => assignment.patientId);
+  const entries = await listPatientEntries(professional);
+  const patientIds = entries.map((entry) => entry.patientId);
   if (patientIds.length === 0) return [];
 
-  const [profiles, latestReports, flows] = await Promise.all([
+  const [profiles, latestReports, flows, latestResults] = await Promise.all([
     PatientProfile.findAll({ where: { userId: { [Op.in]: patientIds } }, attributes: ["userId", "studentId", "university"] }),
     QuestionnaireReport.findAll({ where: { userId: { [Op.in]: patientIds } }, attributes: ["userId", "createdAt"], order: [["createdAt", "DESC"]] }),
-    ConsultationFlow.findAll({ where: { patientId: { [Op.in]: patientIds } }, attributes: ["patientId", "status", "depressionStatus"], order: [["createdAt", "DESC"]] })
+    ConsultationFlow.findAll({ where: { patientId: { [Op.in]: patientIds } }, attributes: ["patientId", "status", "depressionStatus"], order: [["createdAt", "DESC"]] }),
+    latestResultsByPatient(patientIds)
   ]);
 
-  // shortcut: one report query per patient, fine for a few dozen patients; batch it if lists grow large.
-  const latestResults = new Map(
-    await Promise.all(
-      patientIds.map(async (id) => [String(id), (await listQuestionnaireReportsForPatient(String(id)))[0]?.results ?? null] as const)
-    )
-  );
-
-  return assignments.map((assignment) => {
-    const patient = (assignment as Assignment & { patient?: User }).patient;
-    const profile = profiles.find((item) => String(item.userId) === String(assignment.patientId));
-    const latest = latestReports.find((report) => String(report.userId) === String(assignment.patientId));
-    const flow = flows.find((item) => String(item.patientId) === String(assignment.patientId));
+  return entries.map((entry) => {
+    const profile = profiles.find((item) => String(item.userId) === String(entry.patientId));
+    const latest = latestReports.find((report) => String(report.userId) === String(entry.patientId));
+    const flow = flows.find((item) => String(item.patientId) === String(entry.patientId));
     return {
-      assignmentId: assignment.id,
-      assignedAt: assignment.createdAt,
+      // null untuk admin (semua pasien, tanpa penugasan).
+      assignmentId: entry.assignmentId,
+      assignedAt: entry.assignedAt,
       patient: {
-        id: assignment.patientId,
-        fullName: patient?.fullName ?? "",
+        id: entry.patientId,
+        fullName: entry.patient?.fullName ?? "",
         studentId: profile?.studentId ?? null,
         university: profile?.university ?? null
       },
       lastReportAt: latest?.createdAt ?? null,
-      latestResults: latestResults.get(String(assignment.patientId)) ?? null,
-      reportCount: latestReports.filter((report) => String(report.userId) === String(assignment.patientId)).length,
+      latestResults: latestResults.get(String(entry.patientId)) ?? null,
+      reportCount: latestReports.filter((report) => String(report.userId) === String(entry.patientId)).length,
       // Status pasien mengikuti alur konsultasi tes terbaru, sama dengan halaman detail pasien.
       consultationStatus: flow?.status ?? null,
       // Status depresi alur yang sama (awal dari DASS-21, dapat diperbarui psikolog/psikiater); null untuk alur lama.
@@ -82,7 +106,7 @@ export async function listMyPatients(professional: Professional) {
 }
 
 export async function getPatientRecord(professional: Professional, patientId: string) {
-  await requireActiveAssignment(professional, patientId);
+  await requireReadAccess(professional, patientId);
   const [patient, profile, reports, videos, notes, statusChanges] = await Promise.all([
     User.findByPk(patientId, { attributes: ["id", "fullName", "email"] }),
     PatientProfile.findOne({ where: { userId: patientId } }),
@@ -115,24 +139,24 @@ export async function getPatientRecord(professional: Professional, patientId: st
   };
 }
 
-// Laporan lengkap (sama dengan yang dilihat pasien) hanya untuk profesional dengan penugasan aktif.
+// Laporan lengkap (sama dengan yang dilihat pasien) hanya untuk profesional dengan penugasan aktif dan admin.
 export async function getPatientReport(professional: Professional, patientId: string, reportId: string) {
-  await requireActiveAssignment(professional, patientId);
+  await requireReadAccess(professional, patientId);
   return getQuestionnaireReportForPatient(professional.id, patientId, reportId);
 }
 
 export async function getPatientVideoReport(professional: Professional, patientId: string, sessionId: string) {
-  await requireActiveAssignment(professional, patientId);
+  await requireReadAccess(professional, patientId);
   const session = await getVideoSessionForPatient(patientId, sessionId);
   await writeAudit({ actorUserId: professional.id, action: "care.video.report.read", targetType: "video_session", targetId: String(session.id) });
   return session;
 }
 
-// Rekaman video pasien hanya untuk profesional dengan penugasan aktif; sesi orang lain disamarkan sebagai 404.
+// Rekaman video pasien hanya untuk profesional dengan penugasan aktif dan admin; sesi orang lain disamarkan sebagai 404.
 export async function getPatientVideoMedia(professional: Professional, sessionId: string) {
   const session = await VideoSession.findOne({ where: { id: sessionId, status: "recorded" } });
   if (!session) throw new HttpError(404, "VIDEO_SESSION_NOT_FOUND", "Video session not found");
-  await requireActiveAssignment(professional, String(session.userId));
+  await requireReadAccess(professional, String(session.userId));
   const media = videoMediaFile(session);
   await writeAudit({ actorUserId: professional.id, action: "care.video.media.viewed", targetType: "video_session", targetId: String(session.id) });
   return media;

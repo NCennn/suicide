@@ -106,9 +106,9 @@ describe("integrated test start (video = stage 1)", () => {
   it("requires the current consent, the parent number, and faculty/study program before recording", async () => {
     consentFindOne.mockResolvedValue(null);
     await expect(startVideoSession("patient-a")).rejects.toMatchObject({ status: 403, code: "CONSENT_REQUIRED" });
-    expect(consentFindOne).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ policyVersion: "kalbu-video-consent-v0.6" }) }));
+    expect(consentFindOne).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ policyVersion: "kalbu-video-consent-v0.7" }) }));
 
-    consentFindOne.mockResolvedValue({ policyVersion: "kalbu-video-consent-v0.6" });
+    consentFindOne.mockResolvedValue({ policyVersion: "kalbu-video-consent-v0.7" });
     profileFindOne.mockResolvedValue({ parentWhatsapp: null, faculty: "Teknik", studyProgram: "Informatika" });
     await expect(startVideoSession("patient-a")).rejects.toMatchObject({ status: 409, code: "PARENT_WHATSAPP_REQUIRED" });
     profileFindOne.mockResolvedValue({ parentWhatsapp: "6281200000000", faculty: "Teknik", studyProgram: null });

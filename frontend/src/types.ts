@@ -173,8 +173,9 @@ export type AppNotification = {
 };
 
 export type CarePatientSummary = {
-  assignmentId: string;
-  assignedAt: string;
+  // null untuk admin: daftar semua pasien, tanpa penugasan.
+  assignmentId: string | null;
+  assignedAt: string | null;
   patient: { id: string; fullName: string; studentId: string | null; university: string | null };
   lastReportAt: string | null;
   latestResults: SubscaleResult[] | null;

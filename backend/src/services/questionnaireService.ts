@@ -195,6 +195,20 @@ export async function listQuestionnaireReportsForPatient(patientId: string) {
   return presentReports(reports as ReportWithVersion[]);
 }
 
+// Hasil laporan terbaru tiap pasien dengan kueri tetap (daftar pasien profesional dan admin). Pemanggil wajib memastikan hak akses ke patientIds.
+export async function latestResultsByPatient(patientIds: string[]) {
+  const reports = await QuestionnaireReport.findAll({
+    where: { userId: { [Op.in]: patientIds } },
+    include: [reportVersionInclude],
+    order: [["createdAt", "DESC"]]
+  });
+  // Terbaru dulu, jadi laporan pertama tiap pasien adalah laporan terakhirnya.
+  const latest = new Map<string, ReportWithVersion>();
+  for (const report of reports as ReportWithVersion[]) if (!latest.has(String(report.userId))) latest.set(String(report.userId), report);
+  const presented = await presentReports([...latest.values()]);
+  return new Map([...latest.keys()].map((userId, index) => [userId, presented[index].results]));
+}
+
 export function listMyQuestionnaireReports(userId: string) {
   return listQuestionnaireReportsForPatient(userId);
 }

@@ -22,6 +22,8 @@ const route = useRoute();
 const record = ref<PatientRecord | null>(null);
 const error = ref<string | null>(null);
 
+// Admin hanya membaca (keputusan 2026-10-28): tanpa formulir catatan pendampingan; server juga menolaknya.
+const isAdmin = computed(() => auth.user?.role === "admin");
 // Satu formulir catatan aktif sekaligus: baru (per laporan) atau ubah (per catatan).
 const editor = reactive({ reportId: null as string | null, noteId: null as string | null, status: "no_action" as FollowUpStatus, note: "" });
 const saving = ref(false);
@@ -213,14 +215,14 @@ onMounted(load);
                 <div class="field">
                   <label :for="`note-${row.report.id}`" class="field-label">Hasil pendampingan</label>
                   <textarea :id="`note-${row.report.id}`" v-model="editor.note" class="input" maxlength="5000" required />
-                  <p class="field-hint">Hanya terlihat oleh profesional yang ditugaskan kepada pasien ini.</p>
+                  <p class="field-hint">Hanya terlihat oleh profesional yang ditugaskan kepada pasien ini dan admin.</p>
                 </div>
                 <div class="flex flex-wrap gap-3">
                   <button class="btn-primary" type="submit" :disabled="saving || !editor.note.trim()">{{ saving ? "Menyimpan…" : "Simpan catatan" }}</button>
                   <button class="btn-outline" type="button" @click="closeEditor">Batal</button>
                 </div>
               </form>
-              <button v-else class="btn-outline btn-sm mt-4" type="button" @click="openNew(row.report!.id)">Tambah catatan pendampingan</button>
+              <button v-else-if="!isAdmin" class="btn-outline btn-sm mt-4" type="button" @click="openNew(row.report!.id)">Tambah catatan pendampingan</button>
             </div>
           </template>
         </details>

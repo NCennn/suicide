@@ -109,7 +109,7 @@ Authorization: Bearer <token>
 - Backend tidak menerima role dari frontend saat registrasi.
 - Password di-hash dengan Argon2id.
 - JWT dipakai sebagai fondasi autentikasi awal. Revocation/refresh token belum dibuat.
-- Role `admin` belum otomatis diberi akses data klinis; endpoint admin awal hanya metadata akun.
+- Role `admin` membaca semua data pasien lewat endpoint baca `/api/v1/care` (laporan, rekaman, transkrip, catatan) tanpa penugasan, hanya baca; aksi tulis `/care` tetap khusus profesional (Docs/06 keputusan W).
 - Kuesioner DASS-21 memiliki skema/API/UI awal, tetapi seed hanya membuat versi draft tidak aktif. OPEN QUESTION: redaksi resmi, mapping subskala, test vector scoring, kategori interpretasi, dan aturan rujukan harus disahkan sebelum versi dibuat `active`.
 - Tahap 3 memiliki consent, recorder browser, upload streaming storage privat, dan metadata sesi. Inferensi AI, laporan deteksi, retensi, dan adapter model masih menunggu keputusan hosting/model.
 - Tahap 4 memiliki assignment, conversation membership, pesan REST idempotent, notification, dan UI dasar. WebSocket belum diaktifkan karena dukungan cPanel belum diverifikasi.

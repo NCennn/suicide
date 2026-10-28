@@ -2,8 +2,10 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { describe, expect, it, vi } from "vitest";
+import { nextTick } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { api } from "../api";
+import { useAuthStore } from "../stores/auth";
 import PatientHistoryView from "./PatientHistoryView.vue";
 
 vi.mock("../api", () => ({
@@ -43,5 +45,30 @@ describe("tab riwayat status dan catatan pendampingan di Riwayat tes", () => {
 
     await wrapper.find("#tab-catatan-12").trigger("click");
     expect([selected("status-12"), selected("catatan-12"), hidden("status-12"), hidden("catatan-12")]).toEqual(["false", "true", true, false]);
+  });
+
+  // Keputusan 2026-10-28: admin membaca semua data pasien tanpa aksi.
+  it("admin hanya membaca: tanpa tombol tambah catatan pendampingan", async () => {
+    vi.mocked(api.patientRecord).mockResolvedValue({
+      patient: { id: "5", fullName: "Rina", email: "rina@kampus.ac.id" },
+      reports: [report("12", "2026-10-24T03:00:00.000Z")],
+      videos: [],
+      followUps: [],
+      statusChanges: []
+    } as never);
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/:path(.*)*", component: { render: () => null } }] });
+    await router.push("/pasien/5/riwayat");
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const auth = useAuthStore();
+    auth.user = { id: "30", fullName: "Sari", email: "sari@kampus.ac.id", role: "psychologist", status: "active" } as never;
+    const wrapper = mount(PatientHistoryView, { global: { plugins: [router, pinia] } });
+    await flushPromises();
+    // Pembanding: profesional dapat menambah catatan.
+    expect(wrapper.text()).toContain("Tambah catatan pendampingan");
+
+    auth.user = { id: "1", fullName: "Admin", email: "admin@kampus.ac.id", role: "admin", status: "active" } as never;
+    await nextTick();
+    expect(wrapper.text()).not.toContain("Tambah catatan pendampingan");
   });
 });

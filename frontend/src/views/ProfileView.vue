@@ -143,7 +143,7 @@ async function changePassword() {
           <div class="field">
             <label for="profile-phone" class="field-label">No. handphone</label>
             <input id="profile-phone" v-model="form.phone" class="input" type="tel" maxlength="32" autocomplete="tel" aria-describedby="profile-phone-hint" />
-            <p id="profile-phone-hint" class="field-hint">Hanya terlihat olehmu dan profesional yang ditugaskan kepadamu.</p>
+            <p id="profile-phone-hint" class="field-hint">Hanya terlihat olehmu, profesional yang ditugaskan kepadamu, dan admin.</p>
           </div>
           <div class="field">
             <label for="profile-parent-wa" class="field-label">No. WhatsApp orang tua/wali</label>
