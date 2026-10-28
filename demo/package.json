@@ -1,0 +1,14 @@
+{
+  "name": "@kalbu/demo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Alat perekam video demo per peran dan pembuat Buku Panduan Pengguna Kalbu. Sengaja bukan workspace agar Playwright tidak ikut terpasang di aplikasi.",
+  "type": "module",
+  "dependencies": {
+    "docx": "9.10.0",
+    "playwright": "1.62.1"
+  },
+  "engines": {
+    "node": ">=20.6"
+  }
+}

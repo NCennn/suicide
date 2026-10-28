@@ -16,3 +16,6 @@ private-media/
 .wwebjs_auth/
 .wwebjs_cache/
 Docs/
+
+# Alat demo: hasil render, snapshot database demo, dan venv edge-tts
+demo/

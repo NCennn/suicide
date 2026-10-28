@@ -4,6 +4,8 @@ services:
   db:
     # Sama dengan MySQL lokal tempat migration diuji; MariaDB menolak migration konversi ID.
     image: mysql:8.4
+    ports:
+      - "127.0.0.1:3306:3306"
     restart: unless-stopped
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     environment:
