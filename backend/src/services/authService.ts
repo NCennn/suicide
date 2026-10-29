@@ -16,6 +16,7 @@ export type SafeUser = {
   role: Role;
   status: string;
   mustChangePassword: boolean;
+  tutorialSeen: boolean;
 };
 
 function toSafeUser(user: User): SafeUser {
@@ -25,7 +26,8 @@ function toSafeUser(user: User): SafeUser {
     fullName: user.fullName,
     role: user.role,
     status: user.status,
-    mustChangePassword: user.mustChangePassword
+    mustChangePassword: user.mustChangePassword,
+    tutorialSeen: user.tutorialSeen
   };
 }
 

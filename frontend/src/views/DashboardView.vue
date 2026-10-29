@@ -8,6 +8,7 @@ import {
   RiChat3Line,
   RiEdit2Line,
   RiFileList3Line,
+  RiPlayCircleLine,
   RiTeamLine,
   RiUserHeartLine,
   RiUserSettingsLine,
@@ -15,6 +16,7 @@ import {
 } from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
+import TutorialVideoDialog from "../components/TutorialVideoDialog.vue";
 import { api } from "../api";
 import { formatDate } from "../format";
 import type { CarePatientSummary } from "../types";
@@ -27,6 +29,17 @@ const title = computed(() => dashboardTitle(auth.user?.role));
 const role = computed(() => auth.user?.role ?? "");
 
 const isProfessional = computed(() => ["lecturer", "psychologist", "external_psychologist", "psychiatrist"].includes(role.value));
+
+// Video panduan terbuka otomatis sampai pertama kali ditutup; setelah itu lewat menu "Video panduan".
+const showTutorial = ref(auth.user?.tutorialSeen === false);
+
+function closeTutorial() {
+  showTutorial.value = false;
+  if (!auth.token || !auth.user || auth.user.tutorialSeen) return;
+  auth.user.tutorialSeen = true;
+  // Gagal simpan hanya membuat video terbuka lagi di login berikutnya.
+  api.markTutorialSeen(auth.token).catch(() => undefined);
+}
 
 const actions = computed(() =>
   [
@@ -150,6 +163,23 @@ onMounted(async () => {
           <RiArrowRightSLine class="h-5 w-5 shrink-0 text-neutral-400 group-hover:text-primary" aria-hidden="true" />
         </RouterLink>
       </li>
+      <li>
+        <button
+          type="button"
+          class="group flex w-full items-center gap-4 p-5 text-left transition-colors hover:bg-primary-light focus-visible:-outline-offset-2"
+          @click="showTutorial = true"
+        >
+          <span class="grid h-11 w-11 shrink-0 place-items-center rounded-control bg-primary-light text-primary group-hover:bg-white">
+            <RiPlayCircleLine class="h-6 w-6" aria-hidden="true" />
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-title-md text-neutral-950">Video panduan</span>
+            <span class="block text-body-md text-neutral-600">Tonton lagi cara memakai Cemilan Kalbu.</span>
+          </span>
+          <RiArrowRightSLine class="h-5 w-5 shrink-0 text-neutral-400 group-hover:text-primary" aria-hidden="true" />
+        </button>
+      </li>
     </ul>
+    <TutorialVideoDialog v-if="showTutorial" @close="closeTutorial" />
   </section>
 </template>

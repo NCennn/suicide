@@ -177,6 +177,9 @@ export const api = {
   changePassword(token: string, payload: { currentPassword: string; newPassword: string }) {
     return request<{ success: boolean }>("/profile/password", { method: "PUT", body: JSON.stringify(payload) }, token);
   },
+  markTutorialSeen(token: string) {
+    return request<{ success: boolean }>("/profile/tutorial-seen", { method: "PUT" }, token);
+  },
   grantVideoConsent(token: string) {
     return request<{ consent: unknown }>("/videos/consent", { method: "POST" }, token);
   },

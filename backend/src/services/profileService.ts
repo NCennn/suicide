@@ -76,3 +76,8 @@ export async function changePassword(userId: string, input: PasswordChangeInput)
   await user.update({ passwordHash: await argon2.hash(input.newPassword, { type: argon2.argon2id }), mustChangePassword: false });
   await writeAudit({ actorUserId: userId, action: "auth.password.changed", targetType: "user", targetId: userId });
 }
+
+export async function markTutorialSeen(userId: string) {
+  const user = await requireActiveUser(userId);
+  await user.update({ tutorialSeen: true });
+}

@@ -8,6 +8,8 @@ export type SafeUser = {
   status: string;
   // Akun profesional buatan admin: password wajib diganti sebelum memakai platform.
   mustChangePassword?: boolean;
+  // false: video panduan peran dibuka otomatis di dashboard.
+  tutorialSeen?: boolean;
   // Hanya dari /profile: nomor notifikasi WhatsApp profesional.
   whatsapp?: string | null;
 };
