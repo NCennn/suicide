@@ -1,0 +1,9 @@
+# scikit-learn dikunci ke versi saat SVM dilatih (pickle tidak dijamin kompatibel lintas versi).
+scikit-learn==1.6.1
+joblib
+numpy
+onnxruntime
+librosa
+opencv-python-headless
+pillow
+faster-whisper
