@@ -1,4 +1,8 @@
-{$DOMAIN} {
+{
+	auto_https off
+}
+
+http://{$DOMAIN} {
 	encode gzip
 
 	handle /api/* {

@@ -1,16 +1,14 @@
-name: kalbu
+name: bunuh-diri
 
 services:
   db:
     # Sama dengan MySQL lokal tempat migration diuji; MariaDB menolak migration konversi ID.
     image: mysql:8.4
-    ports:
-      - "127.0.0.1:3306:3306"
     restart: unless-stopped
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     environment:
-      MYSQL_DATABASE: kalbu
-      MYSQL_USER: kalbu
+      MYSQL_DATABASE: bunuh_diri
+      MYSQL_USER: bunuh_diri
       MYSQL_PASSWORD: ${DB_PASSWORD}
       MYSQL_RANDOM_ROOT_PASSWORD: "1"
     volumes:
@@ -30,11 +28,15 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4000
-      DATABASE_URL: mysql://kalbu:${DB_PASSWORD}@db:3306/kalbu
+      DATABASE_URL: mysql://bunuh_diri:${DB_PASSWORD}@db:3306/bunuh_diri
       MEDIA_STORAGE_PATH: /media
+      SCREENING_DIR: ../screening
+      SCREENING_MODEL_DIR: /Model
       CORS_ORIGIN: https://${DOMAIN}
     volumes:
       - media:/media
+      - hf_cache:/hf-cache
+      - ./Model:/Model:ro
     depends_on:
       db:
         condition: service_healthy
@@ -53,13 +55,11 @@ services:
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN}
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - caddy_data:/data
-      - caddy_config:/config
+    # Tanpa port publik: HTTPS dipegang Caddy Kalbu di VPS yang sama, yang meneruskan ke alias ini lewat jaringan `edge`.
+    networks:
+      default: {}
+      edge:
+        aliases: [bunuh-diri-web]
     depends_on:
       - api
 
@@ -85,9 +85,12 @@ services:
       api:
         condition: service_healthy
 
+networks:
+  edge:
+    external: true
+
 volumes:
   db:
   media:
-  caddy_data:
-  caddy_config:
+  hf_cache:
   whatsapp_session:

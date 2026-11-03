@@ -42,4 +42,4 @@ jobs:
           echo "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/id_ed25519
           ssh -p "$VPS_PORT" "$VPS_TARGET" \
-            'cd /var/www/kalbu && git fetch origin main && git reset --hard origin/main && bash deploy.sh'
+            'cd /var/www/bunuh-diri && git fetch origin main && git reset --hard origin/main && bash deploy.sh'

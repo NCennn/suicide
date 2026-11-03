@@ -22,3 +22,6 @@ demo/
 # Venv worker skrining (Python 3.11)
 screening/.venv/
 __pycache__/
+
+# Model SVM/ONNX (256 MB) di-upload manual ke VPS, tidak masuk git
+/Model/

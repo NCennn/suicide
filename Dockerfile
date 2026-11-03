@@ -13,7 +13,14 @@ RUN npm run build
 
 # shortcut: image api memuat devDependencies (dibutuhkan sequelize-cli untuk migration), pisahkan bila ukuran image jadi masalah.
 FROM build AS api
-RUN mkdir -p /media && chown node:node /media
+# Worker skrining (Whisper + SVM): Python, ffmpeg (decode webm), libgomp (onnxruntime). Model SVM/ONNX di-mount ke /Model.
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv ffmpeg libgomp1 \
+  && rm -rf /var/lib/apt/lists/*
+COPY screening /app/screening
+RUN python3 -m venv /app/screening/.venv && /app/screening/.venv/bin/pip install --no-cache-dir -r /app/screening/requirements.txt
+# Cache model Whisper (diunduh sekali saat pertama dipakai) harus bisa ditulis user node.
+ENV HF_HOME=/hf-cache
+RUN mkdir -p /media /hf-cache && chown node:node /media /hf-cache
 USER node
 WORKDIR /app/backend
 EXPOSE 4000
