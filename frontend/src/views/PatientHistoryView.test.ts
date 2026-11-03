@@ -14,18 +14,17 @@ vi.mock("../api", () => ({
   storeToken: vi.fn()
 }));
 
-const report = (id: string, createdAt: string) => ({ id, createdAt, results: [], prediction: null, videoSessionId: null, consultation: null });
+const video = (id: string, recordedAt: string) => ({ id, recordedAt, results: [{ model: "multimodal-svm", prediction: "krisis", probabilities: {} }], disclaimer: null, consultation: null });
 
 describe("tab riwayat status dan catatan pendampingan di Riwayat tes", () => {
   it("tab awal riwayat status bila status tes pernah diubah, selain itu catatan; klik tab menukar panel", async () => {
     vi.mocked(api.patientRecord).mockResolvedValue({
       patient: { id: "5", fullName: "Rina", email: "rina@kampus.ac.id" },
-      reports: [report("12", "2026-10-24T03:00:00.000Z"), report("11", "2026-10-20T03:00:00.000Z")],
-      videos: [],
+      videos: [video("12", "2026-10-24T03:00:00.000Z"), video("11", "2026-10-20T03:00:00.000Z")],
       followUps: [
-        { id: "1", reportId: "11", status: "no_action", note: "Sudah membaik.", createdAt: "2026-10-21T03:00:00.000Z", updatedAt: "2026-10-21T03:00:00.000Z", author: null }
+        { id: "1", videoSessionId: "11", status: "no_action", note: "Sudah membaik.", createdAt: "2026-10-21T03:00:00.000Z", updatedAt: "2026-10-21T03:00:00.000Z", author: null }
       ],
-      statusChanges: [{ id: "9", reportId: "12", from: "ringan", to: "sedang_berat", note: null, changedAt: "2026-10-24T05:00:00.000Z", changedBy: null }]
+      statusChanges: [{ id: "9", videoSessionId: "12", from: "krisis", to: "percobaan_bunuh_diri", note: null, changedAt: "2026-10-24T05:00:00.000Z", changedBy: null }]
     } as never);
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/:path(.*)*", component: { render: () => null } }] });
     await router.push("/pasien/5/riwayat");
@@ -51,8 +50,7 @@ describe("tab riwayat status dan catatan pendampingan di Riwayat tes", () => {
   it("admin hanya membaca: tanpa tombol tambah catatan pendampingan", async () => {
     vi.mocked(api.patientRecord).mockResolvedValue({
       patient: { id: "5", fullName: "Rina", email: "rina@kampus.ac.id" },
-      reports: [report("12", "2026-10-24T03:00:00.000Z")],
-      videos: [],
+      videos: [video("12", "2026-10-24T03:00:00.000Z")],
       followUps: [],
       statusChanges: []
     } as never);

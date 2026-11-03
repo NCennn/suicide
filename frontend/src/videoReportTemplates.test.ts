@@ -2,20 +2,22 @@ import { describe, expect, it } from "vitest";
 import { detectKeywords, reportTemplate, reportTemplates } from "./videoReportTemplates";
 
 describe("video report templates", () => {
-  it("covers exactly the multiclass model labels", () => {
-    // Harus sama dengan bundle["labels"] di kalbu-dataset/models/kalbu_multiclass.joblib.
-    expect(Object.keys(reportTemplates)).toEqual(["tidak_depresi", "ringan", "sedang_berat", "wajib_penanganan"]);
+  it("covers exactly the SVM model classes", () => {
+    // Harus sama dengan LABELS di screening/screening_worker.py dan depressionStatuses di backend.
+    expect(Object.keys(reportTemplates)).toEqual(["tidak_krisis", "krisis", "percobaan_bunuh_diri"]);
   });
 
   it("returns null for unknown predictions", () => {
-    expect(reportTemplate("perlu_perhatian")).toBeNull();
+    expect(reportTemplate("sedang_berat")).toBeNull();
     expect(reportTemplate(undefined)).toBeNull();
   });
 
-  it("shows crisis contacts only in the urgent template", () => {
-    expect(reportTemplates.wajib_penanganan.urgent).toBe(true);
-    expect(reportTemplates.wajib_penanganan.attention.join(" ")).toContain("119");
-    expect(Object.values(reportTemplates).filter((t) => t.urgent)).toHaveLength(1);
+  it("shows crisis contacts in both risk templates", () => {
+    for (const key of ["krisis", "percobaan_bunuh_diri"]) {
+      expect(reportTemplates[key].urgent).toBe(true);
+      expect(reportTemplates[key].attention.join(" ")).toMatch(/112.*119 ekstensi 8/);
+    }
+    expect(reportTemplates.tidak_krisis.urgent).toBe(false);
   });
 });
 

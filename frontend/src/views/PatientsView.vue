@@ -104,7 +104,7 @@ onMounted(async () => {
                 {{ [item.patient.studentId, item.patient.university].filter(Boolean).join(", ") || "Data mahasiswa belum diisi" }}
               </span>
               <span class="mt-1 block text-body-sm text-neutral-500">
-                {{ item.reportCount ? `${item.reportCount} hasil, terakhir ${formatDate(item.lastReportAt)}` : "Belum mengisi kuesioner" }}
+                {{ item.reportCount ? `${item.reportCount} hasil, terakhir ${formatDate(item.lastReportAt)}` : "Belum mengikuti tes" }}
               </span>
             </span>
             <RiArrowRightSLine class="h-5 w-5 shrink-0 text-neutral-400 group-hover:text-primary" aria-hidden="true" />

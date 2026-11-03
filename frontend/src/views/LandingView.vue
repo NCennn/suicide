@@ -18,8 +18,8 @@ const startLabel = computed(() => (auth.user ? "Mulai skrining" : "Daftar dan mu
 const services = [
   {
     icon: RiFileList3Line,
-    title: "Skrining DASS-21",
-    body: "Kenali pengalaman depresi, kecemasan, dan stres yang sedang kamu rasakan melalui 21 pertanyaan singkat."
+    title: "Skrining rekaman video",
+    body: "Jawab beberapa pertanyaan sambil merekam video; sistem membantu mengenali tanda krisis sejak dini agar kamu cepat didampingi."
   },
   {
     icon: RiLineChartLine,
@@ -126,7 +126,7 @@ onMounted(async () => {
     <div class="mx-auto flex max-w-page flex-col gap-6 px-4 py-16 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
       <div>
         <h2 id="cta-title" class="text-headline-md text-primary-950 md:text-headline-lg">Ayo lakukan langkah pertama</h2>
-        <p class="mt-2 text-body-lg text-neutral-700">Pengisian kuesioner hanya membutuhkan beberapa menit.</p>
+        <p class="mt-2 text-body-lg text-neutral-700">Tes rekaman video hanya membutuhkan beberapa menit.</p>
       </div>
       <RouterLink class="btn-primary shrink-0" :to="startTarget">{{ startLabel }}</RouterLink>
     </div>

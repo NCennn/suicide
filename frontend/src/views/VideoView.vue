@@ -202,8 +202,7 @@ async function finish() {
     saving.value = false;
     return;
   }
-  // Laporan model (eksperimen) dibuat di latar belakang selama kuesioner; status tes tetap dari DASS-21.
-  if (screeningEnabled) void api.screenVideo(token, currentSessionId).catch((caught) => console.warn("screening failed", caught instanceof Error ? caught.message : caught));
+  // Skrining (hasil tes) dijalankan TestView setelah event ini, dengan layar tunggu dan coba ulang.
   emit("recorded", currentSessionId);
 }
 
@@ -324,7 +323,7 @@ onBeforeUnmount(() => {
       <AppAlert v-if="transcriptWarning && !recording" tone="warning">{{ transcriptWarning }}</AppAlert>
     </div>
 
-    <!-- Dari rekaman berhenti sampai tersimpan; hilang saat tes lanjut ke kuesioner, atau saat gagal (pesan galat di atas). -->
+    <!-- Dari rekaman berhenti sampai tersimpan; hilang saat tes lanjut ke analisis, atau saat gagal (pesan galat di atas). -->
     <div v-if="saving" class="card mt-6 p-5 sm:p-6">
       <div class="flex items-baseline justify-between gap-3">
         <!-- Hanya tahap yang diumumkan pembaca layar; persentase ada di progressbar. -->

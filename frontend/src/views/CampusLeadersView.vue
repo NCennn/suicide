@@ -72,7 +72,7 @@ onMounted(load);
       <div>
         <h2 id="create-leader-title" class="section-title">Tambah pimpinan kampus</h2>
         <p class="mt-1 text-body-md text-neutral-600">
-          Menerima WhatsApp setara orang tua/wali: hasil tes, perubahan tahap konsultasi, dan perubahan status depresi (tanpa skor). Rektorat menerima
+          Menerima WhatsApp setara orang tua/wali: hasil tes, perubahan tahap konsultasi, dan perubahan status risiko (tanpa rekaman dan transkrip). Rektorat menerima
           semua mahasiswa, dekan sesuai fakultas, kaprodi sesuai fakultas dan prodi. Tulis fakultas/prodi sama persis dengan yang diisi mahasiswa.
         </p>
       </div>

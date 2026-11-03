@@ -4,18 +4,15 @@ import { RouterLink, useRoute } from "vue-router";
 import { RiArrowLeftLine, RiBookOpenLine, RiChat3Line, RiDownload2Line } from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
-import CategoryBandsTable from "../components/CategoryBandsTable.vue";
 import ConsultationStepper from "../components/ConsultationStepper.vue";
 import PatientBio from "../components/PatientBio.vue";
-import ReportScoreProfile from "../components/ReportScoreProfile.vue";
 import ReportSheet from "../components/ReportSheet.vue";
 import { api } from "../api";
 import { formatDateTime, formatDuration } from "../format";
 import { printReport } from "../printReport";
 import { roleNames } from "../roleLabels";
-import { reportBands } from "../scoreScale";
 import { useAuthStore } from "../stores/auth";
-import type { CategoryBand, DepressionStatusChange, PatientProfileData, QuestionnaireReport, QuestionnaireVersion, VideoSessionDetail } from "../types";
+import type { DepressionStatusChange, PatientProfileData, VideoSessionDetail } from "../types";
 import { detectKeywords, mainResult, reportTemplate, wellbeingTips } from "../videoReportTemplates";
 
 // Halaman pasien (/pasien/:id) menyematkan laporan tes terakhir: id dari props, header dan navigasi bawah milik halaman itu.
@@ -23,33 +20,28 @@ const props = defineProps<{ patientId?: string; id?: string; embedded?: boolean;
 const route = useRoute();
 const auth = useAuthStore();
 // Laporan untuk WhatsApp orang tua dan pimpinan kampus (/laporan/whatsapp, Docs/06 keputusan M): data disisipkan worker sebelum
-// halaman dimuat, jadi tanpa login dan tanpa API. Server hanya mengirim data hasil; bagian indikator video, rekaman, dan transkrip disembunyikan.
+// halaman dimuat, jadi tanpa login dan tanpa API. Server hanya mengirim kelas hasil; indikator video, rekaman, dan transkrip disembunyikan.
 type SharedReport = {
   session: VideoSessionDetail;
-  report: QuestionnaireReport | null;
-  questionnaire: QuestionnaireVersion | null;
   patient: { fullName: string; email: string } & Partial<PatientProfileData>;
   // Pesan perubahan status: perubahan yang dilaporkan, beserta catatan profesional.
   statusChange: DepressionStatusChange | null;
 };
 const sharedReport = props.shared ? ((window as Window & { __KALBU_REPORT__?: SharedReport }).__KALBU_REPORT__ ?? null) : null;
 const session = ref<VideoSessionDetail | null>(null);
-// Laporan DASS-21 dari tes yang sama; menentukan hasil tes.
-const report = ref<QuestionnaireReport | null>(null);
-const bands = ref<Record<string, CategoryBand[]> | null>(null);
 const error = ref<string | null>(null);
 const videoUrl = ref<string | null>(null);
 const videoLoading = ref(false);
 const videoError = ref<string | null>(null);
 // Diisi saat dibuka profesional dari halaman pasien (/pasien/:patientId/hasil/video/:id).
 const patientId = props.patientId ?? (route.params.patientId ? String(route.params.patientId) : null);
-// Laporan video adalah hasil tes; TestView membuka halaman ini dengan ?baru=1 setelah kuesioner dikirim.
+// Laporan video adalah hasil tes; TestView membuka halaman ini dengan ?baru=1 setelah skrining selesai.
 const justSaved = computed(() => route.query.baru === "1");
 
-// Prediksi model video tidak ditampilkan di laporan; hanya dipakai untuk memunculkan kontak darurat.
+// Kelas model = hasil tes awal (status alur sebelum peninjauan profesional); probabilitasnya tidak ditampilkan.
 const main = computed(() => mainResult(session.value?.screeningReport?.results ?? []));
 // Laporan peninjauan (Docs/06 keputusan P dan Q): setelah psikolog internal/psikolog/psikiater mengubah status, laporan tes dibuka sebagai
-// laporan perubahan terbaru (yang lain lewat ?perubahan=id dari Riwayat tes): dengan alasan, tanpa skor DASS-21, indikator video,
+// laporan perubahan terbaru (yang lain lewat ?perubahan=id dari Riwayat tes): dengan alasan, tanpa indikator video,
 // rekaman, dan transkrip. ?perubahan=awal: laporan hasil tes sebelum perubahan pertama.
 const change = computed(() => {
   if (props.shared) return sharedReport?.statusChange ?? null;
@@ -57,22 +49,22 @@ const change = computed(() => {
   const changes = session.value?.statusChanges ?? [];
   return changes.find((item) => String(item.id) === route.query.perubahan) ?? changes[0] ?? null;
 });
-// Hasil tes dari DASS-21, kecuali di laporan peninjauan.
-const template = computed(() => reportTemplate(change.value?.to ?? report.value?.prediction?.status));
+// Hasil tes dari model video, kecuali di laporan peninjauan.
+const template = computed(() => reportTemplate(change.value?.to ?? main.value?.prediction));
 const title = computed(() => (change.value ? "Laporan peninjauan profesional" : "Laporan hasil tes"));
 const reviewer = computed(() => {
   const by = change.value?.changedBy;
   return by ? `${by.fullName} (${roleNames[by.role]})` : "profesional pendamping";
 });
-// Catatan penutup satu paragraf; disclaimer DASS-21 tidak dipakai di laporan peninjauan.
+// Catatan penutup satu paragraf; disclaimer model tidak dipakai di laporan peninjauan.
 const closingNote = computed(() => {
   const disclaimer = "Bukan diagnosis. Untuk penanganan lebih lanjut, konsultasikan dengan psikolog atau psikiater profesional.";
-  return change.value ? `Dokumen ini disusun berdasarkan analisis yang dilakukan oleh ${reviewer.value}. ${disclaimer}` : report.value?.disclaimer || disclaimer;
+  return change.value ? `Dokumen ini disusun berdasarkan analisis yang dilakukan oleh ${reviewer.value}. ${disclaimer}` : session.value?.screeningReport?.disclaimer || disclaimer;
 });
 const transcript = computed(() => session.value?.screeningReport?.transcript || session.value?.transcript || "");
 const transcriptSource = computed(() => {
   const report = session.value?.screeningReport;
-  if (report?.transcript) return `Whisper ${report.whisper_model ?? "large-v3"} (server)`;
+  if (report?.transcript) return `Whisper ${report.whisper_model ?? "large-v3-turbo"} (server)`;
   const engine = session.value?.transcriptEngine;
   return engine === "on-device" ? "Browser, di perangkat" : engine === "cloud" ? "Browser, cloud" : "–";
 });
@@ -100,8 +92,8 @@ const expressionList = computed(() =>
     .map((item) => `${item.label === "Marah" ? "Marah/kesal" : item.label} ${item.share}%`)
     .join(", ")
 );
-// Kontak darurat juga muncul bila model video (tidak ditampilkan) menandai wajib penanganan.
-const urgent = computed(() => Boolean(template.value?.urgent || reportTemplate(main.value?.prediction)?.urgent || hasCrisisWords.value || main.value?.rule?.group === "perlu_perhatian"));
+// Kontak darurat juga muncul bila hasil awal model berisiko meski profesional sudah menurunkan statusnya, atau ada kata krisis.
+const urgent = computed(() => Boolean(template.value?.urgent || reportTemplate(main.value?.prediction)?.urgent || hasCrisisWords.value));
 
 function hitList(crisis: boolean) {
   return keywords.value
@@ -113,27 +105,13 @@ function hitList(crisis: boolean) {
 onMounted(async () => {
   if (props.shared) {
     if (!sharedReport) error.value = "Data laporan tidak tersedia.";
-    else {
-      report.value = sharedReport.report;
-      bands.value = sharedReport.report ? reportBands(sharedReport.questionnaire, sharedReport.report.scoringVersion) : null;
-      session.value = sharedReport.session;
-    }
+    else session.value = sharedReport.session;
     return;
   }
   if (!auth.token) return;
   try {
     const id = props.id ?? String(route.params.id);
-    const detail = (await (patientId ? api.careVideoSession(auth.token, patientId, id) : api.myVideoSession(auth.token, id))).session;
-    // DASS-21 dimuat sebelum halaman tampil agar kartu hasil tidak sempat menampilkan "belum tersedia".
-    if (detail.reportId) {
-      const [dass, active] = await Promise.all([
-        patientId ? api.careReport(auth.token, patientId, detail.reportId) : api.myQuestionnaireReport(auth.token, detail.reportId),
-        api.activeQuestionnaire(auth.token).catch(() => null)
-      ]);
-      report.value = dass.report;
-      bands.value = reportBands(active?.questionnaire, dass.report.scoringVersion);
-    }
-    session.value = detail;
+    session.value = (await (patientId ? api.careVideoSession(auth.token, patientId, id) : api.myVideoSession(auth.token, id))).session;
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Hasil rekaman tidak ditemukan.";
   }
@@ -205,13 +183,13 @@ onBeforeUnmount(() => {
     <AppLoading v-else-if="!session" class="mx-auto max-w-3xl text-body-lg">Memuat hasil rekaman…</AppLoading>
 
     <template v-if="session">
-      <AppAlert v-if="justSaved && !patientId" class="mx-auto mb-6 max-w-3xl print:hidden" tone="success">Jawabanmu tersimpan. Berikut hasil tesmu.</AppAlert>
+      <AppAlert v-if="justSaved && !patientId" class="mx-auto mb-6 max-w-3xl print:hidden" tone="success">Rekamanmu tersimpan. Berikut hasil tesmu.</AppAlert>
 
       <ReportSheet
         :class="{ 'lg:mx-0 lg:min-w-0': $slots.default }"
         title-id="video-result-title"
         :title="title"
-        :subtitle="change ? 'Status depresi setelah peninjauan rekaman video dan transkrip oleh profesional' : 'Kuesioner DASS-21 dan rekaman video'"
+        :subtitle="change ? 'Status risiko setelah peninjauan rekaman video dan transkrip oleh profesional' : 'Skrining risiko dari rekaman video'"
         :meta="meta"
         :shared="shared"
       >
@@ -244,11 +222,18 @@ onBeforeUnmount(() => {
             <p v-if="template" class="max-w-reading">{{ template.overview }}</p>
             <p class="text-neutral-600">Diperbarui dari {{ reportTemplate(change.from)?.label ?? change.from }} oleh {{ reviewer }} setelah meninjau rekaman video dan transkrip.</p>
           </AppAlert>
-          <AppAlert v-else-if="report?.prediction" class="mt-4" :tone="template?.tone ?? 'info'">
-            <p class="text-headline-sm text-neutral-950">{{ report.prediction.label }}</p>
-            <p v-if="template" class="max-w-reading">{{ template.overview }}</p>
-          </AppAlert> 
-          <p v-else-if="!report" class="mt-4 text-body-md text-neutral-600">Hasil belum tersedia karena kuesioner DASS-21 untuk rekaman ini belum dikirim.</p>
+          <AppAlert v-else-if="template" class="mt-4" :tone="template.tone">
+            <p class="text-headline-sm text-neutral-950">{{ template.label }}</p>
+            <p class="max-w-reading">{{ template.overview }}</p>
+          </AppAlert>
+          <p v-else class="mt-4 text-body-md text-neutral-600">Hasil belum tersedia karena analisis rekaman ini belum selesai.</p>
+          <!-- Kontak darurat selalu tampil bila hasil (awal atau peninjauan) berisiko atau transkrip memuat kata krisis. -->
+          <AppAlert v-if="urgent" class="mt-4" tone="danger" title="Butuh bantuan sekarang?">
+            <p class="max-w-reading">
+              Jika kamu memiliki pikiran untuk menyakiti diri atau mengakhiri hidup, segera hubungi layanan darurat <strong>112</strong> atau layanan
+              kesehatan jiwa Kemenkes di <strong>119 ekstensi 8</strong>. Kamu tidak perlu menghadapinya sendirian.
+            </p>
+          </AppAlert>
         </section>
 
         <section v-if="change?.note" class="mt-8 break-inside-avoid" aria-labelledby="reason-title">
@@ -267,7 +252,7 @@ onBeforeUnmount(() => {
             </div>
             <div class="report-row">
               <dt class="text-label-md text-neutral-600">Kata kunci</dt>
-              <dd class="text-body-md text-neutral-950">{{ keywordTotal ? `${keywordTotal} kata bernuansa depresi: ${hitList(false)}` : "Tidak terdeteksi" }}</dd>
+              <dd class="text-body-md text-neutral-950">{{ keywordTotal ? `${keywordTotal} kata bernuansa negatif: ${hitList(false)}` : "Tidak terdeteksi" }}</dd>
             </div>
             <div class="report-row">
               <dt class="text-label-md text-neutral-600">Ekspresi wajah</dt>
@@ -310,13 +295,6 @@ onBeforeUnmount(() => {
             <p class="mt-2 max-h-60 overflow-y-auto whitespace-pre-line">{{ session.transcript }}</p>
           </details>
         </section>
-
-        <section v-if="report && !change" class="mt-8 break-inside-avoid" aria-labelledby="scores-title">
-          <h2 id="scores-title" class="report-heading">Skor DASS-21</h2>
-          <ReportScoreProfile :results="report.results" :bands="bands" />
-        </section>
-        <!-- Pengganti laporan DASS-21 terpisah (/hasil/:id, dihapus); seperti skor, tidak ada di laporan peninjauan. -->
-        <CategoryBandsTable v-if="report && !change" class="mt-8" :results="report.results" :bands="bands" />
 
         <div v-if="template" class="mt-8 grid gap-8 sm:grid-cols-2">
           <section class="break-inside-avoid" aria-labelledby="attention-title">

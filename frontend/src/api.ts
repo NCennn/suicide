@@ -16,9 +16,8 @@ import type {
   PatientProfileData,
   Consultation,
   PatientRecord,
-  QuestionnaireReport,
-  QuestionnaireVersion,
   SafeUser,
+  VideoReportSummary,
   VideoScreening,
   VideoSession,
   VideoSessionDetail,
@@ -142,32 +141,7 @@ export const api = {
   logout(token: string) {
     return request<{ success: boolean }>("/auth/logout", { method: "POST" }, token);
   },
-  activeQuestionnaire(token: string) {
-    return request<{ questionnaire: QuestionnaireVersion | null; openQuestions: string[] }>("/questionnaires/active", {}, token);
-  },
-  grantQuestionnaireConsent(token: string) {
-    return request<{ consent: unknown }>("/questionnaires/consent", { method: "POST" }, token);
-  },
-  // Tahap 2 tes terpadu: terikat ke rekaman video tahap 1.
-  startQuestionnaireSession(token: string, videoSessionId: string) {
-    return request<{ session: { id: string; status: string } }>("/questionnaires/sessions", { method: "POST", body: JSON.stringify({ videoSessionId }) }, token);
-  },
-  submitQuestionnaire(token: string, sessionId: string, answers: Array<{ questionId: string | number; value: number }>) {
-    return request<{ report: QuestionnaireReport }>(
-      `/questionnaires/sessions/${sessionId}/submit`,
-      {
-        method: "POST",
-        body: JSON.stringify({ answers })
-      },
-      token
-    );
-  },
-  myQuestionnaireReports(token: string) {
-    return request<{ reports: QuestionnaireReport[]; statusChanges: DepressionStatusChange[] }>("/questionnaires/reports", {}, token);
-  },
-  myQuestionnaireReport(token: string, reportId: string) {
-    return request<{ report: QuestionnaireReport }>(`/questionnaires/reports/${encodeURIComponent(reportId)}`, {}, token);
-  },
+
   profile(token: string) {
     return request<{ user: SafeUser; profile: PatientProfileData | null }>("/profile", {}, token);
   },
@@ -211,6 +185,10 @@ export const api = {
       { method: "POST", body: chunk, headers: { "content-type": chunk.type || "video/webm" } },
       token
     );
+  },
+  // Riwayat tes pasien sendiri (rekaman yang sudah diskrining) beserta perubahan statusnya.
+  myVideoReports(token: string) {
+    return request<{ videos: VideoReportSummary[]; statusChanges: DepressionStatusChange[] }>("/videos/reports", {}, token);
   },
   myVideoSessions(token: string) {
     return request<{ sessions: VideoSession[] }>("/videos/sessions", {}, token);
@@ -284,17 +262,15 @@ export const api = {
     if (!response.ok) throw new Error("Rekaman tidak dapat dimuat.");
     return response.blob();
   },
-  careReport(token: string, patientId: string, reportId: string) {
-    return request<{ report: QuestionnaireReport }>(`/care/patients/${encodeURIComponent(patientId)}/reports/${encodeURIComponent(reportId)}`, {}, token);
-  },
+
   careVideoSession(token: string, patientId: string, sessionId: string) {
     return request<{ session: VideoSessionDetail }>(`/care/patients/${encodeURIComponent(patientId)}/videos/${encodeURIComponent(sessionId)}`, {}, token);
   },
   patientRecord(token: string, patientId: string) {
     return request<PatientRecord>(`/care/patients/${encodeURIComponent(patientId)}`, {}, token);
   },
-  createFollowUp(token: string, reportId: string, payload: { status: FollowUpStatus; note: string }) {
-    return request<{ followUp: FollowUpNote }>(`/care/reports/${reportId}/follow-ups`, { method: "POST", body: JSON.stringify(payload) }, token);
+  createFollowUp(token: string, videoSessionId: string, payload: { status: FollowUpStatus; note: string }) {
+    return request<{ followUp: FollowUpNote }>(`/care/videos/${videoSessionId}/follow-ups`, { method: "POST", body: JSON.stringify(payload) }, token);
   },
   updateFollowUp(token: string, followUpId: string, payload: { status: FollowUpStatus; note: string }) {
     return request<{ followUp: FollowUpNote }>(`/care/follow-ups/${followUpId}`, { method: "PUT", body: JSON.stringify(payload) }, token);

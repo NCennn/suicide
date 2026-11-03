@@ -5,25 +5,27 @@ import { RiCheckLine } from "@remixicon/vue";
 import AppAlert from "../components/AppAlert.vue";
 import PageHeader from "../components/PageHeader.vue";
 import ProfileCompletionDialog from "../components/ProfileCompletionDialog.vue";
+import ScreeningLoading from "../components/ScreeningLoading.vue";
 import { api } from "../api";
 import { alertDialog, confirmDialog } from "../dialog";
 import { useAuthStore } from "../stores/auth";
-import type { PatientProfileData, QuestionnaireReport } from "../types";
-import QuestionnaireView from "./QuestionnaireView.vue";
+import type { PatientProfileData, VideoReportSummary } from "../types";
 import VideoView from "./VideoView.vue";
 
 const auth = useAuthStore();
 const router = useRouter();
-// Tes terpadu: pengantar -> tahap 1 rekaman video -> tahap 2 kuesioner, dalam satu sesi tanpa jeda.
-// State hanya di memori: keluar atau memuat ulang halaman berarti mengulang dari tahap 1 (server menolak setelah 60 menit).
-const stage = ref<"intro" | "video" | "questionnaire">("intro");
+// Tes: pengantar -> tahap 1 rekaman video -> tahap 2 analisis model (hasil tes), dalam satu sesi tanpa jeda.
+// State hanya di memori: keluar atau memuat ulang halaman berarti mengulang dari tahap 1.
+const stage = ref<"intro" | "video" | "screening">("intro");
+const screening = ref(false);
+const screeningError = ref<string | null>(null);
 const videoSessionId = ref<string | null>(null);
 const finished = ref(false);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const profile = ref<PatientProfileData | null>(null);
 // Satu tes per periode konsultasi: tes yang alurnya belum ditutup profesional menahan tes baru (server juga menolak).
-const openReport = ref<QuestionnaireReport | null>(null);
+const openReport = ref<VideoReportSummary | null>(null);
 // Hasil dikirim ke orang tua dan pimpinan kampus sesuai fakultas/prodi; server juga menolak tes tanpa data ini.
 const missing = computed(() =>
   loading.value
@@ -38,7 +40,7 @@ const profileDialog = ref<InstanceType<typeof ProfileCompletionDialog> | null>(n
 const inProgress = computed(() => stage.value !== "intro" && !finished.value);
 const stages = [
   { key: "video", label: "Rekaman video" },
-  { key: "questionnaire", label: "Kuesioner DASS-21" }
+  { key: "screening", label: "Analisis hasil" }
 ] as const;
 // Pengantar termasuk tahap 1 (persiapan rekaman), jadi selalu ada tepat satu tahap aktif.
 const currentIndex = computed(() => Math.max(0, stages.findIndex((item) => item.key === stage.value)));
@@ -49,9 +51,9 @@ const stepNote = { done: "Selesai", current: "Tahap saat ini", upcoming: "Beriku
 onMounted(async () => {
   if (!auth.token) return;
   try {
-    const [profileData, reportData] = await Promise.all([api.profile(auth.token), api.myQuestionnaireReports(auth.token)]);
+    const [profileData, reportData] = await Promise.all([api.profile(auth.token), api.myVideoReports(auth.token)]);
     profile.value = profileData.profile;
-    openReport.value = reportData.reports.find((report) => report.consultation && report.consultation.status !== "completed") ?? null;
+    openReport.value = reportData.videos.find((video) => video.consultation && video.consultation.status !== "completed") ?? null;
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Profil tidak dapat dimuat. Muat ulang halaman.";
   } finally {
@@ -80,14 +82,26 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
 
 function onRecorded(sessionId: string) {
   videoSessionId.value = sessionId;
-  stage.value = "questionnaire";
+  stage.value = "screening";
   window.scrollTo({ top: 0 });
+  void runScreening();
 }
 
-// Setelah tes pasien memasukkan nomor HP dosen pendamping; halaman itu menautkan ke laporan hasil tes (laporan video).
-async function onSubmitted() {
-  finished.value = true;
-  await router.push({ path: "/dosen", query: { hasil: videoSessionId.value } });
+// Hasil tes = kelas model; server membuka alur konsultasi saat skrining berhasil. Coba ulang aman: hasil yang sudah tersimpan dikembalikan.
+// Setelah tes pasien memasukkan nomor HP dosen pendamping; halaman itu menautkan ke laporan hasil tes.
+async function runScreening() {
+  if (!auth.token || !videoSessionId.value) return;
+  screening.value = true;
+  screeningError.value = null;
+  try {
+    await api.screenVideo(auth.token, videoSessionId.value);
+    finished.value = true;
+    await router.push({ path: "/dosen", query: { hasil: videoSessionId.value } });
+  } catch (caught) {
+    screeningError.value = caught instanceof Error ? caught.message : "Analisis rekaman gagal.";
+  } finally {
+    screening.value = false;
+  }
 }
 </script>
 
@@ -137,7 +151,7 @@ async function onSubmitted() {
       <ul class="mt-4 space-y-2 text-body-lg text-neutral-700">
         <li class="flex gap-3"><RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />Estimasi waktu pengerjaan minimal 5 menit.</li>
         <li class="flex gap-3">
-          <RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />Tes terdiri dari 2 tahap: 1. Rekaman video, lalu 2. Kuesioner DASS-21.
+          <RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />Tes terdiri dari 2 tahap: 1. Rekaman video sambil menjawab pertanyaan, lalu 2. Analisis rekaman oleh sistem.
         </li>
         <li class="flex gap-3">
           <RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />Cari tempat yang tenang dengan pencahayaan cukup, lalu izinkan akses kamera dan
@@ -148,7 +162,7 @@ async function onSubmitted() {
           Jika keluar atau memuat ulang halaman, tes diulang dari tahap 1.
         </li>
         <li class="flex gap-3">
-          <RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />Hasil diproses setelah kedua tahap selesai, lalu laporan hasil tes dikirim lewat
+          <RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />Hasil diproses dari rekamanmu, lalu laporan hasil tes dikirim lewat
           WhatsApp ke orang tua/wali dan pimpinan kampus (tanpa rekaman dan transkrip).
         </li>
         <li class="flex gap-3">
@@ -157,13 +171,13 @@ async function onSubmitted() {
       </ul>
       <AppAlert class="mt-6" tone="warning" title="Persetujuan rekaman">
         <p>
-          Dengan memulai tes, kamu menyetujui perekaman kamera dan mikrofon serta penyimpanan rekaman dan transkrip yang dapat diakses oleh dosen, psikolog, atau psikiater yang ditugaskan. Admin Cemilan Kalbu juga dapat membaca seluruh data dan laporan tesmu, tanpa mengubahnya. Kamu juga menyetujui pengiriman laporan hasil tes melalui WhatsApp kepada orang tua/wali dan pimpinan kampus, serta laporan peninjauan status dan alasan perubahan yang ditulis profesional terkait, tanpa mengecualikan indikator video, rekaman, transkrip, dan skor DASS-21 sesuai jenis laporan. Pemrosesan transkrip dapat dilakukan di perangkat atau melalui layanan pengenalan suara browser.
+          Dengan memulai tes, kamu menyetujui perekaman kamera dan mikrofon serta penyimpanan rekaman dan transkrip yang dapat diakses oleh dosen, psikolog, atau psikiater yang ditugaskan. Admin Cemilan Kalbu juga dapat membaca seluruh data dan laporan tesmu, tanpa mengubahnya. Kamu juga menyetujui pengiriman laporan hasil tes melalui WhatsApp kepada orang tua/wali dan pimpinan kampus, serta laporan peninjauan status dan alasan perubahan yang ditulis profesional terkait, tanpa indikator video, rekaman, dan transkrip. Hasil tes ditetapkan oleh model analisis rekaman video dan bukan diagnosis. Pemrosesan transkrip dilakukan di server aplikasi, di perangkat, atau melalui layanan pengenalan suara browser.
         </p>
       </AppAlert>
       <AppAlert v-if="error" class="mt-6" tone="danger">{{ error }}</AppAlert>
       <AppAlert v-else-if="openReport" class="mt-6" tone="info" title="Kamu masih dalam masa konsultasi">
         <p>Tes berikutnya bisa dilakukan setelah profesional pendampingmu menyelesaikan konsultasi dari tes sebelumnya.</p>
-        <RouterLink class="text-link mt-2" :to="openReport.videoSessionId ? `/hasil/video/${openReport.videoSessionId}` : '/hasil'">Lihat tahap konsultasi</RouterLink>
+        <RouterLink class="text-link mt-2" :to="`/hasil/video/${openReport.id}`">Lihat tahap konsultasi</RouterLink>
       </AppAlert>
       <AppAlert v-else-if="missing.length" class="mt-6" tone="warning" title="Lengkapi profil terlebih dahulu">
         <p>Wajib diisi sebelum tes: {{ missing.join(", ") }}.</p>
@@ -177,6 +191,16 @@ async function onSubmitted() {
     </div>
 
     <VideoView v-else-if="stage === 'video'" @recorded="onRecorded" />
-    <QuestionnaireView v-else-if="videoSessionId" :video-session-id="videoSessionId" @submitted="onSubmitted" />
+    <template v-else-if="stage === 'screening'">
+      <ScreeningLoading v-if="screening" />
+      <!-- Rekaman sudah tersimpan; coba ulang hanya menjalankan analisis lagi. -->
+      <div v-else-if="screeningError" class="card mt-8 p-6 sm:p-8">
+        <AppAlert tone="danger" title="Analisis rekaman gagal">
+          <p>Rekamanmu sudah tersimpan. Coba jalankan analisis lagi; jika tetap gagal, hubungi admin.</p>
+          <p class="text-neutral-600">{{ screeningError }}</p>
+        </AppAlert>
+        <button class="btn-primary mt-6" type="button" @click="runScreening">Coba analisis lagi</button>
+      </div>
+    </template>
   </section>
 </template>

@@ -1,6 +1,6 @@
-// Template laporan hasil tes per kelas: kelas DASS-21 sama dengan label model multiclass (kalbu-dataset/models/kalbu_multiclass.joblib).
+// Template laporan hasil tes per kelas: kunci = kelas model SVM video (screening/screening_worker.py LABELS) = status risiko alur konsultasi.
 // DRAFT: teks ini belum ditinjau psikolog; perbarui versi setiap kali isi berubah.
-export const videoReportTemplateVersion = "kalbu-video-report-draft-v2";
+export const videoReportTemplateVersion = "bunuh-diri-video-report-draft-v1";
 
 export type ReportTemplate = {
   label: string;
@@ -14,74 +14,56 @@ export type ReportTemplate = {
 };
 
 export const reportTemplates: Record<string, ReportTemplate> = {
-  tidak_depresi: {
-    label: "Tidak depresi",
+  tidak_krisis: {
+    label: "Tidak krisis",
     tone: "success",
-    title: "Tidak terdeteksi tanda depresi",
-    message: "Model tidak menemukan pola yang mengarah ke gejala depresi pada rekaman ini. Tetap jaga kesehatan mentalmu secara berkala.",
-    overview: "Hasil tes ini tidak menunjukkan tanda depresi. Hasil ini hanya gambaran dari satu tes dan dapat berubah seiring waktu.",
+    title: "Tidak terdeteksi tanda krisis",
+    message: "Model tidak menemukan pola yang mengarah ke kondisi krisis pada rekaman ini. Tetap jaga kesehatan mentalmu secara berkala.",
+    overview: "Hasil tes ini tidak menunjukkan tanda krisis. Hasil ini hanya gambaran dari satu rekaman dan dapat berubah seiring waktu.",
     attention: [
-      "Perasaan bisa berubah; perhatikan bila muncul sedih berkepanjangan, sulit tidur, atau kehilangan minat.",
-      "Tekanan akademik yang menumpuk tetap perlu dikelola meski hasil saat ini baik."
+      "Perasaan bisa berubah; perhatikan bila muncul sedih berkepanjangan, putus asa, atau pikiran untuk menyakiti diri.",
+      "Jika pikiran untuk menyakiti diri muncul kapan pun, segera hubungi 112 atau layanan kesehatan jiwa Kemenkes di 119 ekstensi 8."
     ],
     recommendations: [
       "Pertahankan pola tidur, makan, dan aktivitas fisik yang teratur.",
       "Jaga hubungan dengan teman, keluarga, atau komunitas.",
-      "Lakukan pengecekan berkala dengan mengulang tes ini."
+      "Ceritakan kepada dosen pendamping bila ada hal yang mengganggumu."
     ],
     urgent: false
   },
-  ringan: {
-    label: "Depresi ringan",
-    tone: "info",
-    title: "Terdeteksi tanda depresi ringan",
-    message: "Ada beberapa pola yang mirip dengan gejala depresi ringan. Ini sinyal untuk lebih memperhatikan dirimu, bukan diagnosis.",
-    overview: "Hasil tes ini menunjukkan gejala depresi ringan. Gejala ringan sering membaik dengan perawatan diri dan dukungan sosial.",
-    attention: [
-      "Perhatikan bila rasa sedih, lelah, atau kehilangan minat berlangsung lebih dari dua minggu.",
-      "Perhatikan perubahan pola tidur, nafsu makan, atau konsentrasi belajar."
-    ],
-    recommendations: [
-      "Ceritakan perasaanmu kepada orang yang kamu percaya.",
-      "Atur jadwal harian yang realistis dan sisihkan waktu untuk istirahat.",
-      "Pertimbangkan berbicara dengan dosen pendamping melalui fitur chat.",
-      "Ulangi tes secara berkala untuk melihat perkembanganmu."
-    ],
-    urgent: false
-  },
-  sedang_berat: {
-    label: "Depresi sedang–berat",
-    tone: "warning",
-    title: "Terdeteksi tanda depresi sedang hingga berat",
-    message: "Pola pada rekaman ini mirip dengan gejala depresi sedang–berat. Sebaiknya bicarakan hasil ini dengan tenaga profesional.",
-    overview: "Hasil tes ini menunjukkan gejala depresi sedang hingga berat. Pada tingkat ini, dukungan tenaga profesional dapat sangat membantu.",
-    attention: [
-      "Sedih berkepanjangan, putus asa, atau sulit menjalani aktivitas sehari-hari perlu ditangani, bukan ditahan sendiri.",
-      "Perhatikan bila kuliah, hubungan, atau kesehatan fisik mulai terganggu."
-    ],
-    recommendations: [
-      "Konsultasikan hasil ini dengan dosen pendamping terlebih dahulu melalui chat.",
-      "Bila diperlukan, dosen akan merujukmu ke psikolog internal; konsultasi dengan psikolog internal dimulai setelah rujukan itu.",
-      "Beri tahu orang terdekat yang kamu percaya; kamu tidak perlu menghadapi ini sendirian."
-    ],
-    urgent: false
-  },
-  wajib_penanganan: {
-    label: "Wajib penanganan",
+  krisis: {
+    label: "Krisis",
     tone: "danger",
-    title: "Perlu penanganan segera",
-    message: "Pola pada rekaman ini mirip dengan kelompok yang memerlukan penanganan. Segera hubungi tenaga profesional.",
-    // Kelas ini hanya ada di model video (DASS-21 tidak punya), jadi teksnya tetap menyebut rekaman.
+    title: "Terdeteksi tanda krisis",
+    message: "Pola pada rekaman ini mirip dengan kelompok yang sedang mengalami krisis. Segera bicarakan dengan tenaga profesional.",
     overview:
-      "Pola ucapan pada rekaman ini paling mirip dengan kelompok peserta yang dinilai tenaga profesional memerlukan penanganan lebih lanjut. Hasil model bisa keliru, tetapi lebih aman bila kondisimu ditinjau langsung oleh psikolog atau psikiater.",
+      "Pola pada rekaman ini paling mirip dengan kelompok peserta yang sedang mengalami krisis. Hasil model bisa keliru, tetapi lebih aman bila kondisimu segera ditinjau oleh dosen pendamping dan tenaga profesional.",
     attention: [
-      "Jika kamu memiliki pikiran untuk menyakiti diri, segera hubungi layanan darurat 112 atau layanan kesehatan jiwa Kemenkes di 119 ekstensi 8.",
+      "Jika kamu memiliki pikiran untuk menyakiti diri atau mengakhiri hidup, segera hubungi layanan darurat 112 atau layanan kesehatan jiwa Kemenkes di 119 ekstensi 8.",
       "Hindari menyendiri dalam waktu lama; tetap terhubung dengan orang yang kamu percaya."
     ],
     recommendations: [
-      "Hubungi dosen pendamping atau psikolog sesegera mungkin melalui chat.",
+      "Hubungi dosen pendamping sesegera mungkin melalui chat; dosen dapat merujukmu ke psikolog internal.",
       "Minta orang terdekat menemanimu saat mencari bantuan.",
       "Kunjungi layanan konseling kampus atau fasilitas kesehatan terdekat."
+    ],
+    urgent: true
+  },
+  percobaan_bunuh_diri: {
+    label: "Percobaan bunuh diri",
+    tone: "danger",
+    title: "Perlu penanganan segera",
+    message: "Pola pada rekaman ini mirip dengan kelompok yang berisiko melakukan percobaan bunuh diri. Segera hubungi tenaga profesional.",
+    overview:
+      "Pola pada rekaman ini paling mirip dengan kelompok peserta dengan riwayat atau risiko percobaan bunuh diri. Hasil model bisa keliru, tetapi kondisimu perlu segera ditinjau langsung oleh psikolog atau psikiater.",
+    attention: [
+      "Jika kamu memiliki pikiran untuk menyakiti diri atau mengakhiri hidup, segera hubungi layanan darurat 112 atau layanan kesehatan jiwa Kemenkes di 119 ekstensi 8.",
+      "Jauhkan benda yang dapat digunakan untuk menyakiti diri dan jangan sendirian; minta orang terdekat menemanimu sekarang."
+    ],
+    recommendations: [
+      "Hubungi dosen pendamping atau psikolog sesegera mungkin melalui chat.",
+      "Datangi IGD rumah sakit atau fasilitas kesehatan terdekat bila kamu merasa tidak aman.",
+      "Kunjungi layanan konseling kampus untuk pendampingan lanjutan."
     ],
     urgent: true
   }
@@ -93,9 +75,9 @@ export const wellbeingTips = [
   { title: "Dukungan sosial", items: ["Jalin komunikasi dengan teman", "Bergabung dengan komunitas kampus", "Diskusi dengan dosen pembimbing"] }
 ];
 
-// Hasil yang dijadikan kesimpulan; backend memakai urutan yang sama untuk alur konsultasi (predictVideoClass).
+// Worker hanya mengirim satu hasil (SVM); backend memakai results[0] sebagai status awal alur konsultasi.
 export function mainResult<T extends { model: string }>(results: T[]): T | undefined {
-  return results.find((r) => r.model.startsWith("demo/")) ?? results.find((r) => r.model.startsWith("multiclass")) ?? results[0];
+  return results[0];
 }
 
 export function reportTemplate(prediction: string | undefined): ReportTemplate | null {

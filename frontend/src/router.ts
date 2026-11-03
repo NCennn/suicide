@@ -9,7 +9,6 @@ import ChatView from "./views/ChatView.vue";
 import LecturerView from "./views/LecturerView.vue";
 import CampusLeadersView from "./views/CampusLeadersView.vue";
 import ResultsView from "./views/ResultsView.vue";
-import ResultDetailView from "./views/ResultDetailView.vue";
 import VideoResultView from "./views/VideoResultView.vue";
 import ProfileView from "./views/ProfileView.vue";
 import PatientsView from "./views/PatientsView.vue";
@@ -52,18 +51,18 @@ export const router = createRouter({
       beforeEnter: async (_to, from) => {
         const auth = useAuthStore();
         if (auth.user?.role !== "patient" || !auth.token || from.meta.requiresAuth) return true;
-        const data = await Promise.all([api.assignments(auth.token), api.myQuestionnaireReports(auth.token)]).catch(() => null);
-        const latest = data?.[1].reports.find((report) => report.videoSessionId);
+        const data = await Promise.all([api.assignments(auth.token), api.myVideoReports(auth.token)]).catch(() => null);
+        const latest = data?.[1].videos[0];
         if (!data || !latest || data[0].assignments.some((assignment) => assignment.status === "active")) return true;
-        return { path: "/dosen", query: { hasil: latest.videoSessionId } };
+        return { path: "/dosen", query: { hasil: latest.id } };
       }
     },
-    // Tes terpadu: rekaman video lalu kuesioner; alamat lama dialihkan.
+    // Tes = rekaman video; alamat lama dialihkan.
     { path: "/tes", component: TestView, meta: { requiresAuth: true, roles: ["patient"] } },
     { path: "/questionnaire", redirect: "/tes" },
     { path: "/video", redirect: "/tes" },
     { path: "/hasil", component: ResultsView, meta: { requiresAuth: true, roles: ["patient"] } },
-    // Laporan DASS-21 pasien dihapus: hasil, skor, dan acuan kategori ada di laporan video; tautan lama dibuka ke daftar hasil.
+    // Tautan lama ke laporan terpisah dibuka ke daftar hasil.
     { path: "/hasil/:id", redirect: "/hasil" },
     { path: "/hasil/video/:id", component: VideoResultView, meta: { requiresAuth: true, report: true, roles: ["patient"] } },
     // Dicetak worker WhatsApp menjadi PDF untuk orang tua dan pimpinan kampus; data disisipkan worker, jadi tanpa login (Docs/06 keputusan M).
@@ -91,7 +90,6 @@ export const router = createRouter({
     { path: "/pasien/:id", component: PatientDetailView, meta: { requiresAuth: true, report: true, roles: ["admin", "lecturer", "psychologist", "external_psychologist", "psychiatrist"] } },
     { path: "/pasien/:id/riwayat", component: PatientHistoryView, meta: { requiresAuth: true, roles: ["admin", "lecturer", "psychologist", "external_psychologist", "psychiatrist"] } },
     // Halaman laporan pasien dipakai ulang; patientId mengalihkan pemuatan ke endpoint /care.
-    { path: "/pasien/:patientId/hasil/:id", component: ResultDetailView, meta: { requiresAuth: true, report: true, roles: ["admin", "lecturer", "psychologist", "external_psychologist", "psychiatrist"] } },
     { path: "/pasien/:patientId/hasil/video/:id", component: VideoResultView, meta: { requiresAuth: true, report: true, roles: ["admin", "lecturer", "psychologist", "external_psychologist", "psychiatrist"] } },
     { path: "/penugasan", component: AssignmentsView, meta: { requiresAuth: true, roles: ["admin"] } },
     { path: "/pengguna", component: AdminUsersView, meta: { requiresAuth: true, roles: ["admin"] } },

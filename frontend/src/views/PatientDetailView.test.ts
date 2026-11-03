@@ -14,7 +14,7 @@ vi.mock("../api", () => ({
 }));
 
 // Laporan tersemat memuat datanya sendiri; di sini cukup merender slot halaman pasien (status dan catatan profesional).
-vi.mock("./ResultDetailView.vue", async () => {
+vi.mock("./VideoResultView.vue", async () => {
   const { defineComponent, h } = await import("vue");
   return { default: defineComponent((_props, { slots }) => () => h("div", slots.default?.())) };
 });
@@ -27,9 +27,9 @@ HTMLDialogElement.prototype.close = function () {
   this.removeAttribute("open");
 };
 
-const note = (id: string, reportId: string, text: string, author: { id: string; fullName: string; role: string }) => ({
+const note = (id: string, videoSessionId: string, text: string, author: { id: string; fullName: string; role: string }) => ({
   id,
-  reportId,
+  videoSessionId,
   status: "psychologist_referral",
   note: text,
   createdAt: "2026-10-24T04:00:00.000Z",
@@ -42,17 +42,15 @@ const me = { id: "30", fullName: "Sari, M.Psi.", role: "psychologist" };
 async function render(status: string, user = me) {
   vi.mocked(api.patientRecord).mockResolvedValue({
     patient: { id: "5", fullName: "Rina", email: "rina@kampus.ac.id" },
-    reports: [
+    videos: [
       {
         id: "12",
-        createdAt: "2026-10-24T03:00:00.000Z",
-        results: [],
-        prediction: null,
-        videoSessionId: null,
-        consultation: { id: "50", track: "lecturer_then_psychologist", status, depressionStatus: "ringan", steps: [] }
+        recordedAt: "2026-10-24T03:00:00.000Z",
+        results: [{ model: "multimodal-svm", prediction: "krisis", probabilities: {} }],
+        disclaimer: null,
+        consultation: { id: "50", track: "lecturer_then_psychologist", status, depressionStatus: "krisis", steps: [] }
       }
     ],
-    videos: [],
     followUps: [
       note("1", "12", "Dirujuk: sulit tidur dua minggu.", lecturer),
       note("2", "12", "Catatan saya sendiri.", me),

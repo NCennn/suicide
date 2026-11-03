@@ -2,7 +2,8 @@ import type { Request, Response } from "express";
 import { HttpError } from "../errors/httpError.js";
 import { ok } from "../utils/apiResponse.js";
 import { validateRecordedVideoInput } from "../validators/videoValidators.js";
-import { getMyVideoMediaPath, getMyVideoSession, grantVideoConsent, listMyVideoSessions, recordVideoSession, runScreening, startVideoSession, storeVideoChunk, storeVideoMedia } from "../services/videoService.js";
+import { listDepressionStatusChanges } from "../services/consultationFlowService.js";
+import { getMyVideoMediaPath, getMyVideoSession, grantVideoConsent, listMyVideoSessions, listVideoReportsForPatient, recordVideoSession, runScreening, startVideoSession, storeVideoChunk, storeVideoMedia } from "../services/videoService.js";
 
 function requirePatient(req: Request) {
   if (!req.user) {
@@ -53,6 +54,13 @@ export async function uploadVideoChunk(req: Request, res: Response) {
 export async function myVideoSessions(req: Request, res: Response) {
   const user = requirePatient(req);
   res.json(ok({ sessions: await listMyVideoSessions(user.id) }));
+}
+
+// Riwayat tes pasien sendiri: satu laporan per rekaman yang sudah diskrining, beserta perubahan statusnya.
+export async function myVideoReports(req: Request, res: Response) {
+  const user = requirePatient(req);
+  const [videos, statusChanges] = await Promise.all([listVideoReportsForPatient(user.id), listDepressionStatusChanges(user.id)]);
+  res.json(ok({ videos, statusChanges }));
 }
 
 export async function screenVideo(req: Request, res: Response) {

@@ -259,7 +259,7 @@ onBeforeUnmount(() => {
                   <span class="truncate text-title-sm text-neutral-950">{{ group.fullName }}</span>
                   <span v-if="group.contacts.some(hasNew)" class="h-2.5 w-2.5 shrink-0 rounded-full bg-secondary" role="img" aria-label="Ada pesan baru" />
                 </span>
-                <!-- Status depresi dan progres pasien grup ini; bagi profesional tidak lagi di baris kontak. -->
+                <!-- Status risiko dan progres pasien grup ini; bagi profesional tidak lagi di baris kontak. -->
                 <span class="flex flex-wrap items-center gap-1.5 text-body-sm text-neutral-500">
                   {{ group.contacts.length }} kontak
                   <StatusBadge v-for="badge in badges(group.id)" :key="badge.label" :tone="badge.tone">{{ badge.label }}</StatusBadge>

@@ -20,6 +20,7 @@ import TutorialVideoDialog from "../components/TutorialVideoDialog.vue";
 import { api } from "../api";
 import { formatDate } from "../format";
 import type { CarePatientSummary } from "../types";
+import { reportTemplates } from "../videoReportTemplates";
 import { useAuthStore } from "../stores/auth";
 import { dashboardTitle } from "../roleLabels";
 
@@ -43,7 +44,7 @@ function closeTutorial() {
 
 const actions = computed(() =>
   [
-    { to: "/tes", icon: RiFileList3Line, title: "Mulai tes", body: "Rekaman video lalu kuesioner DASS-21, minimal 5 menit dalam satu sesi.", visible: role.value === "patient" },
+    { to: "/tes", icon: RiFileList3Line, title: "Mulai tes", body: "Rekaman video sambil menjawab pertanyaan, minimal 5 menit dalam satu sesi.", visible: role.value === "patient" },
     { to: "/hasil", icon: RiBarChartBoxLine, title: "Hasil skrining", body: "Lihat riwayat dan perkembangan hasilmu.", visible: role.value === "patient" },
     { to: "/pasien", icon: RiUserHeartLine, title: "Pasien saya", body: "Lihat hasil pasien yang ditugaskan dan catat pendampingan.", visible: isProfessional.value },
     { to: "/pasien", icon: RiUserHeartLine, title: "Semua pasien", body: "Lihat hasil tes dan laporan lengkap semua pasien (hanya baca).", visible: role.value === "admin" },
@@ -90,7 +91,7 @@ onMounted(async () => {
       newPatients.value = patients.filter((item) => unread.has(String(item.assignmentId)));
       stats.value = [
         { label: "Pasien ditugaskan", value: patients.length },
-        { label: "Mengisi kuesioner 7 hari terakhir", value: patients.filter((item) => item.lastReportAt && new Date(item.lastReportAt).valueOf() >= weekAgo).length },
+        { label: "Mengikuti tes 7 hari terakhir", value: patients.filter((item) => item.lastReportAt && new Date(item.lastReportAt).valueOf() >= weekAgo).length },
         { label: "Belum pernah mengisi", value: patients.filter((item) => !item.reportCount).length }
       ];
       recent.value = patients
@@ -138,8 +139,8 @@ onMounted(async () => {
                 <span class="text-body-sm text-neutral-500">{{ formatDate(item.lastReportAt) }}</span>
               </span>
               <span class="mt-2 flex flex-wrap gap-2">
-                <span v-for="result in item.latestResults ?? []" :key="result.key" class="badge bg-neutral-light text-neutral-700">
-                  {{ result.label }} {{ result.score }}<template v-if="result.category">, {{ result.category }}</template>
+                <span v-if="item.depressionStatus" class="badge bg-neutral-light text-neutral-700">
+                  {{ reportTemplates[item.depressionStatus]?.label ?? item.depressionStatus }}
                 </span>
               </span>
             </span>

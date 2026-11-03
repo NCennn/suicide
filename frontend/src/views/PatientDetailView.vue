@@ -19,11 +19,9 @@ import { api } from "../api";
 import { alertDialog, choiceNoteDialog, noteDialog } from "../dialog";
 import { formatDateTime } from "../format";
 import { printReport } from "../printReport";
-import { resultRows } from "../resultRows";
 import { useAuthStore } from "../stores/auth";
 import type { Consultation, DepressionStatus, PatientRecord } from "../types";
-import { mainResult, reportTemplates } from "../videoReportTemplates";
-import ResultDetailView from "./ResultDetailView.vue";
+import { reportTemplates } from "../videoReportTemplates";
 import VideoResultView from "./VideoResultView.vue";
 
 const auth = useAuthStore();
@@ -36,22 +34,14 @@ const saving = ref(false);
 // Laporan yang disematkan memuat datanya sendiri; kunci baru membuatnya memuat ulang setelah tahap atau status berubah.
 const reportKey = ref(0);
 
-// Alur konsultasi (berisi status depresi) dari tes terbaru, DASS-21 atau rekaman video; keduanya sudah terurut terbaru dulu dari server.
-const latestStatus = computed(() => {
-  const report = record.value?.reports[0];
-  const video = record.value?.videos.find((item) => item.recordedAt && mainResult(item.results));
-  const fromDass = report && { consultation: report.consultation, date: report.createdAt };
-  const fromVideo = video && { consultation: video.consultation, date: video.recordedAt! };
-  if (!fromDass || !fromVideo) return fromDass || fromVideo || null;
-  return new Date(fromVideo.date) > new Date(fromDass.date) ? fromVideo : fromDass;
-});
-
-// Halaman pasien = laporan tes terakhir; satu tes = laporan DASS-21 + rekaman video (sama dengan baris teratas Riwayat tes).
-const latest = computed(() => (record.value ? (resultRows(record.value.reports, record.value.videos)[0] ?? null) : null));
+// Halaman pasien = laporan tes terakhir (baris teratas Riwayat tes; server mengurutkan terbaru dulu).
+const latest = computed(() => record.value?.videos[0] ?? null);
+// Alur konsultasi (berisi status risiko) dari tes terbaru.
+const latestStatus = computed(() => latest.value && { consultation: latest.value.consultation, date: latest.value.recordedAt });
 
 // Catatan pendampingan profesional lain untuk tes yang ditampilkan; catatan sendiri tetap di Riwayat tes.
 const otherNotes = computed(() =>
-  (record.value?.followUps ?? []).filter((note) => String(note.reportId) === String(latest.value?.report?.id) && String(note.author?.id) !== String(auth.user?.id))
+  (record.value?.followUps ?? []).filter((note) => String(note.videoSessionId) === String(latest.value?.id) && String(note.author?.id) !== String(auth.user?.id))
 );
 // Admin hanya membaca (keputusan 2026-10-28): tanpa chat; bilah aksi tahap tidak muncul karena admin tidak punya tahap.
 const isAdmin = computed(() => auth.user?.role === "admin");
@@ -121,7 +111,7 @@ async function decide(consultation: Consultation, refer: boolean) {
 
 // Psikolog internal, psikolog, dan psikiater, hanya di tahap aktif mereka (setelah merujuk atau selesai, tidak lagi);
 // alur lama tanpa status tidak dapat diubah. Server juga menolak keduanya.
-const depressionStatuses: DepressionStatus[] = ["tidak_depresi", "ringan", "sedang_berat"];
+const depressionStatuses: DepressionStatus[] = ["tidak_krisis", "krisis", "percobaan_bunuh_diri"];
 
 function canChangeStatus(consultation: Consultation) {
   return consultation.depressionStatus !== null && ["psychologist", "external_psychologist", "psychiatrist"].includes(auth.user?.role ?? "") && canComplete(consultation);
@@ -133,7 +123,7 @@ async function changeStatus(consultation: Consultation) {
   if (!auth.token || !current) return;
   // Alasan wajib: dicantumkan di laporan peninjauan yang dapat dilihat pasien dan dikirim ke orang tua/wali serta pimpinan kampus.
   const picked = await choiceNoteDialog(
-    "Ubah status depresi",
+    "Ubah status risiko",
     `Status saat ini: ${reportTemplates[current].label}. Tulis alasan perubahan dari peninjauan rekaman video dan transkrip. Alasan ini dicantumkan di laporan peninjauan yang dapat dilihat pasien dan dikirim ke orang tua/wali serta pimpinan kampus.`,
     "Status baru",
     depressionStatuses.filter((key) => key !== current).map((value) => ({ value, label: reportTemplates[value].label })),
@@ -144,9 +134,9 @@ async function changeStatus(consultation: Consultation) {
   try {
     await api.updateDepressionStatus(auth.token, consultation.id, picked.choice, picked.note);
     await load();
-    alertDialog("success", "Status depresi diperbarui.");
+    alertDialog("success", "Status risiko diperbarui.");
   } catch (caught) {
-    alertDialog("error", caught instanceof Error ? caught.message : "Status depresi gagal diperbarui.");
+    alertDialog("error", caught instanceof Error ? caught.message : "Status risiko gagal diperbarui.");
   } finally {
     saving.value = false;
   }
@@ -183,10 +173,10 @@ onMounted(load);
       </RouterLink>
       <div class="hidden min-w-[9rem] flex-1 lg:block">
         <p class="truncate text-title-md text-neutral-950">Laporan Hasil Tes</p>
-        <p class="truncate text-body-sm text-neutral-600">{{ latest?.date ? formatDateTime(latest.date) : "–" }}</p>
+        <p class="truncate text-body-sm text-neutral-600">{{ latest?.recordedAt ? formatDateTime(latest.recordedAt) : "–" }}</p>
       </div>
       <div class="ml-auto flex items-center gap-1">
-        <button v-if="latest" class="icon-btn" type="button" aria-label="Unduh PDF" title="Unduh PDF" @click="printReport(latest.date)">
+        <button v-if="latest" class="icon-btn" type="button" aria-label="Unduh PDF" title="Unduh PDF" @click="printReport(latest.recordedAt)">
           <RiDownload2Line aria-hidden="true" />
         </button>
         <RouterLink :to="`/pasien/${patientId}/riwayat`" class="icon-btn" aria-label="Riwayat tes" title="Riwayat tes">
@@ -207,11 +197,11 @@ onMounted(load);
     <AppAlert v-if="error" tone="danger">{{ error }}</AppAlert>
     <AppLoading v-else-if="!record" class="text-body-lg">Memuat laporan…</AppLoading>
     <AppAlert v-else tone="info" :title="`${record.patient.fullName} belum mengikuti tes`">
-      <p>Laporan tampil di sini setelah pasien mengisi DASS-21 atau merekam video.</p>
+      <p>Laporan tampil di sini setelah pasien menyelesaikan tes rekaman video.</p>
     </AppAlert>
   </div>
 
-  <component :is="latest.videoId ? VideoResultView : ResultDetailView" v-else :id="latest.videoId ?? latest.report?.id" :key="reportKey" :patient-id="patientId" embedded>
+  <VideoResultView v-else :id="latest.id" :key="reportKey" :patient-id="patientId" embedded>
     <!-- Catatan profesional lain di kanan laporan pada desktop (w-72 + gap-8 laporan: lembar dan catatan selebar isi header);
          di ponsel/tablet dibuka dari tombol catatan di header. Tidak ikut dicetak. -->
     <section
@@ -226,7 +216,7 @@ onMounted(load);
         </button>
       </FollowUpNoteCard>
     </section>
-  </component>
+  </VideoResultView>
 
   <!-- Bilah bawah: menempel di dasar layar, hanya untuk profesional di tahap aktif; server tetap memvalidasi.
        Tombol memenuhi kontainer selebar header (padding sama), sama lebar per kolom; bertumpuk di ponsel. -->
@@ -236,7 +226,7 @@ onMounted(load);
   >
     <div class="mx-auto grid max-w-page gap-2 px-4 py-3 sm:auto-cols-fr sm:grid-flow-col sm:px-6 lg:px-8">
       <button v-if="canChangeStatus(latestStatus.consultation)" class="btn-outline" type="button" :disabled="saving" @click="changeStatus(latestStatus.consultation)">
-        <RiEdit2Line aria-hidden="true" />Ubah status depresi
+        <RiEdit2Line aria-hidden="true" />Ubah status risiko
       </button>
       <button :class="nextStage(latestStatus.consultation) ? 'btn-outline' : 'btn-primary'" type="button" :disabled="saving" @click="decide(latestStatus.consultation, false)">
         <RiCheckboxCircleLine aria-hidden="true" />Selesai tanpa rujukan

@@ -14,62 +14,10 @@ export type SafeUser = {
   whatsapp?: string | null;
 };
 
-export type QuestionnaireQuestion = {
-  id: string;
-  itemNumber: number;
-  prompt: string;
-  minScore: number;
-  maxScore: number;
-};
-
-export type AnswerOption = { value: number; label: string };
-export type CategoryBand = { label: string; min: number; max: number | null };
-
-export type ScoringConfig = {
-  multiplier?: number;
-  options?: AnswerOption[];
-  subscales?: Array<{ key: string; label: string }>;
-  categories?: Record<string, CategoryBand[]>;
-};
-
-export type QuestionnaireVersion = {
-  id: string;
-  title: string;
-  instrumentVersion: string;
-  scoringVersion: string;
-  scoringConfig: ScoringConfig;
-  disclaimer: string;
-  questions: QuestionnaireQuestion[];
-};
-
-export type SubscaleResult = {
-  key: string;
-  label: string;
-  score: number;
-  maxScore: number | null;
-  category: string | null;
-};
-
-export type QuestionnaireReport = {
-  id: string;
-  sessionId: string;
-  status: string;
-  scores: Record<string, number>;
-  scoringVersion: string;
-  createdAt: string;
-  instrumentTitle: string | null;
-  disclaimer: string;
-  results: SubscaleResult[];
-  prediction: { status: DepressionStatus; label: string; track: ConsultationTrack } | null;
-  consultation: Consultation | null;
-  // Rekaman video dari tes yang sama; null untuk laporan sebelum tes terpadu.
-  videoSessionId: string | null;
-};
-
 export type ConsultationTrack = "lecturer_only" | "lecturer_then_psychologist";
 export type ConsultationStepState = "done" | "current" | "upcoming" | "skipped";
 // Kunci sama dengan kelas di videoReportTemplates (label dan warna status).
-export type DepressionStatus = "tidak_depresi" | "ringan" | "sedang_berat";
+export type DepressionStatus = "tidak_krisis" | "krisis" | "percobaan_bunuh_diri";
 
 export type Consultation = {
   id: string;
@@ -145,7 +93,7 @@ export type FollowUpStatus = "no_action" | "periodic_monitoring" | "psychologist
 
 export type FollowUpNote = {
   id: string;
-  reportId: string;
+  videoSessionId: string;
   status: FollowUpStatus;
   note: string;
   createdAt: string;
@@ -157,7 +105,7 @@ export type FollowUpNote = {
 // masing-masing dengan laporan peninjauan (Docs/06 keputusan P).
 export type DepressionStatusChange = {
   id: string;
-  reportId: string;
+  videoSessionId: string;
   from: DepressionStatus;
   to: DepressionStatus;
   // Alasan dari profesional; null untuk perubahan sebelum alasan diwajibkan, atau di laporan WhatsApp tanpa consent v0.6.
@@ -180,25 +128,26 @@ export type CarePatientSummary = {
   assignedAt: string | null;
   patient: { id: string; fullName: string; studentId: string | null; university: string | null };
   lastReportAt: string | null;
-  latestResults: SubscaleResult[] | null;
   reportCount: number;
   // Status alur konsultasi tes terbaru; null bila pasien belum punya tes.
   consultationStatus: Consultation["status"] | null;
-  // Status depresi dari alur yang sama; null bila belum ada tes atau alur lama.
+  // Status risiko dari alur yang sama; null bila belum ada tes.
   depressionStatus: DepressionStatus | null;
+};
+
+// Satu tes = satu rekaman yang sudah diskrining; tanpa transkrip atau media.
+export type VideoReportSummary = {
+  id: string;
+  recordedAt: string | null;
+  results: Array<Pick<VideoScreening["results"][number], "model" | "prediction" | "probabilities">>;
+  disclaimer: string | null;
+  consultation: Consultation | null;
 };
 
 export type PatientRecord = {
   patient: { id: string; fullName: string; email: string } & PatientProfileData;
-  reports: QuestionnaireReport[];
-  // Laporan video yang sudah dibuat, tanpa transkrip atau media.
-  videos: Array<{
-    id: string;
-    recordedAt: string | null;
-    results: Array<Pick<VideoScreening["results"][number], "model" | "prediction" | "probabilities">>;
-    disclaimer: string | null;
-    consultation: Consultation | null;
-  }>;
+  // Terbaru dulu.
+  videos: VideoReportSummary[];
   followUps: FollowUpNote[];
   statusChanges: DepressionStatusChange[];
 };
@@ -222,12 +171,9 @@ export type VideoScreening = {
     probabilities: Record<string, number>;
     prediction: string;
     model_test_scores: Record<string, number> | null;
-    model_cv_scores?: Record<string, number>;
-    // Hanya hasil "demo/hierarki": kelompok dari model biner, tingkat dari kata negatif vs median kelompok.
-    rule?: { group: string; lex_negative: number | null; threshold: number };
   }[];
   disclaimer: string;
-  // Transkrip Whisper large-v3 dari server; lebih lengkap daripada transkrip browser.
+  // Transkrip Whisper dari server; lebih lengkap daripada transkrip browser.
   transcript?: string;
   whisper_model?: string;
 };
@@ -249,8 +195,6 @@ export type VideoSessionDetail = {
   consultation: Consultation | null;
   // Terbaru dulu; bila ada, laporan dibuka sebagai laporan peninjauan (Docs/06 keputusan P).
   statusChanges: DepressionStatusChange[];
-  // Laporan DASS-21 dari tes yang sama; null untuk rekaman lama atau kuesioner yang belum dikirim.
-  reportId: string | null;
 };
 
 export type Article = {
