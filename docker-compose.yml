@@ -59,9 +59,12 @@ services:
     networks:
       default: {}
       edge:
+        external: true
         aliases: [bunuh-diri-web]
     depends_on:
       - api
+    networks: [default, edge]
+
 
   whatsapp:
     build:
