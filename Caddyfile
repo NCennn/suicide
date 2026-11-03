@@ -4,7 +4,7 @@
 
 http://{$DOMAIN} {
 	encode gzip
-
+	reverse_proxy bunuh-diri-web:80
 	handle /api/* {
 		reverse_proxy api:4000
 	}
