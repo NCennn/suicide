@@ -20,14 +20,13 @@ const messageFindOne = vi.fn();
 const userFindByPk = vi.fn();
 const videoFindByPk = vi.fn();
 const getVideoSessionForPatient = vi.fn();
-const getQuestionnaireReportForPatient = vi.fn();
 const profileFindOne = vi.fn();
 const leaderFindAll = vi.fn();
 const autoAssignByRole = vi.fn();
 const writeAudit = vi.fn();
 const noteCreate = vi.fn();
 
-vi.mock("../src/models/index.js", () => ({
+vi.mock("../src/models/index.js", async () => ({
   Assignment: { count: assignmentCount, findOne: assignmentFindOne },
   CampusLeaderContact: { findAll: leaderFindAll },
   ConsultationFlow: { count: flowCount, create: flowCreate, findAll: flowFindAll, findByPk: flowFindByPk, update: flowUpdate },
@@ -40,6 +39,7 @@ vi.mock("../src/models/index.js", () => ({
   User: { findByPk: userFindByPk },
   VideoSession: { findByPk: videoFindByPk },
   WhatsappOutbox: { bulkCreate: outboxBulkCreate, count: outboxCount, create: outboxCreate, findAll: outboxFindAll, findByPk: outboxFindByPk },
+  depressionClasses: (await import("../src/models/consultationFlow.js")).depressionClasses,
   sequelize: { transaction: (callback: (transaction: object) => unknown) => callback({}) }
 }));
 vi.mock("../src/services/auditService.js", () => ({ writeAudit }));
@@ -48,7 +48,6 @@ vi.mock("../src/services/videoService.js", () => ({
   fullReportConsentPolicies: ["kalbu-video-consent-v0.5", "kalbu-video-consent-v0.6"],
   getVideoSessionForPatient
 }));
-vi.mock("../src/services/questionnaireService.js", () => ({ getActiveQuestionnaire: vi.fn(async () => null), getQuestionnaireReportForPatient }));
 
 const {
   completeConsultation,
@@ -79,7 +78,7 @@ const psychiatrist = { id: "40", role: "psychiatrist" };
 const note = "Catatan uji";
 
 function makeFlow(overrides: Record<string, unknown> = {}) {
-  const flow = { id: 5, reportId: 12, patientId: 1, track: "lecturer_then_psychologist", status: "with_lecturer", recommendedAt: null, ...overrides };
+  const flow = { id: 5, videoSessionId: 12, patientId: 1, track: "lecturer_then_psychologist", status: "with_lecturer", recommendedAt: null, ...overrides };
   // reload() meniru pembacaan ulang setelah update bersyarat.
   return Object.assign(flow, { reload: vi.fn(async () => Object.assign(flow, flowUpdate.mock.calls.at(-1)?.[0] ?? {})) });
 }
@@ -149,19 +148,19 @@ describe("consultation steps", () => {
         "Nama: ananda Budi\nTahap: Konsultasi psikolog internal\n\n" +
         "Pesan ini bersifat rahasia dan dikirim otomatis, mohon tidak dibalas."
     );
-    expect(message).not.toMatch(/depresi|skor|berat|ringan/i);
+    expect(message).not.toMatch(/krisis|bunuh|skor/i);
     expect(whatsappMessage("Budi", "lecturer_then_psychologist", "completed")).toContain("\nTahap: Selesai\n");
   });
 
   it("adds the screening status (no scores) and addresses campus leaders about the student", () => {
-    const message = whatsappMessage("Budi", "lecturer_only", "with_lecturer", "ringan", "campus_leader");
-    expect(message).toContain("\n\nNama: Budi\nTahap: Konsultasi dosen\nStatus hasil skrining: Depresi ringan (skrining awal, bukan diagnosis)\n\n");
+    const message = whatsappMessage("Budi", "lecturer_only", "with_lecturer", "krisis", "campus_leader");
+    expect(message).toContain("\n\nNama: Budi\nTahap: Konsultasi dosen\nStatus hasil skrining: Krisis (skrining awal, bukan diagnosis)\n\n");
     expect(message).not.toMatch(/skor/i);
   });
 
   it("names the professional for the message's stage, or the one who closed the case", async () => {
     const flow = { track: "lecturer_only", patientId: 1, completedBy: 30, patient: { fullName: "Budi" } };
-    const row = { toNumber: "6281200000000", withReport: false, depressionStatus: "ringan", recipient: "parent", ConsultationFlow: flow };
+    const row = { toNumber: "6281200000000", withReport: false, depressionStatus: "krisis", recipient: "parent", ConsultationFlow: flow };
     outboxFindAll.mockResolvedValue([
       { ...row, id: 1, flowStatus: "with_lecturer" },
       { ...row, id: 2, flowStatus: "completed" }
@@ -188,12 +187,12 @@ describe("campus leader recipients", () => {
   });
 
   it("queues campus leaders only for integrated-test flows", async () => {
-    flowFindByPk.mockResolvedValue(makeFlow({ depressionStatus: "sedang_berat" }));
+    flowFindByPk.mockResolvedValue(makeFlow({ depressionStatus: "percobaan_bunuh_diri" }));
     await recommendPsychologist(lecturer, "5", note);
     expect(outboxBulkCreate).toHaveBeenCalledWith(
       [
-        { toNumber: "6281200000000", recipient: "parent", flowId: 5, flowStatus: "with_psychologist", depressionStatus: "sedang_berat", withReport: false },
-        { toNumber: "6281300000000", recipient: "campus_leader", flowId: 5, flowStatus: "with_psychologist", depressionStatus: "sedang_berat", withReport: false }
+        { toNumber: "6281200000000", recipient: "parent", flowId: 5, flowStatus: "with_psychologist", depressionStatus: "percobaan_bunuh_diri", withReport: false },
+        { toNumber: "6281300000000", recipient: "campus_leader", flowId: 5, flowStatus: "with_psychologist", depressionStatus: "percobaan_bunuh_diri", withReport: false }
       ],
       expect.anything()
     );
@@ -330,11 +329,11 @@ describe("recommendPsychiatrist", () => {
 });
 
 describe("required referral and completion notes", () => {
-  it("stores the referral note as a follow-up note on the flow's report, without its text in the audit log", async () => {
+  it("stores the referral note as a follow-up note on the flow's recording, without its text in the audit log", async () => {
     flowFindByPk.mockResolvedValue(makeFlow());
     await recommendPsychologist(lecturer, "5", note);
     expect(noteCreate).toHaveBeenCalledWith(
-      { reportId: 12, patientId: 1, authorId: 20, status: "psychologist_referral", note },
+      { videoSessionId: 12, patientId: 1, authorId: 20, status: "psychologist_referral", note },
       expect.objectContaining({ transaction: expect.anything() })
     );
     expect(writeAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "care.follow_up.created", targetId: "77", metadata: { status: "psychologist_referral" } }));
@@ -347,15 +346,6 @@ describe("required referral and completion notes", () => {
     expect(noteCreate).toHaveBeenCalledWith(expect.objectContaining({ status: "completed", note }), expect.anything());
   });
 
-  it("rejects legacy flows without a questionnaire report before assigning anyone", async () => {
-    flowFindByPk.mockResolvedValue(makeFlow({ reportId: null }));
-    await expect(recommendPsychologist(lecturer, "5", note)).rejects.toMatchObject({ status: 409, code: "CONSULTATION_NOTE_UNAVAILABLE" });
-    await expect(completeConsultation(lecturer, "5", note)).rejects.toMatchObject({ status: 409, code: "CONSULTATION_NOTE_UNAVAILABLE" });
-    expect(autoAssignByRole).not.toHaveBeenCalled();
-    expect(flowUpdate).not.toHaveBeenCalled();
-    expect(noteCreate).not.toHaveBeenCalled();
-  });
-
   it("does not store a note when the transition loses a race", async () => {
     flowFindByPk.mockResolvedValue(makeFlow());
     flowUpdate.mockResolvedValue([0]);
@@ -365,10 +355,10 @@ describe("required referral and completion notes", () => {
 });
 
 describe("one test per consultation period", () => {
-  it("blocks a new test while an earlier test's flow is open, ignoring closed flows and legacy flows without a report", async () => {
+  it("blocks a new test while an earlier test's flow is open, ignoring closed flows", async () => {
     flowCount.mockResolvedValue(1);
     await expect(requireNoActiveConsultation(1)).rejects.toMatchObject({ status: 409, code: "CONSULTATION_IN_PROGRESS" });
-    expect(flowCount).toHaveBeenCalledWith({ where: { patientId: 1, status: { [Op.ne]: "completed" }, reportId: { [Op.ne]: null } }, transaction: undefined });
+    expect(flowCount).toHaveBeenCalledWith({ where: { patientId: 1, status: { [Op.ne]: "completed" } }, transaction: undefined });
     flowCount.mockResolvedValue(0);
     await expect(requireNoActiveConsultation(1)).resolves.toBeUndefined();
   });
@@ -423,41 +413,41 @@ describe("completeConsultation", () => {
 
 describe("updateDepressionStatus", () => {
   it("only lets internal psychologists, psychologists and psychiatrists change the status", async () => {
-    await expect(updateDepressionStatus(lecturer, "5", "ringan", note)).rejects.toMatchObject({ status: 403 });
+    await expect(updateDepressionStatus(lecturer, "5", "krisis", note)).rejects.toMatchObject({ status: 403 });
     expect(flowFindByPk).not.toHaveBeenCalled();
   });
 
   it("refuses legacy flows that have no status (no consent to share it)", async () => {
     flowFindByPk.mockResolvedValue(makeFlow({ status: "with_psychologist", depressionStatus: null }));
-    await expect(updateDepressionStatus(psychologist, "5", "sedang_berat", note)).rejects.toMatchObject({ status: 409, code: "DEPRESSION_STATUS_UNAVAILABLE" });
+    await expect(updateDepressionStatus(psychologist, "5", "percobaan_bunuh_diri", note)).rejects.toMatchObject({ status: 409, code: "DEPRESSION_STATUS_UNAVAILABLE" });
     expect(flowUpdate).not.toHaveBeenCalled();
   });
 
   it("stores the reason with the change, sends that change's review report to parent and campus leaders, and logs who changed what", async () => {
-    flowFindByPk.mockResolvedValue(makeFlow({ status: "with_psychologist", depressionStatus: "ringan" }));
+    flowFindByPk.mockResolvedValue(makeFlow({ status: "with_psychologist", depressionStatus: "krisis" }));
     profileFindOne.mockResolvedValue({ parentWhatsapp: "6281200000000", faculty: "Teknik", studyProgram: "Informatika" });
-    const result = await updateDepressionStatus(psychologist, "5", "sedang_berat", note);
-    expect(flowUpdate).toHaveBeenCalledWith({ depressionStatus: "sedang_berat" }, expect.objectContaining({ where: { id: 5, depressionStatus: "ringan" } }));
-    expect(changeCreate).toHaveBeenCalledWith({ flowId: 5, fromStatus: "ringan", toStatus: "sedang_berat", note, changedBy: 30 }, expect.anything());
+    const result = await updateDepressionStatus(psychologist, "5", "percobaan_bunuh_diri", note);
+    expect(flowUpdate).toHaveBeenCalledWith({ depressionStatus: "percobaan_bunuh_diri" }, expect.objectContaining({ where: { id: 5, depressionStatus: "krisis" } }));
+    expect(changeCreate).toHaveBeenCalledWith({ flowId: 5, fromStatus: "krisis", toStatus: "percobaan_bunuh_diri", note, changedBy: 30 }, expect.anything());
     expect(leaderFindAll).toHaveBeenCalledWith(expect.objectContaining({ where: leaderScope({ faculty: "Teknik", studyProgram: "Informatika" }) }));
     expect(outboxBulkCreate).toHaveBeenCalledWith(
       [
-        { toNumber: "6281200000000", recipient: "parent", flowId: 5, flowStatus: "with_psychologist", depressionStatus: "sedang_berat", withReport: true, statusChangeId: 9 },
-        { toNumber: "6281300000000", recipient: "campus_leader", flowId: 5, flowStatus: "with_psychologist", depressionStatus: "sedang_berat", withReport: true, statusChangeId: 9 }
+        { toNumber: "6281200000000", recipient: "parent", flowId: 5, flowStatus: "with_psychologist", depressionStatus: "percobaan_bunuh_diri", withReport: true, statusChangeId: 9 },
+        { toNumber: "6281300000000", recipient: "campus_leader", flowId: 5, flowStatus: "with_psychologist", depressionStatus: "percobaan_bunuh_diri", withReport: true, statusChangeId: 9 }
       ],
       expect.anything()
     );
     // Isi alasan tidak masuk audit log.
     expect(writeAudit).toHaveBeenCalledWith(
-      expect.objectContaining({ actorUserId: "30", action: "consultation.depression_status_changed", metadata: { from: "ringan", to: "sedang_berat" } })
+      expect.objectContaining({ actorUserId: "30", action: "consultation.depression_status_changed", metadata: { from: "krisis", to: "percobaan_bunuh_diri" } })
     );
-    expect(result.depressionStatus).toBe("sedang_berat");
+    expect(result.depressionStatus).toBe("percobaan_bunuh_diri");
   });
 
   it("only lets the professional at the current stage change it, not one who already referred the patient onward", async () => {
     for (const status of ["with_external_psychologist", "with_psychiatrist", "completed", "with_lecturer"]) {
-      flowFindByPk.mockResolvedValue(makeFlow({ status, depressionStatus: "ringan", externalPsychologistRecommendedAt: new Date() }));
-      await expect(updateDepressionStatus(psychologist, "5", "sedang_berat", note)).rejects.toMatchObject({ status: 409, code: "CONSULTATION_STATUS_CHANGED" });
+      flowFindByPk.mockResolvedValue(makeFlow({ status, depressionStatus: "krisis", externalPsychologistRecommendedAt: new Date() }));
+      await expect(updateDepressionStatus(psychologist, "5", "percobaan_bunuh_diri", note)).rejects.toMatchObject({ status: 409, code: "CONSULTATION_STATUS_CHANGED" });
     }
     expect(flowUpdate).not.toHaveBeenCalled();
     expect(changeCreate).not.toHaveBeenCalled();
@@ -465,23 +455,23 @@ describe("updateDepressionStatus", () => {
   });
 
   it("rejects a concurrent change without storing its reason, and hides unassigned patients", async () => {
-    flowFindByPk.mockResolvedValue(makeFlow({ status: "with_psychiatrist", depressionStatus: "ringan" }));
+    flowFindByPk.mockResolvedValue(makeFlow({ status: "with_psychiatrist", depressionStatus: "krisis" }));
     flowUpdate.mockResolvedValue([0]);
-    await expect(updateDepressionStatus(psychiatrist, "5", "tidak_depresi", note)).rejects.toMatchObject({ status: 409, code: "CONSULTATION_STATUS_CHANGED" });
+    await expect(updateDepressionStatus(psychiatrist, "5", "tidak_krisis", note)).rejects.toMatchObject({ status: 409, code: "CONSULTATION_STATUS_CHANGED" });
     expect(changeCreate).not.toHaveBeenCalled();
     expect(outboxBulkCreate).not.toHaveBeenCalled();
     assignmentCount.mockResolvedValue(0);
-    await expect(updateDepressionStatus(psychiatrist, "5", "tidak_depresi", note)).rejects.toMatchObject({ status: 404 });
+    await expect(updateDepressionStatus(psychiatrist, "5", "tidak_krisis", note)).rejects.toMatchObject({ status: 404 });
   });
 
   it("lists the recorded changes with their reasons per test report for Riwayat tes, newest first", async () => {
-    flowFindAll.mockResolvedValue([{ id: 5, reportId: 12 }]);
+    flowFindAll.mockResolvedValue([{ id: 5, videoSessionId: 12 }]);
     const createdAt = new Date("2026-10-24T12:20:00Z");
     changeFindAll.mockResolvedValue([
-      { id: 9, flowId: 5, fromStatus: "ringan", toStatus: "sedang_berat", note, createdAt, professional: { fullName: "dr. Sari", role: "psychiatrist" } }
+      { id: 9, flowId: 5, fromStatus: "krisis", toStatus: "percobaan_bunuh_diri", note, createdAt, professional: { fullName: "dr. Sari", role: "psychiatrist" } }
     ]);
     expect(await listDepressionStatusChanges("1")).toEqual([
-      { id: 9, reportId: 12, from: "ringan", to: "sedang_berat", note, changedAt: createdAt, changedBy: { fullName: "dr. Sari", role: "psychiatrist" } }
+      { id: 9, videoSessionId: 12, from: "krisis", to: "percobaan_bunuh_diri", note, changedAt: createdAt, changedBy: { fullName: "dr. Sari", role: "psychiatrist" } }
     ]);
     expect(flowFindAll).toHaveBeenCalledWith(expect.objectContaining({ where: { patientId: "1" } }));
     expect(changeFindAll).toHaveBeenCalledWith(expect.objectContaining({ where: { flowId: { [Op.in]: [5] } } }));
@@ -506,8 +496,13 @@ describe("recordDeliveryResult", () => {
 
 describe("WhatsApp report PDF", () => {
   it("attaches the PDF only to the messages queued right after the test", async () => {
-    flowCreate.mockResolvedValue(makeFlow({ status: "with_lecturer", depressionStatus: "ringan" }));
-    await createFlow({ reportId: 12, videoSessionId: 7 }, 1, { status: "ringan", track: "lecturer_only" }, {} as never);
+    flowCreate.mockResolvedValue(makeFlow({ status: "with_lecturer", depressionStatus: "krisis" }));
+    await createFlow(7, 1, "krisis", {} as never);
+    // Track dari kelas model: krisis boleh lanjut ke psikolog.
+    expect(flowCreate).toHaveBeenCalledWith(
+      { videoSessionId: 7, patientId: 1, track: "lecturer_then_psychologist", depressionStatus: "krisis" },
+      expect.anything()
+    );
     const rows = outboxBulkCreate.mock.calls[0][0] as Array<{ recipient: string; withReport: boolean }>;
     expect(rows.map((row) => [row.recipient, row.withReport])).toEqual([
       ["parent", true],
@@ -516,19 +511,19 @@ describe("WhatsApp report PDF", () => {
   });
 
   it("summarises name, test date, screening status, stage and professional without scores", () => {
-    expect(reportSummary("Budi", "lecturer_only", "with_lecturer", "ringan", new Date("2026-10-22T20:00:00Z"), "Bu Ani")).toEqual([
+    expect(reportSummary("Budi", "lecturer_only", "with_lecturer", "krisis", new Date("2026-10-22T20:00:00Z"), "Bu Ani")).toEqual([
       ["Nama mahasiswa", "Budi"],
       ["Tanggal tes", "23 Oktober 2026"],
-      ["Status hasil skrining", "Depresi ringan (skrining awal, bukan diagnosis)"],
+      ["Status hasil skrining", "Krisis (skrining awal, bukan diagnosis)"],
       ["Tahap pendampingan", "Konsultasi dosen (tahap 2 dari 3)"],
       ["Profesional pendamping", "Bu Ani"]
     ]);
-    expect(reportSummary("Budi", "lecturer_only", "with_lecturer", "ringan", new Date(), null).at(-1)).toEqual(["Profesional pendamping", "Belum ditetapkan"]);
+    expect(reportSummary("Budi", "lecturer_only", "with_lecturer", "krisis", new Date(), null).at(-1)).toEqual(["Profesional pendamping", "Belum ditetapkan"]);
   });
 
   it("renders a PDF for pending report messages and hides everything else", async () => {
     const flow = { track: "lecturer_only", createdAt: new Date("2026-10-23T03:00:00Z"), patient: { fullName: "Budi" } };
-    const row = { id: 7, withReport: true, status: "pending", flowStatus: "with_lecturer", depressionStatus: "ringan", ConsultationFlow: flow };
+    const row = { id: 7, withReport: true, status: "pending", flowStatus: "with_lecturer", depressionStatus: "krisis", ConsultationFlow: flow };
     outboxFindByPk.mockResolvedValue(row);
     const pdf = await outboxReportPdf("7");
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
@@ -540,25 +535,23 @@ describe("WhatsApp report PDF", () => {
 });
 
 describe("full test report for parents and campus leaders", () => {
-  const flow = { patientId: 1, reportId: 12, videoSessionId: 7, track: "lecturer_only", completedBy: null, patient: { fullName: "Budi" } };
-  const row = { id: 3, withReport: true, status: "pending", toNumber: "6281200000000", flowStatus: "with_lecturer", depressionStatus: "ringan", recipient: "parent", ConsultationFlow: flow };
+  const flow = { patientId: 1, videoSessionId: 7, track: "lecturer_only", completedBy: null, patient: { fullName: "Budi" } };
+  const row = { id: 3, withReport: true, status: "pending", toNumber: "6281200000000", flowStatus: "with_lecturer", depressionStatus: "krisis", recipient: "parent", ConsultationFlow: flow };
 
   const consultation = { status: "with_lecturer", professional: { fullName: "Bu Ani", role: "lecturer" } };
-  const change = { id: 9, reportId: 12, from: "sedang_berat", to: "ringan", note: "Afek stabil di rekaman.", changedAt: "2026-10-24T05:00:00.000Z", changedBy: null };
+  const change = { id: 9, videoSessionId: 7, from: "percobaan_bunuh_diri", to: "krisis", note: "Afek stabil di rekaman.", changedAt: "2026-10-24T05:00:00.000Z", changedBy: null };
   const video = {
     id: 7,
     recordedAt: "2026-10-24T03:00:00.000Z",
     transcript: "isi ucapan",
-    screeningReport: { results: [] },
+    screeningReport: { results: [{ model: "multimodal-svm", prediction: "krisis", probabilities: { krisis: 0.8 } }], transcript: "isi ucapan" },
     expressionSummary: { Sedih: 3 },
     consultation,
-    reportId: 12,
     statusChanges: [change]
   };
 
   beforeEach(() => {
     getVideoSessionForPatient.mockResolvedValue(video);
-    getQuestionnaireReportForPatient.mockResolvedValue({ id: 12, results: [] });
     userFindByPk.mockResolvedValue({ fullName: "Budi", email: "budi@kampus.ac.id" });
     profileFindOne.mockResolvedValue({ studentId: "2201", university: "Universitas Kalbu", sex: "male", phone: null });
   });
@@ -576,31 +569,34 @@ describe("full test report for parents and campus leaders", () => {
     }
   });
 
-  it("returns what the patient sees after the test, without the transcript or other video-derived data", async () => {
+  it("returns only the test's result class, without probabilities, transcript or other video-derived data", async () => {
     outboxFindByPk.mockResolvedValue(row);
     videoFindByPk.mockResolvedValue({ consentPolicyVersion: "kalbu-video-consent-v0.6" });
 
     const data = await outboxReportData("3");
-    expect(data.session).toEqual({ id: 7, recordedAt: "2026-10-24T03:00:00.000Z", consultation, reportId: 12 });
-    expect(data.report).toEqual({ id: 12, results: [] });
+    expect(data.session).toEqual({
+      id: 7,
+      recordedAt: "2026-10-24T03:00:00.000Z",
+      consultation,
+      screeningReport: { results: [{ model: "multimodal-svm", prediction: "krisis" }] }
+    });
+    expect(JSON.stringify(data)).not.toMatch(/isi ucapan|probabilities|Sedih/);
     expect(data.patient).toEqual({ fullName: "Budi", email: "budi@kampus.ac.id", studentId: "2201", university: "Universitas Kalbu", sex: "male", phone: null });
     expect(data.statusChange).toBeNull();
-    expect(getQuestionnaireReportForPatient).toHaveBeenCalledWith(null, "1", "12");
 
     outboxFindByPk.mockResolvedValue({ ...row, status: "sent" });
     await expect(outboxReportData("3")).rejects.toMatchObject({ status: 404 });
   });
 
-  it("sends the status change's review report with the professional's note, without DASS-21 or video-derived data", async () => {
+  it("sends the status change's review report with the professional's note, without video-derived data", async () => {
     outboxFindByPk.mockResolvedValue({ ...row, statusChangeId: 9 });
     // Catatan ikut untuk semua tes dengan laporan lengkap (v0.5 dan v0.6, keputusan R).
     for (const consentPolicyVersion of ["kalbu-video-consent-v0.5", "kalbu-video-consent-v0.6"]) {
       videoFindByPk.mockResolvedValue({ consentPolicyVersion });
       const data = await outboxReportData("3");
-      expect(data).toMatchObject({ report: null, questionnaire: null, statusChange: change });
-      expect(data.session).toEqual({ id: 7, recordedAt: "2026-10-24T03:00:00.000Z", consultation, reportId: 12 });
+      expect(data).toMatchObject({ statusChange: change });
+      expect(JSON.stringify(data)).not.toMatch(/isi ucapan|probabilities|Sedih/);
     }
-    expect(getQuestionnaireReportForPatient).not.toHaveBeenCalled();
 
     outboxFindByPk.mockResolvedValue({ ...row, statusChangeId: 10 });
     await expect(outboxReportData("3")).rejects.toMatchObject({ status: 404 });

@@ -2,7 +2,7 @@ import { DataTypes, Model, type CreationOptional, type InferAttributes, type Inf
 import { sequelize } from "../config/database.js";
 import { User } from "./user.js";
 
-export type ConsentType = "questionnaire" | "video" | "communication";
+export type ConsentType = "video" | "communication";
 export type ConsentStatus = "granted" | "withdrawn";
 
 export class Consent extends Model<InferAttributes<Consent>, InferCreationAttributes<Consent>> {
@@ -28,7 +28,7 @@ Consent.init(
       field: "user_id"
     },
     type: {
-      type: DataTypes.ENUM("questionnaire", "video", "communication"),
+      type: DataTypes.ENUM("video", "communication"),
       allowNull: false
     },
     policyVersion: {

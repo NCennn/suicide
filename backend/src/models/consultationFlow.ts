@@ -1,6 +1,6 @@
 import { DataTypes, Model, type CreationOptional, type InferAttributes, type InferCreationAttributes } from "sequelize";
 import { sequelize } from "../config/database.js";
-import { QuestionnaireReport } from "./questionnaireReport.js";
+import { VideoSession } from "./videoSession.js";
 import { User } from "./user.js";
 
 // "lecturer_then_psychologist" juga mencakup rujukan lanjutan ke psikolog dan psikiater (nama dipertahankan agar data lama tidak perlu dimigrasi).
@@ -9,14 +9,21 @@ export const consultationTracks = ["lecturer_only", "lecturer_then_psychologist"
 export type ConsultationTrack = (typeof consultationTracks)[number];
 export const consultationStatuses = ["with_lecturer", "with_psychologist", "with_external_psychologist", "with_psychiatrist", "completed"] as const;
 export type ConsultationStatus = (typeof consultationStatuses)[number];
-// Status depresi hasil tes (dari DASS-21), dapat diubah psikolog/psikiater; NULL = alur lama sebelum tes terpadu.
-export const depressionStatuses = ["tidak_depresi", "ringan", "sedang_berat"] as const;
+// Status risiko hasil tes (kelas model SVM video), dapat diubah psikolog/psikiater. Nama "depression" dipertahankan dari Kalbu.
+export const depressionStatuses = ["tidak_krisis", "krisis", "percobaan_bunuh_diri"] as const;
 export type DepressionStatus = (typeof depressionStatuses)[number];
+
+// Kunci = kelas model (screening_worker.py LABELS). Semua ke dosen dulu; krisis dan percobaan bunuh diri boleh lanjut ke psikolog
+// setelah rekomendasi dosen (keputusan pemilik proyek 2026-11-03).
+export const depressionClasses = {
+  tidak_krisis: { label: "Tidak krisis", track: "lecturer_only" },
+  krisis: { label: "Krisis", track: "lecturer_then_psychologist" },
+  percobaan_bunuh_diri: { label: "Percobaan bunuh diri", track: "lecturer_then_psychologist" }
+} as const satisfies Record<DepressionStatus, { label: string; track: ConsultationTrack }>;
 
 export class ConsultationFlow extends Model<InferAttributes<ConsultationFlow>, InferCreationAttributes<ConsultationFlow>> {
   declare id: CreationOptional<number>;
-  declare reportId: CreationOptional<number | null>;
-  declare videoSessionId: CreationOptional<number | null>;
+  declare videoSessionId: number;
   declare patientId: number;
   declare track: ConsultationTrack;
   declare status: CreationOptional<ConsultationStatus>;
@@ -36,9 +43,7 @@ export class ConsultationFlow extends Model<InferAttributes<ConsultationFlow>, I
 ConsultationFlow.init(
   {
     id: { type: DataTypes.INTEGER.UNSIGNED, autoIncrement: true, primaryKey: true },
-    // Tes terpadu mengisi keduanya; alur lama hanya salah satu (laporan DASS-21 atau rekaman video).
-    reportId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true, unique: true, field: "report_id" },
-    videoSessionId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true, unique: true, field: "video_session_id" },
+    videoSessionId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, unique: true, field: "video_session_id" },
     patientId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, field: "patient_id" },
     track: { type: DataTypes.ENUM(...consultationTracks), allowNull: false },
     status: { type: DataTypes.ENUM(...consultationStatuses), allowNull: false, defaultValue: "with_lecturer" },
@@ -57,5 +62,5 @@ ConsultationFlow.init(
   { sequelize, tableName: "consultation_flows", underscored: true }
 );
 
-ConsultationFlow.belongsTo(QuestionnaireReport, { foreignKey: "reportId" });
+ConsultationFlow.belongsTo(VideoSession, { foreignKey: "videoSessionId" });
 ConsultationFlow.belongsTo(User, { foreignKey: "patientId", as: "patient" });

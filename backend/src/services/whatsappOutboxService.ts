@@ -9,14 +9,13 @@ import {
   User,
   VideoSession,
   WhatsappOutbox,
+  depressionClasses,
   type ConsultationStatus,
   type ConsultationTrack,
   type DepressionStatus,
   type WhatsappOutboxKind
 } from "../models/index.js";
 import { consultationSteps, currentProfessional, currentStepIndex, whatsappMessage } from "./consultationFlowService.js";
-import { depressionClasses } from "./questionnaireInterpretation.js";
-import { getActiveQuestionnaire, getQuestionnaireReportForPatient } from "./questionnaireService.js";
 import { fullReportConsentPolicies, getVideoSessionForPatient } from "./videoService.js";
 
 export const maxDeliveryAttempts = 5;
@@ -198,21 +197,19 @@ export async function outboxReportPdf(id: string): Promise<Buffer> {
 }
 
 // Data laporan untuk dicetak worker dari halaman laporan aplikasi (/laporan/whatsapp); hanya untuk pesan setelah tes atau perubahan
-// status depresi yang belum terkirim. Daftar putih: hasil yang dilihat pasien, tanpa transkrip, ekspresi, hasil model video, dan media.
-// Pesan perubahan status membawa laporan peninjauan perubahan itu beserta catatan profesional (Docs/06 keputusan P–R), tanpa data DASS-21.
+// status risiko yang belum terkirim. Daftar putih: kelas hasil tes saja, tanpa probabilitas model, transkrip, ekspresi, dan media.
+// Pesan perubahan status membawa laporan peninjauan perubahan itu beserta catatan profesional (Docs/06 keputusan P–R).
 export async function outboxReportData(id: string) {
-  const row = await WhatsappOutbox.findByPk(id, { include: [{ model: ConsultationFlow, attributes: ["patientId", "reportId", "videoSessionId"] }] });
+  const row = await WhatsappOutbox.findByPk(id, { include: [{ model: ConsultationFlow, attributes: ["patientId", "videoSessionId"] }] });
   const flow = (row as (WhatsappOutbox & { ConsultationFlow?: ConsultationFlow }) | null)?.ConsultationFlow;
   const policy = flow ? await consentPolicy(flow) : "";
-  if (!row?.withReport || row.status !== "pending" || !flow?.reportId || !flow.videoSessionId || !fullReportConsentPolicies.includes(policy)) {
+  if (!row?.withReport || row.status !== "pending" || !flow?.videoSessionId || !fullReportConsentPolicies.includes(policy)) {
     throw new HttpError(404, "OUTBOX_REPORT_NOT_FOUND", "Outbox report not found");
   }
   const patientId = String(flow.patientId);
   const review = Boolean(row.statusChangeId);
-  const [session, report, questionnaire, user, profile] = await Promise.all([
+  const [session, user, profile] = await Promise.all([
     getVideoSessionForPatient(patientId, String(flow.videoSessionId)),
-    review ? null : getQuestionnaireReportForPatient(null, patientId, String(flow.reportId)),
-    review ? null : getActiveQuestionnaire(),
     User.findByPk(patientId, { attributes: ["fullName", "email"] }),
     PatientProfile.findOne({ where: { userId: patientId }, attributes: ["studentId", "university", "sex", "phone"] })
   ]);
@@ -223,11 +220,14 @@ export async function outboxReportData(id: string) {
       id: session.id,
       recordedAt: session.recordedAt,
       consultation: session.consultation,
-      reportId: session.reportId
+      // Hanya kelas hasil tes (status awal); probabilitas dan transkrip tidak ikut.
+      screeningReport: {
+        results: ((session.screeningReport as { results?: Array<{ model: string; prediction: string }> } | null)?.results ?? []).map(({ model, prediction }) => ({
+          model,
+          prediction
+        }))
+      }
     },
-    report,
-    // Untuk pita kategori skor (reportBands di frontend).
-    questionnaire: questionnaire && { scoringVersion: questionnaire.scoringVersion, scoringConfig: questionnaire.scoringConfig },
     patient: {
       fullName: user?.fullName ?? "",
       email: user?.email ?? "",

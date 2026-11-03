@@ -9,7 +9,6 @@ vi.mock("../src/controllers/careController.js", () => {
   const names = [
     "listMyPatientsController",
     "patientRecordController",
-    "patientReportController",
     "patientVideoReportController",
     "patientVideoMediaController",
     "createFollowUpController",
@@ -35,9 +34,9 @@ const app = express();
 app.use(careRoutes);
 app.use(errorHandler);
 
-const reads = ["/patients", "/patients/2", "/patients/2/reports/7", "/patients/2/videos/5", "/videos/5/media"];
+const reads = ["/patients", "/patients/2", "/patients/2/videos/5", "/videos/5/media"];
 const writes = [
-  ["post", "/reports/7/follow-ups"],
+  ["post", "/videos/5/follow-ups"],
   ["put", "/follow-ups/9"],
   ["post", "/consultations/3/recommend-psychologist"],
   ["post", "/consultations/3/recommend-external-psychologist"],

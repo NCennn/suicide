@@ -8,7 +8,7 @@ export type RegisterInput = {
   password: string;
   fullName: string;
   studentId?: string;
-  // Wajib saat daftar mandiri; akun dari Google melengkapinya di profil sebelum mengisi kuesioner.
+  // Wajib saat daftar mandiri; akun dari Google melengkapinya di profil sebelum mengikuti tes.
   parentWhatsapp?: string;
 };
 

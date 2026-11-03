@@ -1,11 +1,10 @@
 import { Op } from "sequelize";
 import { HttpError } from "../errors/httpError.js";
-import { Assignment, ConsultationFlow, FollowUpNote, PatientProfile, QuestionnaireReport, User, VideoSession } from "../models/index.js";
+import { Assignment, ConsultationFlow, FollowUpNote, PatientProfile, User, VideoSession } from "../models/index.js";
 import type { FollowUpInput } from "../validators/careValidators.js";
 import { writeAudit } from "./auditService.js";
 import { visiblePatientIds } from "./collaborationService.js";
 import { listDepressionStatusChanges } from "./consultationFlowService.js";
-import { getQuestionnaireReportForPatient, latestResultsByPatient, listQuestionnaireReportsForPatient } from "./questionnaireService.js";
 import { getVideoSessionForPatient, listVideoReportsForPatient, videoMediaFile } from "./videoService.js";
 
 type Professional = { id: string; role: string };
@@ -59,7 +58,7 @@ async function listPatientEntries(viewer: Professional): Promise<PatientEntry[]>
 function presentNote(note: FollowUpNote & { author?: User }) {
   return {
     id: note.id,
-    reportId: note.reportId,
+    videoSessionId: note.videoSessionId,
     status: note.status,
     note: note.note,
     createdAt: note.createdAt,
@@ -73,11 +72,15 @@ export async function listMyPatients(professional: Professional) {
   const patientIds = entries.map((entry) => entry.patientId);
   if (patientIds.length === 0) return [];
 
-  const [profiles, latestReports, flows, latestResults] = await Promise.all([
+  // Tes = rekaman yang sudah punya hasil skrining.
+  const [profiles, latestReports, flows] = await Promise.all([
     PatientProfile.findAll({ where: { userId: { [Op.in]: patientIds } }, attributes: ["userId", "studentId", "university"] }),
-    QuestionnaireReport.findAll({ where: { userId: { [Op.in]: patientIds } }, attributes: ["userId", "createdAt"], order: [["createdAt", "DESC"]] }),
-    ConsultationFlow.findAll({ where: { patientId: { [Op.in]: patientIds } }, attributes: ["patientId", "status", "depressionStatus"], order: [["createdAt", "DESC"]] }),
-    latestResultsByPatient(patientIds)
+    VideoSession.findAll({
+      where: { userId: { [Op.in]: patientIds }, status: "recorded", screeningReport: { [Op.ne]: null } },
+      attributes: ["userId", "recordedAt"],
+      order: [["recordedAt", "DESC"]]
+    }),
+    ConsultationFlow.findAll({ where: { patientId: { [Op.in]: patientIds } }, attributes: ["patientId", "status", "depressionStatus"], order: [["createdAt", "DESC"]] })
   ]);
 
   return entries.map((entry) => {
@@ -94,12 +97,11 @@ export async function listMyPatients(professional: Professional) {
         studentId: profile?.studentId ?? null,
         university: profile?.university ?? null
       },
-      lastReportAt: latest?.createdAt ?? null,
-      latestResults: latestResults.get(String(entry.patientId)) ?? null,
+      lastReportAt: latest?.recordedAt ?? null,
       reportCount: latestReports.filter((report) => String(report.userId) === String(entry.patientId)).length,
       // Status pasien mengikuti alur konsultasi tes terbaru, sama dengan halaman detail pasien.
       consultationStatus: flow?.status ?? null,
-      // Status depresi alur yang sama (awal dari DASS-21, dapat diperbarui psikolog/psikiater); null untuk alur lama.
+      // Status risiko alur yang sama (awal dari model video, dapat diperbarui psikolog/psikiater).
       depressionStatus: flow?.depressionStatus ?? null
     };
   });
@@ -107,10 +109,9 @@ export async function listMyPatients(professional: Professional) {
 
 export async function getPatientRecord(professional: Professional, patientId: string) {
   await requireReadAccess(professional, patientId);
-  const [patient, profile, reports, videos, notes, statusChanges] = await Promise.all([
+  const [patient, profile, videos, notes, statusChanges] = await Promise.all([
     User.findByPk(patientId, { attributes: ["id", "fullName", "email"] }),
     PatientProfile.findOne({ where: { userId: patientId } }),
-    listQuestionnaireReportsForPatient(patientId),
     listVideoReportsForPatient(patientId),
     FollowUpNote.findAll({
       where: { patientId },
@@ -132,17 +133,10 @@ export async function getPatientRecord(professional: Professional, patientId: st
       sex: profile?.sex ?? null,
       phone: profile?.phone ?? null
     },
-    reports,
     videos,
     followUps: notes.map((note) => presentNote(note as FollowUpNote & { author?: User })),
     statusChanges
   };
-}
-
-// Laporan lengkap (sama dengan yang dilihat pasien) hanya untuk profesional dengan penugasan aktif dan admin.
-export async function getPatientReport(professional: Professional, patientId: string, reportId: string) {
-  await requireReadAccess(professional, patientId);
-  return getQuestionnaireReportForPatient(professional.id, patientId, reportId);
 }
 
 export async function getPatientVideoReport(professional: Professional, patientId: string, sessionId: string) {
@@ -162,14 +156,15 @@ export async function getPatientVideoMedia(professional: Professional, sessionId
   return media;
 }
 
-export async function createFollowUp(professional: Professional, reportId: string, input: FollowUpInput) {
-  const report = await QuestionnaireReport.findByPk(reportId, { attributes: ["id", "userId"] });
-  if (!report) throw new HttpError(404, "REPORT_NOT_FOUND", "Questionnaire report not found");
-  await requireActiveAssignment(professional, String(report.userId));
+// Catatan menempel pada rekaman tes; rekaman pasien lain disamarkan sebagai 404 oleh requireActiveAssignment.
+export async function createFollowUp(professional: Professional, sessionId: string, input: FollowUpInput) {
+  const session = await VideoSession.findOne({ where: { id: sessionId, status: "recorded" }, attributes: ["id", "userId"] });
+  if (!session) throw new HttpError(404, "VIDEO_SESSION_NOT_FOUND", "Video session not found");
+  await requireActiveAssignment(professional, String(session.userId));
 
   const note = await FollowUpNote.create({
-    reportId: Number(report.id),
-    patientId: Number(report.userId),
+    videoSessionId: Number(session.id),
+    patientId: Number(session.userId),
     authorId: Number(professional.id),
     status: input.status,
     note: input.note

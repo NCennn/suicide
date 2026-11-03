@@ -7,7 +7,6 @@ import {
   createFollowUpController,
   listMyPatientsController,
   patientRecordController,
-  patientReportController,
   patientVideoReportController,
   patientVideoMediaController,
   recommendExternalPsychologistController,
@@ -22,12 +21,11 @@ export const careRoutes = Router();
 careRoutes.use(authenticate, authorize(["lecturer", "psychologist", "external_psychologist", "psychiatrist", "admin"]));
 careRoutes.get("/patients", asyncHandler(listMyPatientsController));
 careRoutes.get("/patients/:patientId", asyncHandler(patientRecordController));
-careRoutes.get("/patients/:patientId/reports/:reportId", asyncHandler(patientReportController));
 careRoutes.get("/patients/:patientId/videos/:sessionId", asyncHandler(patientVideoReportController));
 careRoutes.get("/videos/:sessionId/media", asyncHandler(patientVideoMediaController));
 // Admin hanya membaca: route setelah baris ini (catatan, rujukan, status) khusus profesional.
 careRoutes.use(authorize(["lecturer", "psychologist", "external_psychologist", "psychiatrist"]));
-careRoutes.post("/reports/:reportId/follow-ups", asyncHandler(createFollowUpController));
+careRoutes.post("/videos/:sessionId/follow-ups", asyncHandler(createFollowUpController));
 careRoutes.put("/follow-ups/:followUpId", asyncHandler(updateFollowUpController));
 careRoutes.post("/consultations/:flowId/recommend-psychologist", asyncHandler(recommendPsychologistController));
 careRoutes.post("/consultations/:flowId/recommend-external-psychologist", asyncHandler(recommendExternalPsychologistController));

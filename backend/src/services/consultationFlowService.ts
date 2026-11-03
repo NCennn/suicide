@@ -10,6 +10,7 @@ import {
   PatientProfile,
   User,
   WhatsappOutbox,
+  depressionClasses,
   sequelize,
   type ConsultationStatus,
   type ConsultationTrack,
@@ -20,7 +21,6 @@ import {
 import { writeAudit } from "./auditService.js";
 import { leaderScope } from "./campusLeaderService.js";
 import { autoAssignByRole } from "./collaborationService.js";
-import { depressionClasses, type DepressionPrediction } from "./questionnaireInterpretation.js";
 
 type Professional = { id: string; role: string };
 export type StepState = "done" | "current" | "upcoming" | "skipped";
@@ -157,20 +157,18 @@ async function enqueueWhatsapp(flow: ConsultationFlow, transaction: Transaction,
 
 async function notifyPatient(flow: ConsultationFlow, transaction: Transaction) {
   await Notification.create(
-    { userId: String(flow.patientId), type: "consultation.updated", payload: { flowId: flow.id, reportId: flow.reportId, videoSessionId: flow.videoSessionId, status: flow.status } },
+    { userId: String(flow.patientId), type: "consultation.updated", payload: { flowId: flow.id, videoSessionId: flow.videoSessionId, status: flow.status } },
     { transaction }
   );
 }
 
-// Dipanggil di dalam transaksi penyimpanan laporan tes terpadu (DASS-21 + rekaman video) agar setiap tes selalu punya alur.
-// Status awal ditetapkan sistem dari DASS-21; perubahan berikutnya oleh profesional lewat updateDepressionStatus.
-export async function createFlow(
-  source: { reportId: number; videoSessionId: number },
-  patientId: number,
-  prediction: Pick<DepressionPrediction, "status" | "track">,
-  transaction: Transaction
-) {
-  const flow = await ConsultationFlow.create({ ...source, patientId, track: prediction.track, depressionStatus: prediction.status }, { transaction });
+// Dipanggil di dalam transaksi penyimpanan hasil skrining video agar setiap tes selalu punya alur.
+// Status awal = kelas model video; perubahan berikutnya oleh profesional lewat updateDepressionStatus.
+export async function createFlow(videoSessionId: number, patientId: number, status: DepressionStatus, transaction: Transaction) {
+  const flow = await ConsultationFlow.create(
+    { videoSessionId, patientId, track: depressionClasses[status].track, depressionStatus: status },
+    { transaction }
+  );
   await enqueueWhatsapp(flow, transaction, true);
   await notifyPatient(flow, transaction);
   // Dosen tidak ditugaskan otomatis: setelah tes pasien memasukkan nomor HP dosen pendampingnya (assignLecturerByPhone).
@@ -185,13 +183,12 @@ export async function createFlow(
 }
 
 // Satu tes per periode konsultasi: tes baru ditolak selama alur tes sebelumnya belum ditutup profesional (completeConsultation).
-// Alur lama tanpa laporan DASS-21 tidak bisa ditutup (requireNoteReport), jadi tidak ikut menahan tes.
 export async function requireNoActiveConsultation(patientId: number | string, transaction?: Transaction) {
-  const active = await ConsultationFlow.count({ where: { patientId, status: { [Op.ne]: "completed" }, reportId: { [Op.ne]: null } }, transaction });
+  const active = await ConsultationFlow.count({ where: { patientId, status: { [Op.ne]: "completed" } }, transaction });
   if (active > 0) throw new HttpError(409, "CONSULTATION_IN_PROGRESS", "A new test is available after your current consultation is completed");
 }
 
-export async function listFlowsBySource(key: "reportId" | "videoSessionId", ids: Array<string | number>) {
+export async function listFlowsBySource(key: "videoSessionId", ids: Array<string | number>) {
   if (ids.length === 0) return new Map<string, ConsultationFlow>();
   const flows = await ConsultationFlow.findAll({ where: { [key]: { [Op.in]: ids.map(Number) } } });
   return new Map(flows.map((flow) => [String(flow[key]), flow]));
@@ -207,11 +204,6 @@ async function requireFlowForProfessional(professional: Professional, flowId: st
 
 type TransitionNote = { authorId: string; status: FollowUpStatus; text: string };
 
-// Catatan rujuk/selesai menempel pada laporan DASS-21 alur; alur lama tanpa laporan (hanya rekaman video) tidak bisa diberi catatan.
-function requireNoteReport(flow: ConsultationFlow) {
-  if (!flow.reportId) throw new HttpError(409, "CONSULTATION_NOTE_UNAVAILABLE", "This consultation has no questionnaire report to attach the note to");
-}
-
 // Update bersyarat pada tahap lama: dua aksi bersamaan tidak bisa sama-sama berhasil.
 // Setiap perubahan tahap dikirim ulang ke WhatsApp orang tua dan pimpinan kampus.
 // Catatan wajib rujuk/selesai disimpan di transaksi yang sama sebagai catatan pendampingan (hanya terlihat profesional).
@@ -224,7 +216,7 @@ async function transition(flow: ConsultationFlow, from: { status: ConsultationSt
     await notifyPatient(flow, transaction);
     return note
       ? FollowUpNote.create(
-          { reportId: Number(flow.reportId), patientId: flow.patientId, authorId: Number(note.authorId), status: note.status, note: note.text },
+          { videoSessionId: flow.videoSessionId, patientId: flow.patientId, authorId: Number(note.authorId), status: note.status, note: note.text },
           { transaction }
         )
       : null;
@@ -290,7 +282,6 @@ async function refer(professional: Professional, flowId: string, role: ReferralR
   if (professional.role !== referral.referrer) throw new HttpError(403, "FORBIDDEN", `Your role cannot recommend a ${role.replace("_", " ")}`);
   const flow = await requireFlowForProfessional(professional, flowId);
   if (flow.status !== referral.from) throw new HttpError(409, "CONSULTATION_STATUS_CHANGED", "Consultation status has already changed");
-  requireNoteReport(flow);
 
   await assignNextStage(flow.patientId, role, referral.reason);
   // Dosen juga boleh merujuk hasil normal/ringan (keputusan 2026-10-22); alur pindah ke jalur rujukan.
@@ -329,7 +320,6 @@ export async function completeConsultation(professional: Professional, flowId: s
   if (!from || flow.status !== from) {
     throw new HttpError(409, "CONSULTATION_STATUS_CHANGED", "This consultation is not at your stage");
   }
-  requireNoteReport(flow);
   await transition(
     flow,
     { status: from },
@@ -344,7 +334,7 @@ export async function completeConsultation(professional: Professional, flowId: s
 // dosen hanya memutuskan selesai/rujuk.
 const depressionStatusEditors = ["psychologist", "external_psychologist", "psychiatrist"];
 
-// Alasan wajib disimpan bersama perubahannya; laporan peninjauan perubahan itu (tanpa skor DASS-21, Docs/06 keputusan P) dikirim ke
+// Alasan wajib disimpan bersama perubahannya; laporan peninjauan perubahan itu (Docs/06 keputusan P) dikirim ke
 // orang tua dan pimpinan kampus. Update bersyarat pada status lama, seperti transition().
 export async function updateDepressionStatus(professional: Professional, flowId: string, status: DepressionStatus, note: string) {
   if (!depressionStatusEditors.includes(professional.role)) throw new HttpError(403, "FORBIDDEN", "Your role cannot change the depression status");
@@ -378,8 +368,8 @@ export async function updateDepressionStatus(professional: Professional, flowId:
 }
 
 // Perubahan status alur-alur ini, terbaru dulu; tiap perubahan punya laporan peninjauan sendiri (Riwayat tes, laporan tes, WhatsApp).
-export async function listStatusChanges(flows: Array<Pick<ConsultationFlow, "id" | "reportId">>) {
-  const reportIds = new Map(flows.map((flow) => [String(flow.id), flow.reportId ?? null]));
+export async function listStatusChanges(flows: Array<Pick<ConsultationFlow, "id" | "videoSessionId">>) {
+  const videoSessionIds = new Map(flows.map((flow) => [String(flow.id), flow.videoSessionId]));
   const changes = await DepressionStatusChange.findAll({
     where: { flowId: { [Op.in]: flows.map((flow) => flow.id) } },
     include: [{ model: User, as: "professional", attributes: ["fullName", "role"] }],
@@ -392,7 +382,7 @@ export async function listStatusChanges(flows: Array<Pick<ConsultationFlow, "id"
     const professional = (change as DepressionStatusChange & { professional?: User }).professional;
     return {
       id: change.id,
-      reportId: reportIds.get(String(change.flowId)) ?? null,
+      videoSessionId: videoSessionIds.get(String(change.flowId)) ?? null,
       from: change.fromStatus,
       to: change.toStatus,
       note: change.note,
@@ -404,5 +394,5 @@ export async function listStatusChanges(flows: Array<Pick<ConsultationFlow, "id"
 
 // Riwayat tes (profesional dan pasien): perubahan status depresi semua tes pasien.
 export async function listDepressionStatusChanges(patientId: string) {
-  return listStatusChanges(await ConsultationFlow.findAll({ where: { patientId }, attributes: ["id", "reportId"] }));
+  return listStatusChanges(await ConsultationFlow.findAll({ where: { patientId }, attributes: ["id", "videoSessionId"] }));
 }

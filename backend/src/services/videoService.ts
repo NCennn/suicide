@@ -9,9 +9,9 @@ import { createInterface } from "node:readline";
 import { Op } from "sequelize";
 import { HttpError } from "../errors/httpError.js";
 import { env } from "../config/env.js";
-import { Consent, ConsultationFlow, PatientProfile, VideoSession } from "../models/index.js";
+import { Consent, ConsultationFlow, PatientProfile, VideoSession, depressionStatuses, sequelize, type DepressionStatus } from "../models/index.js";
 import { writeAudit } from "./auditService.js";
-import { currentProfessional, listFlowsBySource, listStatusChanges, presentConsultation, requireNoActiveConsultation } from "./consultationFlowService.js";
+import { createFlow, currentProfessional, listFlowsBySource, listStatusChanges, presentConsultation, requireNoActiveConsultation } from "./consultationFlowService.js";
 import { uploadLimiter, writePrivateMedia } from "./mediaStorage.js";
 import type { RecordedVideoInput } from "../validators/videoValidators.js";
 
@@ -22,9 +22,10 @@ import type { RecordedVideoInput } from "../validators/videoValidators.js";
 // v0.6: setelah status diperbarui profesional, yang dikirim adalah laporan peninjauan berisi status baru dan alasan perubahan
 // (tanpa skor DASS-21, indikator video, rekaman, dan transkrip).
 // v0.7: admin juga dapat membaca semua data pasien, termasuk laporan, rekaman, dan transkrip (hanya baca; Docs/06 keputusan W).
-const videoConsentPolicy = "kalbu-video-consent-v0.7";
+// v0.8: tanpa DASS-21; hasil tes (kelas risiko) ditetapkan model dari rekaman video dan dikirim ke orang tua/pimpinan kampus.
+const videoConsentPolicy = "kalbu-video-consent-v0.8";
 // Consent yang mencakup laporan hasil tes lengkap ke orang tua/pimpinan; tambahkan versi berikutnya selama tetap mencakupnya.
-export const fullReportConsentPolicies = ["kalbu-video-consent-v0.5", "kalbu-video-consent-v0.6", "kalbu-video-consent-v0.7"];
+export const fullReportConsentPolicies = ["kalbu-video-consent-v0.5", "kalbu-video-consent-v0.6", "kalbu-video-consent-v0.7", "kalbu-video-consent-v0.8"];
 
 export async function grantVideoConsent(userId: string) {
   const consent = await Consent.create({
@@ -99,7 +100,7 @@ const advancing = new Set<string>();
 // Potongan rekaman (MediaRecorder timeslice) disambung selama merekam agar worker bisa mentranskripsi lebih dulu.
 // Video final tetap diunggah utuh lewat storeVideoMedia; berkas .partial hanya dibaca worker.
 export async function storeVideoChunk(userId: string, sessionId: string, mimeType: string, request: Readable, contentLength?: number) {
-  if (!env.screeningDatasetDir) {
+  if (!env.screeningDir) {
     throw new HttpError(404, "SCREENING_DISABLED", "Screening is disabled");
   }
   const session = await VideoSession.findOne({ where: { id: sessionId, userId, status: "recording" } });
@@ -137,24 +138,27 @@ export function listMyVideoSessions(userId: string) {
 }
 
 // large-v3-turbo ~2x lebih cepat di CPU; pada 4 video dataset prediksinya sama dengan large-v3 (transkrip latih).
-// Ganti ke "large-v3" bila butuh transkrip yang identik dengan pipeline Kaggle.
-const WHISPER_MODEL = "large-v3-turbo";
 
 type WorkerReply = { report?: object; error?: string };
 let worker: { child: ChildProcessWithoutNullStreams; pending: Map<number, (reply: WorkerReply) => void> } | null = null;
 let nextMessageId = 0;
 
-// Worker Python tetap hidup: Whisper + e5 dimuat sekali dan rekaman ditranskripsi per potongan selama merekam,
+// Worker Python tetap hidup: Whisper + SVM dimuat sekali dan rekaman ditranskripsi per potongan selama merekam,
 // sehingga setelah rekaman selesai hanya ujungnya yang tersisa (uji CPU: 11–23 detik, bukan ~2,3 menit untuk video 4 menit).
 // shortcut: satu worker berurutan untuk semua sesi, ganti ke antrean job bila dipakai lebih dari uji coba lokal.
 // Batas sama dengan predict.py lama: video panjang tanpa potongan (coba ulang) butuh transkripsi penuh di CPU.
 function askWorker(message: Record<string, unknown>, timeoutMs = 30 * 60 * 1000): Promise<WorkerReply> {
   if (!worker) {
-    const datasetDir = path.resolve(process.cwd(), env.screeningDatasetDir ?? "");
+    const dir = path.resolve(process.cwd(), env.screeningDir ?? "");
+    const models = path.resolve(process.cwd(), env.screeningModelDir ?? "");
     const child = spawn(
-      path.join(datasetDir, "scripts/.venv311/bin/python"),
-      ["scripts/screening_worker.py", "--model", "models/kalbu_binary.joblib", "--model", "models/kalbu_multiclass.joblib", "--whisper-model", WHISPER_MODEL],
-      { cwd: datasetDir }
+      path.join(dir, ".venv/bin/python"),
+      [
+        "screening_worker.py",
+        "--svm", path.join(models, "haf/multimodal_svm_model.pkl"),
+        "--onnx", path.join(models, "onnx/resnet50_visual_extractor.onnx")
+      ],
+      { cwd: dir }
     );
     const pending = new Map<number, (reply: WorkerReply) => void>();
     const current = { child, pending };
@@ -200,26 +204,37 @@ function askWorker(message: Record<string, unknown>, timeoutMs = 30 * 60 * 1000)
 type ScreeningResult = { model: string; prediction: string; probabilities?: Record<string, number> };
 
 // Laporan juga menyimpan transkrip Whisper (lebih andal daripada transkrip browser).
-// Hanya laporan model; status dan alur konsultasi tes terpadu ditetapkan dari DASS-21 saat kuesioner dikirim (keputusan 2026-10-22).
+// Kelas model = status awal alur konsultasi, disimpan dalam satu transaksi dengan laporannya.
 export async function runScreening(userId: string, sessionId: string) {
-  if (!env.screeningDatasetDir) {
+  if (!env.screeningDir) {
     throw new HttpError(404, "SCREENING_DISABLED", "Screening is disabled");
   }
-  const session = await VideoSession.findOne({ where: { id: sessionId, userId } });
+  const session = await VideoSession.findOne({ where: { id: sessionId, userId, status: "recorded" } });
   if (!session?.storageKey) {
     throw new HttpError(404, "VIDEO_SESSION_NOT_FOUND", "Video session not found");
+  }
+  // Coba ulang setelah respons hilang: tes sudah punya hasil dan alur, jangan diproses ulang.
+  if (session.screeningReport && (await ConsultationFlow.count({ where: { videoSessionId: session.id } })) > 0) {
+    return session.screeningReport;
   }
 
   const video = path.join(path.resolve(process.cwd(), env.mediaStoragePath), session.storageKey);
   // Tanpa potongan sebelumnya (mis. coba ulang) worker mentranskripsi video utuh: hasil sama, hanya lebih lama.
   const { report, error } = await askWorker({ session: session.id, path: video, final: true });
   await rm(partialMediaPath(userId, session.id), { force: true });
-  if (!report) {
-    console.error("screening failed", error?.slice(0, 500));
+  const status = (report as { results?: ScreeningResult[] } | undefined)?.results?.[0]?.prediction as DepressionStatus | undefined;
+  if (!report || !status || !depressionStatuses.includes(status)) {
+    console.error("screening failed", error?.slice(0, 500) ?? "unknown model class");
     throw new HttpError(502, "SCREENING_FAILED", "Screening model failed");
   }
 
-  await session.update({ screeningReport: report });
+  await sequelize.transaction(async (transaction) => {
+    await session.update({ screeningReport: report }, { transaction });
+    // Tes lain yang selesai lebih dulu (mis. di tab lain) sudah membuka alur konsultasi.
+    // shortcut: dua skrining yang tepat bersamaan bisa lolos keduanya, kunci baris pasien (FOR UPDATE) bila itu terjadi.
+    await requireNoActiveConsultation(userId, transaction);
+    await createFlow(Number(session.id), Number(userId), status, transaction);
+  });
   await writeAudit({ actorUserId: userId, action: "video.screening.run", targetType: "video_session", targetId: session.id });
   return report;
 }
@@ -252,9 +267,7 @@ export async function getVideoSessionForPatient(patientId: string, sessionId: st
     // Laporan lengkap juga menyebut profesional yang perlu dihubungi di tahap saat ini.
     consultation: flow ? { ...presentConsultation(flow), professional: await currentProfessional(flow.patientId, flow.status) } : null,
     // Perubahan status oleh profesional, terbaru dulu; laporan dibuka sebagai laporan peninjauan (Docs/06 keputusan P).
-    statusChanges: flow ? await listStatusChanges([flow]) : [],
-    // Laporan DASS-21 dari tes yang sama, ditautkan dari laporan video.
-    reportId: flow?.reportId ?? null
+    statusChanges: flow ? await listStatusChanges([flow]) : []
   };
 }
 
