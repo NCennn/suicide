@@ -17,7 +17,15 @@ FROM build AS api
 RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv ffmpeg libgomp1 \
   && rm -rf /var/lib/apt/lists/*
 COPY screening /app/screening
-RUN python3 -m venv /app/screening/.venv && /app/screening/.venv/bin/pip install --no-cache-dir -r /app/screening/requirements.txt
+
+RUN python3 -m venv /app/screening/.venv \
+    && /app/screening/.venv/bin/pip install --no-cache-dir \
+       torch==2.11.0 torchvision==0.26.0 \
+       --index-url https://download.pytorch.org/whl/cpu \
+    && /app/screening/.venv/bin/pip install --no-cache-dir \
+       -r /app/screening/requirements.txt \
+    && /app/screening/.venv/bin/python -c \
+       "import torch; assert torch.version.cuda is None, 'Expected CPU-only PyTorch'"
 # Cache model Whisper (diunduh sekali saat pertama dipakai) harus bisa ditulis user node.
 ENV HF_HOME=/hf-cache
 RUN mkdir -p /media /hf-cache && chown node:node /media /hf-cache

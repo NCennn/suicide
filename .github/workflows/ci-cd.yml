@@ -24,22 +24,49 @@ jobs:
       - run: npm run build
       - run: docker build --target api . && docker build --target web .
 
+  
   deploy:
     needs: check
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     concurrency: production
+
     steps:
       - name: Deploy ke VPS
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-          VPS_TARGET: ${{ secrets.VPS_USERNAME }}@${{ secrets.VPS_HOST }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USERNAME: ${{ secrets.VPS_USERNAME }}
           VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          VPS_PATH: ${{ secrets.VPS_PATH }}
+
         run: |
+          set -euo pipefail
+
+          : "${VPS_SSH_KEY:?Missing VPS_SSH_KEY}"
+          : "${VPS_KNOWN_HOSTS:?Missing VPS_KNOWN_HOSTS}"
+          : "${VPS_HOST:?Missing VPS_HOST}"
+          : "${VPS_USERNAME:?Missing VPS_USERNAME}"
+          : "${VPS_PATH:?Missing VPS_PATH}"
+
           mkdir -p ~/.ssh
-          echo "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
-          echo "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 700 ~/.ssh
+
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
           chmod 600 ~/.ssh/id_ed25519
-          ssh -p "$VPS_PORT" "$VPS_TARGET" \
-            'cd /var/www/bunuh-diri && git fetch origin main && git reset --hard origin/main && bash deploy.sh'
+          chmod 600 ~/.ssh/known_hosts
+
+          ssh -o StrictHostKeyChecking=yes \
+            -p "$VPS_PORT" \
+            "$VPS_USERNAME@$VPS_HOST" \
+            bash -s -- "$VPS_PATH" <<'REMOTE'
+          set -euo pipefail
+          cd "$1"
+          git fetch origin main
+          git reset --hard origin/main
+          bash deploy.sh
+          REMOTE
+
