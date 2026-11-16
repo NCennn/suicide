@@ -6,6 +6,4 @@ onnxruntime
 opencv-python-headless
 pillow
 faster-whisper==1.2.1
-torch==2.11.0
-torchvision==0.26.0
 open_clip_torch==3.3.0
