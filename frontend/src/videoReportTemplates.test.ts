@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { detectKeywords, reportTemplate, reportTemplates } from "./videoReportTemplates";
 
 describe("video report templates", () => {
-  it("covers exactly the SVM model classes", () => {
-    // Harus sama dengan LABELS di screening/screening_worker.py dan depressionStatuses di backend.
+  it("covers exactly the screening report classes", () => {
+    // Harus sama dengan LABELS di screening/multimodal_runtime.py dan depressionStatuses di backend.
     expect(Object.keys(reportTemplates)).toEqual(["tidak_krisis", "krisis", "percobaan_bunuh_diri"]);
   });
 

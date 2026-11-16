@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 import { RiBookOpenLine, RiHomeLine, RiInformationLine, RiArticleLine, RiLogoutBoxRLine, RiUser3Line } from "@remixicon/vue";
 import AppBottomNav from "./components/AppBottomNav.vue";
+import BrandLogo from "./components/BrandLogo.vue";
 import ChangePasswordDialog from "./components/ChangePasswordDialog.vue";
 import { useAuthStore } from "./stores/auth";
 
@@ -33,9 +34,8 @@ const navActive = "!text-primary-800 bg-primary-light";
   <div v-else-if="!fullscreen" class="flex min-h-screen flex-col print:pb-0 lg:pb-0" :class="{ 'pb-[calc(4rem+env(safe-area-inset-bottom))]': !report }">
     <header class="sticky top-0 z-30 border-b print:hidden border-neutral-100 bg-white/95 backdrop-blur" :class="{ 'max-lg:hidden': report }">
       <div class="mx-auto flex h-16 max-w-page items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <RouterLink to="/" class="flex items-center gap-2.5 rounded-control text-title-md text-neutral-950">
-          <span class="grid h-9 w-9 place-items-center rounded-control bg-primary text-title-md text-white" aria-hidden="true">K</span>
-          <span>Cemilan Kalbu</span>
+        <RouterLink to="/" class="inline-flex min-h-11 items-center rounded-control">
+          <BrandLogo />
         </RouterLink>
 
         <button v-if="auth.user" class="icon-btn lg:hidden" type="button" aria-label="Keluar" title="Keluar" @click="logout">
@@ -74,9 +74,12 @@ const navActive = "!text-primary-800 bg-primary-light";
       <RouterView v-if="!mustChangePassword" />
     </main>
 
-    <footer class="border-t border-neutral-100 bg-neutral-light print:hidden">
+    <footer class="border-t border-primary-200 bg-primary-light print:hidden">
       <div class="mx-auto flex max-w-page flex-col gap-4 px-4 py-8 text-body-md text-neutral-600 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
-        <p>&copy; 2026 Cemilan Kalbu. Skrining awal kesehatan mental mahasiswa, bukan pengganti diagnosis profesional.</p>
+        <div class="max-w-reading">
+          <BrandLogo class="mb-3" />
+          <p>&copy; 2026 Lenntera. Skrining awal kesehatan mental mahasiswa, bukan pengganti diagnosis profesional.</p>
+        </div>
         <nav aria-label="Tautan footer" class="flex gap-6">
           <RouterLink :to="{ path: '/', hash: '#tentang' }" class="hover:text-primary-800">Tentang</RouterLink>
           <RouterLink to="/edukasi" class="hover:text-primary-800">Edukasi mental</RouterLink>

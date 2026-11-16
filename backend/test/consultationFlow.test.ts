@@ -45,7 +45,7 @@ vi.mock("../src/models/index.js", async () => ({
 vi.mock("../src/services/auditService.js", () => ({ writeAudit }));
 vi.mock("../src/services/collaborationService.js", () => ({ autoAssignByRole }));
 vi.mock("../src/services/videoService.js", () => ({
-  fullReportConsentPolicies: ["kalbu-video-consent-v0.5", "kalbu-video-consent-v0.6"],
+  fullReportConsentPolicies: ["kalbu-video-consent-v0.5", "kalbu-video-consent-v0.6", "kalbu-video-consent-v0.7", "kalbu-video-consent-v0.8", "kalbu-video-consent-v0.9"],
   getVideoSessionForPatient
 }));
 
@@ -144,7 +144,7 @@ describe("consultation steps", () => {
   it("writes a formal parent message listing the student and stage without screening results for legacy flows", () => {
     const message = whatsappMessage("Budi", "lecturer_then_psychologist", "with_psychologist");
     expect(message).toBe(
-      "Yth. Bapak/Ibu, kami informasikan bahwa pendampingan mahasiswa di aplikasi Kalbu atas nama:\n\n" +
+      "Yth. Bapak/Ibu, kami informasikan bahwa pendampingan mahasiswa di aplikasi Lenntera atas nama:\n\n" +
         "Nama: ananda Budi\nTahap: Konsultasi psikolog internal\n\n" +
         "Pesan ini bersifat rahasia dan dikirim otomatis, mohon tidak dibalas."
     );
@@ -546,6 +546,7 @@ describe("full test report for parents and campus leaders", () => {
     transcript: "isi ucapan",
     screeningReport: { results: [{ model: "multimodal-svm", prediction: "krisis", probabilities: { krisis: 0.8 } }], transcript: "isi ucapan" },
     expressionSummary: { Sedih: 3 },
+    phq9: { version: "phq9-id-v1", answers: [0, 0, 0, 0, 0, 0, 0, 0, 1], totalScore: 1, submittedAt: "2026-11-16T12:00:00.000Z" },
     consultation,
     statusChanges: [change]
   };
@@ -563,7 +564,7 @@ describe("full test report for parents and campus leaders", () => {
     expect((await listPendingMessages(10))[0]).toMatchObject({ withReport: true, fullReport: false });
     await expect(outboxReportData("3")).rejects.toMatchObject({ status: 404 });
 
-    for (const consentPolicyVersion of ["kalbu-video-consent-v0.5", "kalbu-video-consent-v0.6"]) {
+    for (const consentPolicyVersion of ["kalbu-video-consent-v0.5", "kalbu-video-consent-v0.6", "kalbu-video-consent-v0.9"]) {
       videoFindByPk.mockResolvedValue({ consentPolicyVersion });
       expect((await listPendingMessages(10))[0]).toMatchObject({ withReport: true, fullReport: true });
     }
@@ -580,7 +581,7 @@ describe("full test report for parents and campus leaders", () => {
       consultation,
       screeningReport: { results: [{ model: "multimodal-svm", prediction: "krisis" }] }
     });
-    expect(JSON.stringify(data)).not.toMatch(/isi ucapan|probabilities|Sedih/);
+    expect(JSON.stringify(data)).not.toMatch(/isi ucapan|probabilities|Sedih|phq9|totalScore|answers/);
     expect(data.patient).toEqual({ fullName: "Budi", email: "budi@kampus.ac.id", studentId: "2201", university: "Universitas Kalbu", sex: "male", phone: null });
     expect(data.statusChange).toBeNull();
 

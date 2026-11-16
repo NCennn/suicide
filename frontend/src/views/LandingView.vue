@@ -45,56 +45,83 @@ onMounted(async () => {
 </script>
 
 <template>
-  <!-- Hero: ilustrasi berlatar hitam, teks di ruang kosong sebelah kiri. -->
-  <section class="relative isolate flex flex-col overflow-hidden bg-black text-white lg:min-h-[640px] lg:justify-center" aria-labelledby="hero-title">
-    <img
-      src="/kalbu-hero.png"
-      alt="Dua mahasiswa memegang simbol hati bersama sebagai tanda saling mendukung"
-      class="order-last h-80 w-full object-cover object-[82%_center] sm:h-[420px] lg:absolute lg:right-0 lg:top-0 lg:-z-10 lg:h-full lg:w-auto lg:max-w-none lg:object-contain"
-    />
-    <div class="mx-auto w-full max-w-page px-4 pb-4 pt-14 sm:px-6 lg:px-8 lg:py-24">
+  <section class="relative isolate overflow-hidden border-b border-primary-200 bg-primary-light" aria-labelledby="hero-title">
+    <picture class="pointer-events-none absolute inset-0 -z-20" aria-hidden="true">
+      <source media="(min-width: 1024px)" srcset="/LennTera_Akrilik_2560x1440_300dpi.png" />
+      <source media="(min-width: 768px)" srcset="/LennTera_Akrilik_768x908_300dpi.png" />
+      <img
+        src="/LennTera_Akrilik_425x908_300dpi.png"
+        alt=""
+        width="425"
+        height="908"
+        fetchpriority="high"
+        class="h-full w-full object-cover"
+      />
+    </picture>
+    <div class="pointer-events-none absolute inset-0 -z-10 bg-primary-light/90 lg:bg-gradient-to-r lg:from-primary-light/95 lg:via-primary-light/85 lg:to-primary-light/30 lg:bg-transparent" aria-hidden="true" />
+    <div class="mx-auto grid w-full max-w-page items-center gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-2 lg:gap-16 lg:px-8 lg:py-24">
       <div class="max-w-xl">
-        <h1 id="hero-title" class="text-display-sm sm:text-display-md lg:text-display-lg">Cemilan Kalbu</h1>
-        <p class="mt-4 max-w-md text-title-lg text-neutral-200">Kembangkan awareness, luruskan batin, dan ubah diri.</p>
-        <p class="mt-4 max-w-md text-body-lg text-neutral-300">
+        <span class="badge bg-secondary px-3 py-1 text-primary-dark">Ruang untuk memahami dirimu</span>
+        <h1 id="hero-title" class="mt-5 text-display-sm text-primary-950 sm:text-display-md">Kenali kondisimu,<br />temukan langkahmu.</h1>
+        <p class="mt-5 max-w-md text-body-lg text-neutral-700">
+          Bersama Lenntera, ambil langkah kecil untuk merawat dirimu.
           Ruang skrining awal kesehatan mental untuk mahasiswa, lengkap dengan edukasi dan pendampingan dari profesional kampus.
         </p>
         <div class="mt-8 flex flex-wrap gap-3">
           <RouterLink class="btn-primary" :to="startTarget">{{ startLabel }}</RouterLink>
-          <RouterLink class="btn border border-neutral-700 text-white hover:border-neutral-500 hover:bg-white/10 active:bg-white/15" to="/edukasi">
+          <RouterLink class="btn-outline" to="/edukasi">
             <RiBookOpenLine aria-hidden="true" />Baca edukasi
           </RouterLink>
         </div>
-        <p class="mt-8 flex max-w-md items-start gap-2 text-body-md text-neutral-300">
+        <p class="mt-6 flex max-w-md items-start gap-2 text-body-md text-neutral-600">
           <RiInformationLine class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           Hasil skrining membantu kamu memahami kondisi saat ini, bukan menetapkan diagnosis.
         </p>
+      </div>
+      <div class="relative mx-auto w-full max-w-md">
+        <div class="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-tertiary/30" aria-hidden="true" />
+        <div class="absolute -bottom-6 -left-6 h-36 w-36 rounded-full bg-primary-200" aria-hidden="true" />
+        <div class="card relative p-6 shadow-sm sm:p-8">
+          <span class="grid h-14 w-14 place-items-center rounded-surface bg-secondary text-primary-dark" aria-hidden="true">
+            <RiLightbulbLine class="h-7 w-7" />
+          </span>
+          <h2 class="mt-6 text-headline-md text-primary-950">Kamu bisa mulai<br />dari langkah kecil.</h2>
+          <p class="mt-3 text-body-md text-neutral-600">Pahami kondisi saat ini dan bicarakan langkah berikutnya dengan pendampingmu.</p>
+          <ol class="mt-6 space-y-4">
+            <li v-for="(step, index) in ['Jawab pertanyaan lewat rekaman', 'Lihat laporan skrining awal', 'Bicara dengan pendamping kampus']" :key="step" class="flex items-center gap-3 text-body-md text-neutral-800">
+              <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary-light text-label-md text-primary-dark">{{ index + 1 }}</span>
+              {{ step }}
+            </li>
+          </ol>
+        </div>
       </div>
     </div>
   </section>
 
   <section id="tentang" class="mx-auto grid max-w-page gap-10 px-4 py-16 sm:px-6 md:py-24 lg:grid-cols-[5fr_7fr] lg:items-center lg:px-8" aria-labelledby="about-title">
     <div>
-      <h2 id="about-title" class="text-headline-md md:text-headline-lg">Apa itu Cemilan Kalbu?</h2>
+      <h2 id="about-title" class="text-headline-md md:text-headline-lg">Apa itu Lenntera?</h2>
       <p class="mt-4 max-w-reading text-body-lg text-neutral-600">
-        Cemilan Kalbu menyediakan skrining awal, edukasi, dan tindak lanjut dengan batasan yang jelas. Hasilnya membantu memahami kondisi, bukan menetapkan diagnosis.
+        Lenntera menyediakan skrining awal, edukasi, dan tindak lanjut dengan batasan yang jelas. Hasilnya membantu memahami kondisi, bukan menetapkan diagnosis.
       </p>
     </div>
     <div class="flex aspect-video flex-col items-center justify-center gap-3 rounded-surface border border-neutral-100 bg-neutral-light text-center" role="img" aria-label="Video pengenalan belum tersedia">
-      <span class="grid h-14 w-14 place-items-center rounded-full bg-white text-primary">
+      <span class="grid h-14 w-14 place-items-center rounded-full bg-white text-primary-dark">
         <RiPlayLargeFill class="h-6 w-6" aria-hidden="true" />
       </span>
       <p class="px-6 text-body-md text-neutral-600">Video pengenalan akan tersedia di sini.</p>
     </div>
   </section>
 
-  <section class="border-y border-neutral-100 bg-neutral-light" aria-labelledby="services-title">
+  <section class="border-y border-primary-200 bg-primary-light" aria-labelledby="services-title">
     <div class="mx-auto max-w-page px-4 py-16 sm:px-6 md:py-20 lg:px-8">
       <h2 id="services-title" class="text-headline-md md:text-headline-lg">Cara kami membantu</h2>
-      <p class="mt-2 max-w-reading text-body-lg text-neutral-600">Tiga hal yang bisa kamu lakukan di Cemilan Kalbu.</p>
+      <p class="mt-2 max-w-reading text-body-lg text-neutral-600">Tiga hal yang bisa kamu lakukan di Lenntera.</p>
       <ul class="mt-10 grid gap-x-10 gap-y-8 md:grid-cols-3">
-        <li v-for="service in services" :key="service.title" class="border-t-2 border-primary-200 pt-6">
-          <component :is="service.icon" class="h-6 w-6 text-primary" aria-hidden="true" />
+        <li v-for="service in services" :key="service.title" class="card p-6">
+          <span class="grid h-11 w-11 place-items-center rounded-control bg-secondary text-primary-dark">
+            <component :is="service.icon" class="h-6 w-6" aria-hidden="true" />
+          </span>
           <h3 class="mt-4 text-title-lg text-neutral-950">{{ service.title }}</h3>
           <p class="mt-2 text-body-lg text-neutral-600">{{ service.body }}</p>
         </li>

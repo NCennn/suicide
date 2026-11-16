@@ -43,13 +43,13 @@ watch(
 
       <template v-if="article">
         <header class="mt-8">
-          <h1 class="bg-gradient-to-r from-primary to-secondary bg-clip-text text-headline-lg text-transparent md:text-display-sm">
+          <h1 class="text-headline-lg text-primary-dark md:text-display-sm">
             {{ article.title }}
           </h1>
           <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
             <span v-if="article.sourceName" class="flex items-center gap-2 text-label-lg text-neutral-600">
               <span class="flex h-9 w-9 items-center justify-center rounded-full bg-neutral-light">
-                <RiQuillPenLine class="h-5 w-5 text-primary" aria-hidden="true" />
+                <RiQuillPenLine class="h-5 w-5 text-primary-dark" aria-hidden="true" />
               </span>
               Sumber: <span class="text-primary-800">{{ article.sourceName }}</span>
             </span>

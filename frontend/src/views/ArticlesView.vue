@@ -28,7 +28,7 @@ onMounted(async () => {
   <div>
     <section class="page" aria-labelledby="articles-title">
       <div class="text-center">
-        <h1 id="articles-title" class="bg-gradient-to-r from-primary to-secondary bg-clip-text text-headline-lg text-transparent md:text-display-sm">
+        <h1 id="articles-title" class="text-headline-lg text-primary-dark md:text-display-sm">
           Artikel Kesehatan Mental
         </h1>
         <p class="mx-auto mt-3 max-w-reading text-title-lg font-normal text-neutral-600">Temukan wawasan dan tips untuk meningkatkan kesejahteraan mentalmu</p>

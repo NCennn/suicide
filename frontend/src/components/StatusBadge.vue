@@ -5,7 +5,7 @@ type Tone = "primary" | "info" | "success" | "warning" | "danger";
 defineProps<{ tone: Tone }>();
 
 const styles: Record<Tone, { box: string; dot: string }> = {
-  primary: { box: "border-primary-200 bg-primary-100", dot: "bg-primary" },
+  primary: { box: "border-primary-200 bg-primary-100", dot: "bg-primary-dark" },
   info: { box: "border-info/30 bg-infoLight", dot: "bg-info" },
   success: { box: "border-success/40 bg-successLight", dot: "bg-success" },
   warning: { box: "border-warning/60 bg-warningLight", dot: "bg-warning" },

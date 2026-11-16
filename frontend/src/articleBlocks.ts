@@ -146,7 +146,7 @@ export const ARTICLE_BLOCKS: { key: string; label: string; description: string; 
   { key: "list", label: "Daftar poin", description: "Daftar berbutir", block: { type: "text", text: "- " } },
   { key: "box", label: "Kotak berikon", description: "Kotak abu-abu dengan judul", block: { type: "box", icon: "dot" } },
   { key: "step", label: "Langkah berikon", description: "Ikon bulat dengan judul", block: { type: "step", icon: "heart" } },
-  { key: "card", label: "Kartu", description: "Kartu berjudul ungu", block: { type: "card", tone: "primary" } },
+  { key: "card", label: "Kartu", description: "Kartu berjudul sage", block: { type: "card", tone: "primary" } },
   { key: "card-info", label: "Kartu info", description: "Kartu berjudul biru", block: { type: "card", tone: "info" } },
   { key: "video", label: "Video YouTube", description: "Sematkan video YouTube", block: { type: "video" } },
   { key: "closing", label: "Penutup", description: "Kotak penutup di tengah", block: { type: "closing" } }

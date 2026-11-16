@@ -1,12 +1,18 @@
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "../src/errors/httpError.js";
+import { writeAudit } from "../src/services/auditService.js";
 
 const findOne = vi.fn();
 const sent: Record<string, unknown>[] = [];
 let workerMode: "ok" | "garbage" | "crash" = "ok";
-const workerReport = { results: [{ model: "multimodal-svm", prediction: "krisis", probabilities: { krisis: 0.8 } }] };
+const workerReport = {
+  modelId: "a".repeat(64),
+  results: [{ model: "multimodal-riset (rata_visual_teks)", prediction: "krisis",
+    probabilities: { tidak_krisis: 0.1, krisis: 0.8, percobaan_bunuh_diri: 0.1 } }]
+};
+const workerFeatures = { modelId: workerReport.modelId, inputs: { teks: [1], visual_mean: [2], teks_available: true, visual_mean_available: true } };
 // Worker palsu: membalas tiap pesan baris-JSON seperti screening/screening_worker.py.
 const spawn = vi.fn((..._args: unknown[]) => {
   const child = Object.assign(new EventEmitter(), {
@@ -24,7 +30,7 @@ const spawn = vi.fn((..._args: unknown[]) => {
       return;
     }
     if (workerMode === "garbage") child.stdout.write("bukan json\n");
-    child.stdout.write(`${JSON.stringify({ id: message.id, ...(message.final ? { report: workerReport } : { ok: true }) })}\n`);
+    child.stdout.write(`${JSON.stringify({ id: message.id, ...(message.final ? { report: workerReport } : message.prepare ? { features: workerFeatures } : { ok: true }) })}\n`);
   });
   return child;
 });
@@ -35,12 +41,13 @@ vi.mock("node:child_process", () => ({ spawn }));
 const consentFindOne = vi.fn();
 const profileFindOne = vi.fn();
 const videoCreate = vi.fn();
+const videoUpdate = vi.fn();
 const flowCount = vi.fn().mockResolvedValue(0);
 vi.mock("../src/models/index.js", () => ({
   Consent: { findOne: consentFindOne },
   ConsultationFlow: { findOne: vi.fn(), count: flowCount },
   PatientProfile: { findOne: profileFindOne },
-  VideoSession: { findOne, create: videoCreate },
+  VideoSession: { findOne, create: videoCreate, update: videoUpdate },
   depressionStatuses: ["tidak_krisis", "krisis", "percobaan_bunuh_diri"],
   sequelize: { transaction: (callback: (transaction: string) => unknown) => callback("tx") }
 }));
@@ -49,7 +56,7 @@ const requireNoActiveConsultation = vi.fn();
 const createFlow = vi.fn();
 vi.mock("../src/services/consultationFlowService.js", () => ({ createFlow, listFlowsBySource: vi.fn(), presentConsultation: vi.fn(), requireNoActiveConsultation }));
 
-const { getMyVideoMediaPath, getMyVideoSession, runScreening, startVideoSession, storeVideoChunk } = await import("../src/services/videoService.js");
+const { getMyVideoMediaPath, getMyVideoSession, prepareScreening, runScreening, startVideoSession, storeVideoChunk, submitVideoPhq9 } = await import("../src/services/videoService.js");
 
 const recorded = (id: number, extra: Record<string, unknown> = {}) => ({ id, storageKey: `u/${id}.video`, screeningReport: null, update: vi.fn(), ...extra });
 
@@ -74,7 +81,7 @@ describe("video screening = test result", () => {
     findOne.mockResolvedValue(session);
     await expect(runScreening("5", "3")).resolves.toEqual(workerReport);
     expect(spawn.mock.calls[0][0]).toBe("/screening/.venv/bin/python");
-    expect(spawn.mock.calls[0][1]).toEqual(["screening_worker.py", "--svm", "/model/haf/multimodal_svm_model.pkl", "--onnx", "/model/onnx/resnet50_visual_extractor.onnx"]);
+    expect(spawn.mock.calls[0][1]).toEqual(["screening_worker.py", "--model-dir", "/model"]);
     expect(sent.at(-1)).toMatchObject({ session: 3, path: "/media/u/3.video", final: true });
     expect(session.update).toHaveBeenCalledWith({ screeningReport: workerReport }, { transaction: "tx" });
     expect(requireNoActiveConsultation).toHaveBeenCalledWith("5", "tx");
@@ -142,13 +149,138 @@ describe("video screening = test result", () => {
   });
 });
 
+describe("browser screening verification", () => {
+  it("does not disclose features of another patient's session", async () => {
+    env.screeningDir = "/screening";
+    findOne.mockResolvedValue(null);
+    const calls = sent.length;
+    await expect(prepareScreening("patient-b", "30")).rejects.toMatchObject({ status: 404 });
+    expect(findOne).toHaveBeenLastCalledWith({ where: { id: "30", userId: "patient-b", status: "recorded" } });
+    expect(sent).toHaveLength(calls);
+  });
+
+  it("prepares features without saving a report or opening a flow", async () => {
+    createFlow.mockClear();
+    const session = recorded(31);
+    findOne.mockResolvedValue(session);
+    await expect(prepareScreening("5", "31")).resolves.toEqual({ features: workerFeatures });
+    expect(sent.at(-1)).toMatchObject({ session: 31, prepare: true });
+    expect(session.update).not.toHaveBeenCalled();
+    expect(createFlow).not.toHaveBeenCalled();
+  });
+
+  it("uses the saved result on a prepare retry", async () => {
+    findOne.mockResolvedValue(recorded(32, { screeningReport: workerReport }));
+    flowCount.mockResolvedValueOnce(1);
+    const calls = sent.length;
+    await expect(prepareScreening("5", "32")).resolves.toEqual({ screening: workerReport });
+    expect(sent).toHaveLength(calls);
+  });
+
+  it("saves the server result after checking float32 browser probabilities", async () => {
+    const session = recorded(33);
+    findOne.mockResolvedValue(session);
+    await expect(runScreening("5", "33", { modelId: workerReport.modelId, probabilities: [0.10000001, 0.8, 0.09999999] })).resolves.toEqual(workerReport);
+    expect(session.update).toHaveBeenCalledWith({ screeningReport: workerReport }, { transaction: "tx" });
+  });
+
+  it("rejects altered probabilities or a stale model before saving or opening a flow", async () => {
+    for (const result of [
+      { modelId: workerReport.modelId, probabilities: [0.9, 0.05, 0.05] },
+      { modelId: "b".repeat(64), probabilities: [0.1, 0.8, 0.1] }
+    ]) {
+      createFlow.mockClear();
+      const session = recorded(34);
+      findOne.mockResolvedValue(session);
+      await expect(runScreening("5", "34", result)).rejects.toMatchObject({ status: 409, code: "SCREENING_RESULT_MISMATCH" });
+      expect(session.update).not.toHaveBeenCalled();
+      expect(createFlow).not.toHaveBeenCalled();
+    }
+  });
+});
+
+describe("PHQ-9 after recording", () => {
+  const input = { version: "phq9-id-v1", answers: [0, 1, 2, 3, 0, 1, 2, 3, 1] };
+  const saved = { ...input, totalScore: 13, submittedAt: "2026-11-16T12:00:00.000Z" };
+  const currentSession = (extra: Record<string, unknown> = {}) => recorded(40, { consentPolicyVersion: "kalbu-video-consent-v0.9", phq9: null, ...extra });
+
+  beforeEach(() => {
+    env.screeningDir = "/screening";
+    videoUpdate.mockReset().mockResolvedValue([1]);
+    vi.mocked(writeAudit).mockClear();
+    createFlow.mockClear();
+  });
+
+  it("only accepts the patient's own recorded video with media and current consent", async () => {
+    findOne.mockResolvedValue(null);
+    await expect(submitVideoPhq9("other-patient", "40", input)).rejects.toMatchObject({ status: 404 });
+    expect(findOne).toHaveBeenLastCalledWith({ where: { id: "40", userId: "other-patient", status: "recorded" } });
+    findOne.mockResolvedValue(currentSession({ storageKey: null }));
+    await expect(submitVideoPhq9("5", "40", input)).rejects.toMatchObject({ code: "VIDEO_REQUIRED" });
+    findOne.mockResolvedValue(currentSession({ consentPolicyVersion: "kalbu-video-consent-v0.8" }));
+    await expect(submitVideoPhq9("5", "40", input)).rejects.toMatchObject({ code: "PHQ9_CONSENT_REQUIRED" });
+    expect(videoUpdate).not.toHaveBeenCalled();
+  });
+
+  it("calculates and stores the score on the server without opening a consultation or logging answers", async () => {
+    findOne.mockResolvedValue(currentSession());
+    const result = await submitVideoPhq9("5", "40", input);
+    expect(result).toMatchObject({ ...input, totalScore: 13, submittedAt: expect.any(String) });
+    expect(videoUpdate).toHaveBeenCalledWith({ phq9: result }, expect.objectContaining({ where: expect.objectContaining({ id: 40, userId: "5", status: "recorded" }) }));
+    expect(writeAudit).toHaveBeenCalledWith({ actorUserId: "5", action: "video.phq9.submitted", targetType: "video_session", targetId: 40 });
+    expect(createFlow).not.toHaveBeenCalled();
+  });
+
+  it("preserves the first submission and safely handles retries and concurrent identical submissions", async () => {
+    findOne.mockResolvedValue(currentSession({ phq9: saved }));
+    await expect(submitVideoPhq9("5", "40", input)).resolves.toEqual(saved);
+    expect(videoUpdate).not.toHaveBeenCalled();
+    expect(writeAudit).not.toHaveBeenCalled();
+    await expect(submitVideoPhq9("5", "40", { ...input, answers: Array(9).fill(0) })).rejects.toMatchObject({ code: "PHQ9_ALREADY_SUBMITTED" });
+    expect(videoUpdate).not.toHaveBeenCalled();
+
+    findOne.mockResolvedValueOnce(currentSession()).mockResolvedValueOnce(currentSession({ phq9: saved }));
+    videoUpdate.mockResolvedValueOnce([0]);
+    await expect(submitVideoPhq9("5", "40", input)).resolves.toEqual(saved);
+    expect(writeAudit).not.toHaveBeenCalled();
+  });
+
+  it("refuses a concurrent different submission and never overwrites a completed report", async () => {
+    findOne.mockResolvedValueOnce(currentSession()).mockResolvedValueOnce(currentSession({ phq9: { ...saved, answers: Array(9).fill(0) } }));
+    videoUpdate.mockResolvedValueOnce([0]);
+    await expect(submitVideoPhq9("5", "40", input)).rejects.toMatchObject({ code: "PHQ9_ALREADY_SUBMITTED" });
+    videoUpdate.mockClear();
+    findOne.mockResolvedValue(currentSession({ screeningReport: workerReport }));
+    await expect(submitVideoPhq9("5", "40", input)).rejects.toMatchObject({ code: "PHQ9_ALREADY_SUBMITTED" });
+    expect(videoUpdate).not.toHaveBeenCalled();
+  });
+
+  it("blocks both browser preparation and server-only analysis until PHQ-9 is saved for new sessions", async () => {
+    findOne.mockResolvedValue(currentSession());
+    const calls = sent.length;
+    await expect(prepareScreening("5", "40")).rejects.toMatchObject({ code: "PHQ9_REQUIRED" });
+    await expect(runScreening("5", "40")).rejects.toMatchObject({ code: "PHQ9_REQUIRED" });
+    expect(sent).toHaveLength(calls);
+    expect(createFlow).not.toHaveBeenCalled();
+  });
+
+  it("keeps the model classification separate from PHQ-9 and exposes saved answers through the owned report", async () => {
+    const phq9 = { ...saved, answers: Array(9).fill(0), totalScore: 0 };
+    const session = currentSession({ phq9 });
+    findOne.mockResolvedValue(session);
+    await expect(runScreening("5", "40")).resolves.toEqual(workerReport);
+    expect(createFlow).toHaveBeenCalledWith(40, 5, "krisis", "tx");
+    await expect(getMyVideoSession("5", "40")).resolves.toMatchObject({ phq9 });
+  });
+});
+
 describe("integrated test start (video = stage 1)", () => {
   it("requires the current consent, the parent number, and faculty/study program before recording", async () => {
     consentFindOne.mockResolvedValue(null);
     await expect(startVideoSession("patient-a")).rejects.toMatchObject({ status: 403, code: "CONSENT_REQUIRED" });
-    expect(consentFindOne).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ policyVersion: "kalbu-video-consent-v0.8" }) }));
+    expect(consentFindOne).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ policyVersion: "kalbu-video-consent-v0.9" }) }));
 
-    consentFindOne.mockResolvedValue({ policyVersion: "kalbu-video-consent-v0.8" });
+    consentFindOne.mockResolvedValue({ policyVersion: "kalbu-video-consent-v0.9" });
     profileFindOne.mockResolvedValue({ parentWhatsapp: null, faculty: "Teknik", studyProgram: "Informatika" });
     await expect(startVideoSession("patient-a")).rejects.toMatchObject({ status: 409, code: "PARENT_WHATSAPP_REQUIRED" });
     profileFindOne.mockResolvedValue({ parentWhatsapp: "6281200000000", faculty: "Teknik", studyProgram: null });

@@ -180,6 +180,13 @@ export type VideoScreening = {
 
 export type ExpressionSummary = Partial<Record<"Senang" | "Sedih" | "Marah" | "Netral" | "Tidak terdeteksi", number>>;
 
+export type ScreeningFeatures = {
+  modelId: string;
+  inputs: { teks: number[]; visual_mean: number[]; teks_available: boolean; visual_mean_available: boolean };
+};
+export type BrowserScreeningResult = { modelId: string; probabilities: number[] };
+export type Phq9Result = { version: string; answers: number[]; totalScore: number; submittedAt: string };
+
 export type VideoSessionDetail = {
   id: string;
   mimeType: string | null;
@@ -190,6 +197,7 @@ export type VideoSessionDetail = {
   questionTimeline: { index: number; shownAtMs: number }[] | null;
   expressionSummary: ExpressionSummary | null;
   screeningReport: VideoScreening | null;
+  phq9?: Phq9Result | null;
   recordedAt: string | null;
   hasMedia: boolean;
   consultation: Consultation | null;

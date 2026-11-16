@@ -23,7 +23,7 @@ async function submit() {
 
 <template>
   <section class="mx-auto w-full max-w-md px-4 py-12 sm:py-16" aria-labelledby="login-title">
-    <h1 id="login-title" class="page-title">Masuk ke Cemilan Kalbu</h1>
+    <h1 id="login-title" class="page-title">Masuk ke Lenntera</h1>
     <p class="page-lead">Gunakan email dan password akunmu.</p>
     <form class="card mt-8 space-y-5 p-6 sm:p-8" @submit.prevent="submit">
       <AppAlert v-if="route.query.expired && !auth.error" tone="warning">Sesi berakhir. Silakan masuk lagi.</AppAlert>

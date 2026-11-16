@@ -36,10 +36,10 @@ async function consentPolicy(flow: ConsultationFlow) {
   return session?.consentPolicyVersion ?? "";
 }
 
-// Pesan ke profesional tanpa nama pasien dan isi chat (WhatsApp di luar aplikasi); cukup ajakan membuka Kalbu.
+// Pesan ke profesional tanpa nama pasien dan isi chat (WhatsApp di luar aplikasi); cukup ajakan membuka Lenntera.
 export function professionalMessage(kind: WhatsappOutboxKind) {
   const news = kind === "new_patient" ? "Anda mendapat pasien baru untuk didampingi" : "ada pesan chat yang belum Anda baca lebih dari 1 jam";
-  return `Yth. Bapak/Ibu, ${news} di aplikasi Kalbu. Silakan masuk ke aplikasi untuk melihatnya. Pesan ini dikirim otomatis, mohon tidak dibalas.`;
+  return `Yth. Bapak/Ibu, ${news} di aplikasi Lenntera. Silakan masuk ke aplikasi untuk melihatnya. Pesan ini dikirim otomatis, mohon tidak dibalas.`;
 }
 
 const unreadReminderMs = 60 * 60 * 1000;
@@ -168,21 +168,19 @@ export async function outboxReportPdf(id: string): Promise<Buffer> {
   const rows = reportSummary(flow.patient?.fullName ?? "mahasiswa", flow.track, row.flowStatus, row.depressionStatus ?? null, flow.createdAt, professional);
 
   // shortcut: font standar Helvetica (WinAnsi) - huruf di luar Latin-1 pada nama tampil salah; sematkan font TTF bila perlu.
-  const doc = new PDFDocument({ size: "A4", margin: 56, info: { Title: "Laporan Hasil Tes Kalbu" } });
+  const doc = new PDFDocument({ size: "A4", margin: 56, info: { Title: "Laporan Hasil Tes Lenntera" } });
   const chunks: Buffer[] = [];
   doc.on("data", (chunk: Buffer) => chunks.push(chunk));
   const done = new Promise<Buffer>((resolve, reject) => {
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
   });
-  // Kop seperti laporan di aplikasi (ReportSheet): logo, nama aplikasi, garis tebal lalu tipis; warna dari token Tailwind.
+  // Kop ringkasan lama: nama aplikasi dan garis tebal lalu tipis; warna dari token Tailwind.
   const left = doc.page.margins.left;
   const right = doc.page.width - doc.page.margins.right;
-  doc.roundedRect(left, 56, 32, 32, 6).fill("#9916EF");
-  doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(16).text("K", left, 65, { width: 32, align: "center" });
-  doc.fillColor("#262626").fontSize(13).text("Cemilan Kalbu", left + 44, 58);
-  doc.fillColor("#5D5D5D").font("Helvetica").fontSize(9).text("Skrining awal kesehatan mental mahasiswa", left + 44, 76);
-  doc.strokeColor("#621093").lineWidth(3).moveTo(left, 104).lineTo(right, 104).stroke();
+  doc.fillColor("#34452E").font("Helvetica-Bold").fontSize(18).text("Lenntera", left, 56);
+  doc.fillColor("#5D5D5D").font("Helvetica").fontSize(9).text("Skrining awal kesehatan mental mahasiswa", left, 80);
+  doc.strokeColor("#293824").lineWidth(3).moveTo(left, 104).lineTo(right, 104).stroke();
   doc.lineWidth(0.75).moveTo(left, 107.5).lineTo(right, 107.5).stroke();
   doc.fillColor("#262626").font("Helvetica-Bold").fontSize(18).text("Laporan Hasil Tes", left, 128);
   doc.fillColor("#5D5D5D").font("Helvetica").fontSize(10).text("Status hasil skrining dan tahap pendampingan (tanpa skor)").moveDown(1.5);
@@ -191,7 +189,7 @@ export async function outboxReportPdf(id: string): Promise<Buffer> {
     .moveDown()
     .fontSize(9)
     .fillColor("#5D5D5D")
-    .text("Dokumen ini bersifat rahasia dan dikirim otomatis oleh aplikasi Kalbu. Hasil skrining awal bukan diagnosis; tindak lanjut dilakukan bersama dosen dan tenaga profesional.");
+    .text("Dokumen ini bersifat rahasia dan dikirim otomatis oleh aplikasi Lenntera. Hasil skrining awal bukan diagnosis; tindak lanjut dilakukan bersama dosen dan tenaga profesional.");
   doc.end();
   return done;
 }

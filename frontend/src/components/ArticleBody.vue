@@ -20,7 +20,7 @@ const RichContent: FunctionalComponent<{ content: Content[] }> = ({ content }) =
 <template>
   <div class="text-body-lg leading-7 text-neutral-800">
     <template v-for="(block, index) in blocks" :key="index">
-      <h2 v-if="block.type === 'heading'" class="mb-4 mt-10 text-headline-md text-primary first:mt-0">{{ block.title }}</h2>
+      <h2 v-if="block.type === 'heading'" class="mb-4 mt-10 text-headline-md text-primary-dark first:mt-0">{{ block.title }}</h2>
 
       <hr v-else-if="block.type === 'divider'" class="my-10 border-neutral-100" />
 
@@ -44,14 +44,14 @@ const RichContent: FunctionalComponent<{ content: Content[] }> = ({ content }) =
 
       <div v-else-if="block.type === 'box'" class="mb-4 rounded-surface bg-neutral-light p-5">
         <h3 class="flex items-start gap-2 text-headline-sm text-neutral-950">
-          <component :is="articleIcon(block.icon)" class="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+          <component :is="articleIcon(block.icon)" class="mt-1 h-5 w-5 shrink-0 text-primary-dark" aria-hidden="true" />
           {{ block.title }}
         </h3>
         <RichContent class="mt-2" :content="block.content" />
       </div>
 
       <div v-else-if="block.type === 'step'" class="mb-5 flex items-start gap-4">
-        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-secondary text-white">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-secondary text-primary-dark">
           <component :is="articleIcon(block.icon)" class="h-5 w-5" aria-hidden="true" />
         </span>
         <div class="min-w-0">
@@ -63,9 +63,9 @@ const RichContent: FunctionalComponent<{ content: Content[] }> = ({ content }) =
       <div
         v-else-if="block.type === 'card'"
         class="mb-6 overflow-hidden rounded-surface border"
-        :class="block.tone === 'info' ? 'border-info' : 'border-primary'"
+        :class="block.tone === 'info' ? 'border-info' : 'border-primary-dark'"
       >
-        <h3 class="px-5 py-3 text-title-md text-white" :class="block.tone === 'info' ? 'bg-info' : 'bg-primary'">{{ block.title }}</h3>
+        <h3 class="px-5 py-3 text-title-md text-white" :class="block.tone === 'info' ? 'bg-info' : 'bg-primary-dark'">{{ block.title }}</h3>
         <div class="p-5"><RichContent :content="block.content" /></div>
       </div>
 

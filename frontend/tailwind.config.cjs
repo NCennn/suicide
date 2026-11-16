@@ -5,31 +5,21 @@ module.exports = {
     extend: {
       colors: {
         primary: {
-          light: "#FBF4FF",
-          100: "#F5E6FF",
-          200: "#ECD0FF",
-          300: "#DEACFF",
-          400: "#C977FF",
-          500: "#B544FF",
-          600: "#A31FFF",
-          DEFAULT: "#9916EF",
-          800: "#7712B7",
-          900: "#621093",
-          950: "#44006E"
+          light: "#F4F6EF",
+          100: "#EDF1E6",
+          200: "#E3E9D9",
+          300: "#C5D0B3",
+          DEFAULT: "#95A57C",
+          dark: "#34452E",
+          800: "#34452E",
+          900: "#293824",
+          950: "#1E2A1B"
         },
         secondary: {
-          light: "#FFF2F2",
-          100: "#FFE1E1",
-          200: "#FFC8C8",
-          300: "#FF8B8B",
-          400: "#FD6C6C",
-          DEFAULT: "#F53E3E",
-          600: "#E22020",
-          700: "#BE1717",
-          800: "#9D1717",
-          900: "#821A1A",
-          950: "#470808"
+          light: "#FFF9DB",
+          DEFAULT: "#FEF19B"
         },
+        tertiary: "#EDA874",
         neutral: {
           light: "#F6F6F6",
           100: "#E7E7E7",

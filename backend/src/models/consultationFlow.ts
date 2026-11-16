@@ -9,11 +9,11 @@ export const consultationTracks = ["lecturer_only", "lecturer_then_psychologist"
 export type ConsultationTrack = (typeof consultationTracks)[number];
 export const consultationStatuses = ["with_lecturer", "with_psychologist", "with_external_psychologist", "with_psychiatrist", "completed"] as const;
 export type ConsultationStatus = (typeof consultationStatuses)[number];
-// Status risiko hasil tes (kelas model SVM video), dapat diubah psikolog/psikiater. Nama "depression" dipertahankan dari Kalbu.
+// Status risiko hasil tes dari model video, dapat diubah psikolog/psikiater. Nama "depression" dipertahankan dari Kalbu.
 export const depressionStatuses = ["tidak_krisis", "krisis", "percobaan_bunuh_diri"] as const;
 export type DepressionStatus = (typeof depressionStatuses)[number];
 
-// Kunci = kelas model (screening_worker.py LABELS). Semua ke dosen dulu; krisis dan percobaan bunuh diri boleh lanjut ke psikolog
+// Kunci = kelas laporan model (multimodal_runtime.py LABELS). Semua ke dosen dulu; krisis dan percobaan bunuh diri boleh lanjut ke psikolog
 // setelah rekomendasi dosen (keputusan pemilik proyek 2026-11-03).
 export const depressionClasses = {
   tidak_krisis: { label: "Tidak krisis", track: "lecturer_only" },

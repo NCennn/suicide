@@ -15,7 +15,7 @@ function requireEnv(name) {
 const apiUrl = requireEnv("KALBU_API_URL").replace(/\/$/, "");
 // URL aplikasi (frontend) tempat laporan hasil tes dicetak (/laporan/whatsapp).
 const appUrl = requireEnv("KALBU_APP_URL").replace(/\/$/, "");
-const reportFileName = "laporan-hasil-tes-kalbu.pdf";
+const reportFileName = "laporan-hasil-tes-lenntera.pdf";
 const token = requireEnv("WHATSAPP_WORKER_TOKEN");
 const pollIntervalMs = Number(process.env.POLL_INTERVAL_MS ?? 30000);
 // MOCK (development): pesan tidak dikirim, hanya ditandai terkirim.

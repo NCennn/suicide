@@ -1,6 +1,8 @@
-# Kalbu
+# Lenntera
 
-Kalbu adalah aplikasi web skrining awal kesejahteraan psikologis mahasiswa. Fondasi Tahap 1 selesai; Tahap 2 sudah memiliki consent, sesi, scoring draft, laporan, dan UI awal, tetapi instrumen DASS-21 masih menunggu pengesahan klinis.
+Lenntera adalah aplikasi web skrining awal kesejahteraan psikologis mahasiswa. Alur tes terdiri dari rekaman video, kuesioner PHQ-9, lalu analisis rekaman oleh model. Hasil merupakan skrining, bukan diagnosis.
+
+Identitas antarmuka mengikuti `Docs/DESIGN.md`: logo Lenntera, palet sage, kuning hangat, dan aksen peach. Nama paket, environment, penyimpanan sesi, serta versi consent tetap memakai `kalbu` untuk menjaga kompatibilitas instalasi dan data yang sudah ada.
 
 ## Struktur
 
@@ -52,6 +54,37 @@ Migration `20261010000500-convert-ids-to-auto-increment` mengubah seluruh PK/FK 
 
 Panduan deployment cPanel produksi ada di [`Docs/deployment-cpanel.md`](Docs/deployment-cpanel.md). Frontend dibuild sebagai `dist/`, sedangkan backend dijalankan melalui Setup Node.js App; database tetap MySQL/MariaDB.
 
+## PHQ-9 setelah rekaman
+
+Sesi baru memakai persetujuan kalbu-video-consent-v0.9 dan wajib menyelesaikan
+sembilan pertanyaan PHQ-9 setelah video tersimpan, sebelum analisis model.
+Semua jawaban wajib diisi (0–3, pengalaman dua minggu terakhir). Backend
+menghitung jumlah skor 0–27 dan menyimpan jawaban, versi instrumen, dan waktu
+pengiriman di kolom JSON nullable video_sessions.phq9. Pengiriman ulang yang
+sama aman; jawaban yang sudah dikirim tidak dapat ditimpa.
+
+Terapkan migration 20261116000100-add-phq9-to-video-sessions sebelum menjalankan
+backend yang baru. Gunakan perintah db:migrate pada langkah setup di atas.
+Migration hanya menambah kolom; sesi dan laporan lama tetap berlaku tanpa
+PHQ-9. Rollback migration menghapus kolom beserta jawaban yang dikumpulkan.
+
+Pasien, profesional sesuai penugasan, dan admin dapat membaca PHQ-9 lewat
+laporan tes yang sudah dilindungi otorisasi. Hasil PHQ-9 ditampilkan dalam
+bagian tersendiri, tanpa mengubah prediksi model atau menentukan diagnosis.
+Jawaban/skor PHQ-9 tidak disertakan dalam laporan WhatsApp kepada orang
+tua/pimpinan. Jawaban tidak ditulis ke log maupun penyimpanan browser.
+
+Pertanyaan mengikuti [PHQ-9 Indonesia PDSKJI](https://pdskji.org/phq.html),
+versi aplikasi phq9-id-v1. Instrumen dikembangkan Robert L. Spitzer, Janet B.W.
+Williams, Kurt Kroenke, dan kolega dengan dukungan Pfizer; PHQ-9 bebas
+direproduksi sebagaimana diterangkan [AIMS Center](https://aims.uw.edu/audience/primary-care-provider/).
+
+Jawaban positif pada pertanyaan 9 menampilkan dukungan langsung saat mengisi
+dan penanda untuk ditinjau pada laporan, berapa pun skor totalnya. Pesan itu
+tidak menjanjikan pemantauan langsung. Protokol tindak lanjut institusi dan
+pengesahan penggunaan instrumen tetap perlu ditetapkan sebelum rilis klinis.
+Tidak ada notifikasi baru atau aturan rujukan otomatis dari PHQ-9.
+
 ## Akun Demo
 
 Seeder membuat akun demo non-pribadi dengan password `ChangeMe123!`:
@@ -84,6 +117,7 @@ Semua endpoint memakai prefix `/api/v1`.
 - `POST /api/v1/videos/consent` — mencatat consent video pasien.
 - `POST /api/v1/videos/sessions` — membuat sesi rekaman video pasien.
 - `PATCH /api/v1/videos/sessions/:sessionId/recorded` — menyimpan metadata rekaman milik pasien.
+- `POST /api/v1/videos/sessions/:sessionId/phq9` — menyimpan sembilan jawaban PHQ-9 milik pasien setelah rekaman tersimpan; skor dihitung server.
 - `GET /api/v1/videos/sessions` — riwayat sesi video milik pasien.
 - `PUT /api/v1/videos/sessions/:sessionId/media` — upload video streaming ke storage privat milik sesi.
 - `GET /api/v1/collaboration/assignments` — assignment sesuai role dan object authorization.
@@ -111,7 +145,7 @@ Authorization: Bearer <token>
 - JWT dipakai sebagai fondasi autentikasi awal. Revocation/refresh token belum dibuat.
 - Role `admin` membaca semua data pasien lewat endpoint baca `/api/v1/care` (laporan, rekaman, transkrip, catatan) tanpa penugasan, hanya baca; aksi tulis `/care` tetap khusus profesional (Docs/06 keputusan W).
 - Kuesioner DASS-21 memiliki skema/API/UI awal, tetapi seed hanya membuat versi draft tidak aktif. OPEN QUESTION: redaksi resmi, mapping subskala, test vector scoring, kategori interpretasi, dan aturan rujukan harus disahkan sebelum versi dibuat `active`.
-- Tahap 3 memiliki consent, recorder browser, upload streaming storage privat, dan metadata sesi. Inferensi AI, laporan deteksi, retensi, dan adapter model masih menunggu keputusan hosting/model.
+- Tahap 3 memiliki consent, recorder browser, upload privat, dan integrasi model riset rata_visual_teks melalui ONNX Runtime Web. CLIP/Whisper dan praproses asli berjalan di server; klasifikasi browser diverifikasi sebelum laporan disimpan. Setup, ekspor, verifikasi, dan kebutuhan hosting dijelaskan di [screening/README.md](screening/README.md). Kebijakan retensi masih perlu ditetapkan.
 - Tahap 4 memiliki assignment, conversation membership, pesan REST idempotent, notification, dan UI dasar. WebSocket belum diaktifkan karena dukungan cPanel belum diverifikasi.
 - Target deployment awal adalah cPanel Setup Node.js App tanpa Docker. Frontend dibuild menjadi aset statis, backend berjalan sebagai aplikasi Node.js, dan database dikelola melalui MySQL/MariaDB serta phpMyAdmin.
 

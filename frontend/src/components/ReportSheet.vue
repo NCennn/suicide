@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrandLogo from "./BrandLogo.vue";
 // Lembar dokumen laporan: kop, isi, dan kaki. Di layar berupa kertas di atas latar abu; saat dicetak menjadi halaman A4 (@page report).
 // shared: laporan yang dikirim ke orang tua/wali dan pimpinan kampus lewat WhatsApp.
 defineProps<{ titleId: string; title: string; subtitle: string; meta: Array<{ label: string; value: string }>; shared?: boolean }>();
@@ -11,12 +12,9 @@ defineProps<{ titleId: string; title: string; subtitle: string; meta: Array<{ la
   >
     <header>
       <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div class="flex items-center gap-3">
-          <span class="grid h-11 w-11 shrink-0 place-items-center rounded-control bg-primary text-title-lg text-white" aria-hidden="true">K</span>
-          <div>
-            <p class="text-title-md text-neutral-950">Cemilan Kalbu</p>
-            <p class="text-body-sm text-neutral-600">Skrining awal kesehatan mental mahasiswa</p>
-          </div>
+        <div>
+          <BrandLogo />
+          <p class="mt-2 text-body-sm text-neutral-600">Skrining awal kesehatan mental mahasiswa</p>
         </div>
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body-sm sm:text-right">
           <template v-for="item in meta" :key="item.label">
@@ -36,7 +34,7 @@ defineProps<{ titleId: string; title: string; subtitle: string; meta: Array<{ la
 
     <footer class="mt-10 space-y-1 border-t border-neutral-200 pt-4 text-body-sm text-neutral-500">
       <p>
-        Dokumen ini dibuat otomatis oleh Cemilan Kalbu dan bersifat rahasia:
+        Dokumen ini dibuat otomatis oleh Lenntera dan bersifat rahasia:
         {{ shared ? "dikirim kepada orang tua/wali dan pimpinan kampus atas persetujuan pasien." : "hanya untuk pasien, tenaga pendamping yang ditugaskan, dan admin." }}
       </p>
       <slot name="footer" />

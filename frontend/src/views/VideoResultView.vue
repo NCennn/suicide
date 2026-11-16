@@ -14,6 +14,7 @@ import { roleNames } from "../roleLabels";
 import { useAuthStore } from "../stores/auth";
 import type { DepressionStatusChange, PatientProfileData, VideoSessionDetail } from "../types";
 import { detectKeywords, mainResult, reportTemplate, wellbeingTips } from "../videoReportTemplates";
+import { phq9Options, phq9Questions, phq9Version } from "../phq9";
 
 // Halaman pasien (/pasien/:id) menyematkan laporan tes terakhir: id dari props, header dan navigasi bawah milik halaman itu.
 const props = defineProps<{ patientId?: string; id?: string; embedded?: boolean; shared?: boolean }>();
@@ -236,6 +237,26 @@ onBeforeUnmount(() => {
           </AppAlert>
         </section>
 
+        <section v-if="!change && !props.shared && session.phq9" class="mt-8" aria-labelledby="phq9-result-title">
+          <h2 id="phq9-result-title" class="report-heading">Hasil PHQ-9</h2>
+          <p class="mt-3 text-title-lg text-neutral-950">Skor {{ session.phq9.totalScore }} dari 27</p>
+          <p class="mt-2 text-body-md text-neutral-600">Berdasarkan jawaban tentang 2 minggu terakhir, dikirim {{ formatDateTime(session.phq9.submittedAt) }}.</p>
+          <p class="mt-2 text-body-md text-neutral-600">PHQ-9 adalah skrining, bukan diagnosis. Bahas hasil ini dengan tenaga profesional.</p>
+          <AppAlert v-if="session.phq9.answers[8] > 0" class="mt-4" tone="warning" title="Pertanyaan 9 perlu ditinjau">
+            <p>Jawaban mengenai pikiran kematian atau melukai diri perlu dibicarakan dengan tenaga profesional, berapa pun skor total PHQ-9.</p>
+            <p>Jika kamu merasa tidak aman saat ini, minta orang tepercaya menemanimu dan cari bantuan langsung di IGD terdekat.</p>
+          </AppAlert>
+          <details v-if="session.phq9.version === phq9Version" class="mt-4 rounded-control border border-neutral-200 p-4">
+            <summary class="cursor-pointer text-label-lg text-neutral-800">Lihat sembilan jawaban PHQ-9</summary>
+            <ol class="mt-4 space-y-4">
+              <li v-for="(question, index) in phq9Questions" :key="index" class="text-body-md">
+                <p class="text-label-md text-neutral-950">{{ index + 1 }}. {{ question }}</p>
+                <p class="mt-1 text-neutral-700">{{ phq9Options[session.phq9.answers[index]]?.label ?? "–" }}</p>
+              </li>
+            </ol>
+          </details>
+        </section>
+
         <section v-if="change?.note" class="mt-8 break-inside-avoid" aria-labelledby="reason-title">
           <h2 id="reason-title" class="report-heading">Catatan dari {{ change.changedBy?.fullName ?? "profesional pendamping" }}</h2>
           <!-- Satu paragraf: baris baru dari isian digabung; nama dan tanggal sudah ada di hasil peninjauan, kop, dan catatan. -->
@@ -299,13 +320,13 @@ onBeforeUnmount(() => {
         <div v-if="template" class="mt-8 grid gap-8 sm:grid-cols-2">
           <section class="break-inside-avoid" aria-labelledby="attention-title">
             <h2 id="attention-title" class="report-heading">Perlu diperhatikan</h2>
-            <ul class="mt-3 list-disc space-y-1.5 pl-5 text-body-md text-neutral-800 marker:text-primary">
+            <ul class="mt-3 list-disc space-y-1.5 pl-5 text-body-md text-neutral-800 marker:text-primary-dark">
               <li v-for="item in template.attention" :key="item">{{ item }}</li>
             </ul>
           </section>
           <section class="break-inside-avoid" aria-labelledby="recommendation-title">
             <h2 id="recommendation-title" class="report-heading">Rekomendasi</h2>
-            <ul class="mt-3 list-disc space-y-1.5 pl-5 text-body-md text-neutral-800 marker:text-primary">
+            <ul class="mt-3 list-disc space-y-1.5 pl-5 text-body-md text-neutral-800 marker:text-primary-dark">
               <li v-for="item in template.recommendations" :key="item">{{ item }}</li>
             </ul>
           </section>
@@ -316,7 +337,7 @@ onBeforeUnmount(() => {
           <div class="mt-4 grid gap-6 sm:grid-cols-3">
             <div v-for="tip in wellbeingTips" :key="tip.title">
               <h3 class="text-title-sm text-neutral-950">{{ tip.title }}</h3>
-              <ul class="mt-2 list-disc space-y-1 pl-5 text-body-md text-neutral-800 marker:text-primary">
+              <ul class="mt-2 list-disc space-y-1 pl-5 text-body-md text-neutral-800 marker:text-primary-dark">
                 <li v-for="item in tip.items" :key="item">{{ item }}</li>
               </ul>
             </div>

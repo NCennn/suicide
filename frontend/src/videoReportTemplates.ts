@@ -1,4 +1,4 @@
-// Template laporan hasil tes per kelas: kunci = kelas model SVM video (screening/screening_worker.py LABELS) = status risiko alur konsultasi.
+// Template laporan per kelas: percobaan dari model riset dipetakan ke percobaan_bunuh_diri oleh worker.
 // DRAFT: teks ini belum ditinjau psikolog; perbarui versi setiap kali isi berubah.
 export const videoReportTemplateVersion = "bunuh-diri-video-report-draft-v1";
 
@@ -75,7 +75,7 @@ export const wellbeingTips = [
   { title: "Dukungan sosial", items: ["Jalin komunikasi dengan teman", "Bergabung dengan komunitas kampus", "Diskusi dengan dosen pembimbing"] }
 ];
 
-// Worker hanya mengirim satu hasil (SVM); backend memakai results[0] sebagai status awal alur konsultasi.
+// Worker mengirim satu hasil; backend memakai results[0] sebagai status awal alur konsultasi.
 export function mainResult<T extends { model: string }>(results: T[]): T | undefined {
   return results[0];
 }

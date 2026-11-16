@@ -182,10 +182,10 @@ export async function autoAssignByRole(patientId: string, role: "lecturer" | "ps
 export async function assignLecturerByPhone(patientId: string, whatsapp: string) {
   const lecturers = await User.findAll({ where: { role: "lecturer", status: "active", whatsapp }, attributes: ["id"], limit: 2 });
   if (lecturers.length === 0) {
-    throw new HttpError(404, "LECTURER_NOT_FOUND", "No active lecturer uses this phone number. Check the number, or ask your lecturer to fill in the WhatsApp number on their Kalbu profile");
+    throw new HttpError(404, "LECTURER_NOT_FOUND", "No active lecturer uses this phone number. Check the number, or ask your lecturer to fill in the WhatsApp number on their Lenntera profile");
   }
   if (lecturers.length > 1) {
-    throw new HttpError(409, "LECTURER_PHONE_AMBIGUOUS", "More than one lecturer uses this phone number. Ask your lecturer to check the WhatsApp number on their Kalbu profile");
+    throw new HttpError(409, "LECTURER_PHONE_AMBIGUOUS", "More than one lecturer uses this phone number. Ask your lecturer to check the WhatsApp number on their Lenntera profile");
   }
   const lecturerId = String(lecturers[0].id);
   // Sudah ditugaskan ke dosen ini (mis. setelah tes berikutnya): cukup buka percakapan yang ada.

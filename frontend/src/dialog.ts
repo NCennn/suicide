@@ -46,8 +46,8 @@ export async function choiceNoteDialog<T extends string>(titleText: string, text
     const label = fieldset.appendChild(document.createElement("label"));
     // Sama dengan pilihan jawaban di QuestionnaireView.
     label.className =
-      "flex min-h-12 cursor-pointer items-center gap-3 rounded-control border border-neutral-200 px-4 py-3 text-label-lg text-neutral-800 transition-colors hover:border-primary-300 hover:bg-primary-light has-[:checked]:border-primary has-[:checked]:bg-primary-light has-[:checked]:text-primary-900 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary";
-    label.append(Object.assign(document.createElement("input"), { type: "radio", name: "choice", value: option.value, className: "h-5 w-5 accent-primary" }), option.label);
+      "flex min-h-12 cursor-pointer items-center gap-3 rounded-control border border-neutral-200 px-4 py-3 text-label-lg text-neutral-800 transition-colors hover:border-primary-300 hover:bg-primary-light has-[:checked]:border-primary-dark has-[:checked]:bg-primary-light has-[:checked]:text-primary-900 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary-dark";
+    label.append(Object.assign(document.createElement("input"), { type: "radio", name: "choice", value: option.value, className: "h-5 w-5 accent-primary-dark" }), option.label);
   }
   fieldset.querySelector("input")?.setAttribute("autofocus", "");
   const body = document.createElement("div");

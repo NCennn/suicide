@@ -1,0 +1,14 @@
+{
+  "modelId": "64d16dcec708a638295fc9e10358c635274d2f488d55e25b4cdd846488200d71",
+  "chosen": "rata_visual_teks",
+  "threshold": 0.4729812151476905,
+  "classes": [
+    "tidak_krisis",
+    "krisis",
+    "percobaan"
+  ],
+  "widths": {
+    "teks": 9219,
+    "visual_mean": 512
+  }
+}

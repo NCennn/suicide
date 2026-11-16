@@ -68,7 +68,7 @@ const inConsultation = computed(
         : contacts.value.filter((contact) => contact.inConsultation).map((contact) => String(contact.id))
     )
 );
-// Kode warna: status depresi mengikuti warna laporan hasil tes (reportTemplates); progres ungu = indikator aktif, hijau = selesai (Docs/DESIGN.md §3).
+// Kode warna: status depresi mengikuti warna laporan hasil tes (reportTemplates); progres sage = indikator aktif, hijau = selesai (Docs/DESIGN.md §3).
 // Status depresi dan progres hanya untuk profesional.
 function badges(personId?: string): Array<{ label: string; tone: ReportTemplate["tone"] | "primary" }> {
   const id = String(personId);
@@ -257,7 +257,7 @@ onBeforeUnmount(() => {
               <span class="min-w-0 flex-1">
                 <span class="flex items-center gap-2">
                   <span class="truncate text-title-sm text-neutral-950">{{ group.fullName }}</span>
-                  <span v-if="group.contacts.some(hasNew)" class="h-2.5 w-2.5 shrink-0 rounded-full bg-secondary" role="img" aria-label="Ada pesan baru" />
+                  <span v-if="group.contacts.some(hasNew)" class="h-2.5 w-2.5 shrink-0 rounded-full bg-primary-dark" role="img" aria-label="Ada pesan baru" />
                 </span>
                 <!-- Status risiko dan progres pasien grup ini; bagi profesional tidak lagi di baris kontak. -->
                 <span class="flex flex-wrap items-center gap-1.5 text-body-sm text-neutral-500">
@@ -273,13 +273,13 @@ onBeforeUnmount(() => {
                 v-for="contact in group.contacts"
                 :key="contact.id"
                 class="flex items-center gap-3 border-l-4 px-4 py-3"
-                :class="inConsultation.has(String(contact.id)) ? '!border-l-primary' : '!border-l-transparent'"
+                :class="inConsultation.has(String(contact.id)) ? '!border-l-primary-dark' : '!border-l-transparent'"
               >
                 <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-neutral-light text-title-sm text-neutral-700" aria-hidden="true">{{ contact.fullName.charAt(0) }}</span>
                 <span class="min-w-0 flex-1">
                   <span class="flex items-center gap-2">
                     <span class="truncate text-title-sm text-neutral-950">{{ contact.fullName }}</span>
-                    <span v-if="hasNew(contact)" class="h-2.5 w-2.5 shrink-0 rounded-full bg-secondary" role="img" aria-label="Ada pesan baru" />
+                    <span v-if="hasNew(contact)" class="h-2.5 w-2.5 shrink-0 rounded-full bg-primary-dark" role="img" aria-label="Ada pesan baru" />
                   </span>
                   <span class="flex flex-wrap items-center gap-1.5 text-body-sm text-neutral-500">
                     {{ roleNames[contact.role] }}
@@ -329,7 +329,7 @@ onBeforeUnmount(() => {
             v-for="item in messages"
             :key="item.id"
             class="max-w-[85%] rounded-surface px-4 py-2.5 sm:max-w-[70%]"
-            :class="isMine(item) ? 'ml-auto bg-primary text-white' : 'border border-neutral-100 bg-white text-neutral-950'"
+            :class="isMine(item) ? 'ml-auto bg-primary-dark text-white' : 'border border-neutral-100 bg-white text-neutral-950'"
           >
             <p class="sr-only">{{ isMine(item) ? "Kamu" : counterpart?.fullName }}:</p>
             <MediaNotePlayer v-if="item.mediaKind" :conversation-id="selectedId" :message="item" />

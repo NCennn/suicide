@@ -18,10 +18,10 @@ const steps = computed(() => props.consultation.steps.filter((step) => step.stat
       class="relative flex items-center gap-3 sm:flex-1 sm:flex-col sm:text-center"
       :aria-current="step.state === 'current' ? 'step' : undefined"
     >
-      <span v-if="index > 0" class="absolute hidden h-0.5 bg-primary sm:block sm:left-[-50%] sm:right-1/2 sm:top-4" aria-hidden="true" />
+      <span v-if="index > 0" class="absolute hidden h-0.5 bg-primary-dark sm:block sm:left-[-50%] sm:right-1/2 sm:top-4" aria-hidden="true" />
       <span
-        class="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-primary text-label-md"
-        :class="step.state === 'done' ? 'bg-primary text-white' : 'bg-white text-primary-900 ring-4 ring-primary-100'"
+        class="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-primary-dark text-label-md"
+        :class="step.state === 'done' ? 'bg-primary-dark text-white' : 'bg-white text-primary-900 ring-4 ring-primary-100'"
         aria-hidden="true"
       >
         <RiCheckLine v-if="step.state === 'done'" class="h-4 w-4" />

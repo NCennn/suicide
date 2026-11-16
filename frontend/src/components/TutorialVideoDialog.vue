@@ -29,7 +29,7 @@ onMounted(() => dialog.value?.showModal());
       <div class="flex items-start justify-between gap-4">
         <div>
           <h2 id="tutorial-dialog-title" class="text-title-lg text-neutral-950">Video panduan {{ roleNames[role] }}</h2>
-          <p class="mt-1 text-body-md text-neutral-600">Tonton cara memakai Cemilan Kalbu. Video ini bisa dibuka lagi dari menu dashboard.</p>
+          <p class="mt-1 text-body-md text-neutral-600">Tonton cara memakai Lenntera. Video ini bisa dibuka lagi dari menu dashboard.</p>
         </div>
         <button class="icon-btn" type="button" aria-label="Tutup" title="Tutup" @click="dialog?.close()">
           <RiCloseLine aria-hidden="true" />

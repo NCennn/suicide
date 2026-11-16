@@ -166,7 +166,7 @@ const field = "w-full resize-none border-0 bg-transparent p-0 focus:outline-none
           :id="`block-${block.id}`"
           v-model="block.title"
           :class="field"
-          class="text-headline-md text-primary placeholder:text-primary-300"
+          class="text-headline-md text-primary-dark placeholder:text-neutral-500"
           placeholder="Judul bagian"
           aria-label="Heading"
           @keydown.enter.prevent="insertAfter(block)"
@@ -206,7 +206,7 @@ const field = "w-full resize-none border-0 bg-transparent p-0 focus:outline-none
 
         <div v-else-if="block.type === 'box'" class="rounded-surface bg-neutral-light p-5">
           <div class="flex items-center gap-2">
-            <component :is="articleIcon(block.icon)" class="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+            <component :is="articleIcon(block.icon)" class="h-5 w-5 shrink-0 text-primary-dark" aria-hidden="true" />
             <select v-model="block.icon" class="rounded-control border border-neutral-200 bg-white px-2 py-1 text-body-sm" aria-label="Ikon">
               <option v-for="name in iconNames" :key="name" :value="name">{{ name }}</option>
             </select>
@@ -216,7 +216,7 @@ const field = "w-full resize-none border-0 bg-transparent p-0 focus:outline-none
         </div>
 
         <div v-else-if="block.type === 'step'" class="flex items-start gap-4">
-          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-secondary text-white">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-secondary text-primary-dark">
             <component :is="articleIcon(block.icon)" class="h-5 w-5" aria-hidden="true" />
           </span>
           <div class="min-w-0 flex-1">
@@ -230,11 +230,11 @@ const field = "w-full resize-none border-0 bg-transparent p-0 focus:outline-none
           </div>
         </div>
 
-        <div v-else-if="block.type === 'card'" class="overflow-hidden rounded-surface border" :class="block.tone === 'info' ? 'border-info' : 'border-primary'">
-          <div class="flex items-center gap-2 px-5 py-3" :class="block.tone === 'info' ? 'bg-info' : 'bg-primary'">
+        <div v-else-if="block.type === 'card'" class="overflow-hidden rounded-surface border" :class="block.tone === 'info' ? 'border-info' : 'border-primary-dark'">
+          <div class="flex items-center gap-2 px-5 py-3" :class="block.tone === 'info' ? 'bg-info' : 'bg-primary-dark'">
             <input :id="`block-${block.id}`" v-model="block.title" :class="field" class="text-title-md text-white placeholder:text-white/70" placeholder="Judul kartu" aria-label="Judul kartu" />
             <select v-model="block.tone" class="rounded-control border-0 bg-white/90 px-2 py-1 text-body-sm" aria-label="Warna kartu">
-              <option value="primary">Ungu</option>
+              <option value="primary">Sage</option>
               <option value="info">Biru</option>
             </select>
           </div>

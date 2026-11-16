@@ -20,14 +20,11 @@ const advancing = ref(false);
 const stream = ref<MediaStream | null>(null);
 const recorder = ref<MediaRecorder | null>(null);
 const chunks: Blob[] = [];
-// Potongan dikirim berurutan selama merekam agar server bisa mentranskripsi lebih dulu; berhenti setelah gagal
-// (urutan rusak), laporan tetap dibuat dari video final, hanya lebih lama.
-let chunkUploads: Promise<boolean> = Promise.resolve(true);
 const sessionId = ref<string | null>(null);
 const recordingStartedAt = ref<number | null>(null);
 const recording = ref(false);
 const saving = ref(false);
-// Bilah progres setelah rekaman berhenti: null = menyiapkan (transkrip terakhir, potongan langsung), 0..1 = bagian yang terunggah;
+// Bilah progres setelah rekaman berhenti: null = menyiapkan transkrip terakhir, 0..1 = bagian yang terunggah;
 // setelah 1 server menyimpan rekaman dan datanya.
 const uploadProgress = ref<number | null>(null);
 const uploadPercent = computed(() => Math.round((uploadProgress.value ?? 0) * 100));
@@ -35,8 +32,6 @@ const saveStep = computed(() => (uploadProgress.value === null ? "Menyiapkan rek
 const error = ref<string | null>(null);
 // Tes tidak dapat dijeda: rekaman yang terputus (tab tidak aktif, keluar halaman) tidak diunggah dan harus diulang.
 let discard = false;
-// Uji coba model lokal; nyalakan bersama SCREENING_DATASET_DIR di backend. Jangan aktifkan di produksi.
-const screeningEnabled = import.meta.env.VITE_SCREENING_ENABLED === "true";
 const expression = ref<Expression | null>(null);
 let stopExpression: (() => void) | null = null;
 let expressionCounts: ExpressionSummary = {};
@@ -120,25 +115,12 @@ async function start() {
     const mimeType = ["video/webm;codecs=vp9,opus", "video/webm", "video/mp4"].find((type) => MediaRecorder.isTypeSupported(type));
     recorder.value = new MediaRecorder(camera, mimeType ? { mimeType } : undefined);
     chunks.length = 0;
-    chunkUploads = Promise.resolve(true);
-    const liveSessionId = result.session.id;
     recorder.value.ondataavailable = (event) => {
       if (event.data.size === 0) return;
       chunks.push(event.data);
-      const token = auth.token;
-      if (screeningEnabled && token) {
-        chunkUploads = chunkUploads.then((ok) => ok && api.uploadVideoChunk(token, liveSessionId, event.data).then(
-            () => true,
-            (caught) => {
-              // Hanya pesan server; potongan berikutnya dihentikan agar urutan berkas tidak rusak.
-              console.warn("live chunk upload failed", caught instanceof Error ? caught.message : caught);
-              return false;
-            }
-          ));
-      }
     };
     recorder.value.onstop = finish;
-    recorder.value.start(screeningEnabled ? 5000 : undefined);
+    recorder.value.start();
     recordingStartedAt.value = Date.now();
     questionIndex.value = 0;
     questionTimeline.value = [{ index: 0, shownAtMs: 0 }];
@@ -183,7 +165,6 @@ async function finish() {
   const durationMs = Math.max(1, Date.now() - (recordingStartedAt.value ?? Date.now()));
   const blob = new Blob(chunks, { type: chunks[0].type || "video/webm" });
   try {
-    await chunkUploads;
     uploadProgress.value = 0;
     await api.uploadVideoMedia(token, currentSessionId, blob, (fraction) => (uploadProgress.value = fraction));
     uploadProgress.value = 1;
@@ -291,7 +272,7 @@ onBeforeUnmount(() => {
 
         <button
           ref="fab"
-          class="absolute bottom-6 right-6 inline-flex h-14 min-w-14 items-center justify-center gap-2 rounded-full bg-primary px-5 text-label-lg text-white shadow-xl transition hover:bg-primary-800 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-60"
+          class="absolute bottom-6 right-6 inline-flex h-14 min-w-14 items-center justify-center gap-2 rounded-full bg-primary-dark px-5 text-label-lg text-white shadow-xl transition hover:bg-primary-900 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-60"
           type="button"
           :disabled="advancing"
           :aria-label="isLastQuestion ? 'Selesai dan simpan rekaman' : 'Pertanyaan berikutnya'"
@@ -340,7 +321,7 @@ onBeforeUnmount(() => {
         aria-valuemax="100"
         :aria-valuenow="uploadProgress === null ? undefined : uploadPercent"
       >
-        <div class="h-full rounded-full bg-primary transition-[width] duration-300" :style="{ width: `${uploadPercent}%` }" />
+        <div class="h-full rounded-full bg-primary-dark transition-[width] duration-300" :style="{ width: `${uploadPercent}%` }" />
       </div>
       <p class="mt-3 text-body-md text-neutral-500">Jangan tutup halaman ini sampai rekaman tersimpan.</p>
     </div>

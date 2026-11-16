@@ -103,7 +103,7 @@ export function whatsappMessage(
     depressionStatus ? `Status hasil skrining: ${depressionClasses[depressionStatus].label} (skrining awal, bukan diagnosis)` : null
   ];
   return [
-    "Yth. Bapak/Ibu, kami informasikan bahwa pendampingan mahasiswa di aplikasi Kalbu atas nama:",
+    "Yth. Bapak/Ibu, kami informasikan bahwa pendampingan mahasiswa di aplikasi Lenntera atas nama:",
     rows.filter(Boolean).join("\n"),
     "Pesan ini bersifat rahasia dan dikirim otomatis, mohon tidak dibalas."
   ].join("\n\n");

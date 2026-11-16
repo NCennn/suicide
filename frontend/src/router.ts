@@ -57,7 +57,7 @@ export const router = createRouter({
         return { path: "/dosen", query: { hasil: latest.id } };
       }
     },
-    // Tes = rekaman video; alamat lama dialihkan.
+    // Tes = rekaman video, PHQ-9, dan analisis; alamat lama dialihkan.
     { path: "/tes", component: TestView, meta: { requiresAuth: true, roles: ["patient"] } },
     { path: "/questionnaire", redirect: "/tes" },
     { path: "/video", redirect: "/tes" },

@@ -19,6 +19,9 @@ import type {
   SafeUser,
   VideoReportSummary,
   VideoScreening,
+  ScreeningFeatures,
+  BrowserScreeningResult,
+  Phq9Result,
   VideoSession,
   VideoSessionDetail,
   ExpressionSummary
@@ -202,8 +205,18 @@ export const api = {
     if (!response.ok) throw new Error("Video tidak dapat dimuat.");
     return response.blob();
   },
-  screenVideo(token: string, sessionId: string) {
-    return request<{ screening: VideoScreening }>(`/videos/sessions/${sessionId}/screening`, { method: "POST" }, token);
+  prepareVideoScreening(token: string, sessionId: string) {
+    return request<{ features: ScreeningFeatures; screening?: never } | { screening: VideoScreening; features?: never }>(
+      `/videos/sessions/${sessionId}/screening/features`, { method: "POST" }, token
+    );
+  },
+  submitVideoPhq9(token: string, sessionId: string, payload: { version: string; answers: number[] }) {
+    return request<{ phq9: Phq9Result }>(`/videos/sessions/${sessionId}/phq9`, { method: "POST", body: JSON.stringify(payload) }, token);
+  },
+  screenVideo(token: string, sessionId: string, result?: BrowserScreeningResult) {
+    return request<{ screening: VideoScreening }>(
+      `/videos/sessions/${sessionId}/screening`, { method: "POST", body: result ? JSON.stringify(result) : undefined }, token
+    );
   },
   assignments(token: string) {
     return request<{ assignments: Assignment[] }>("/collaboration/assignments", {}, token);

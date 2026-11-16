@@ -56,7 +56,7 @@ export const env: AppEnv = {
   googleClientId: process.env.GOOGLE_CLIENT_ID || null,
   // Token bersama untuk worker WhatsApp; kosong = endpoint antrean WhatsApp nonaktif.
   whatsappWorkerToken: process.env.WHATSAPP_WORKER_TOKEN || null,
-  // Folder worker skrining (screening/, berisi .venv) dan folder model (Model/: haf/ + onnx/); kosong = skrining nonaktif.
+  // Folder worker (screening/, berisi .venv) dan model riset (model.joblib + modul asli + assets/).
   // Skrining menentukan status hasil tes, jadi tanpa ini tes tidak bisa diselesaikan.
   screeningDir: process.env.SCREENING_DIR || null,
   screeningModelDir: process.env.SCREENING_MODEL_DIR || null

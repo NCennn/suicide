@@ -44,7 +44,7 @@ async function submit() {
         <div>
           <h2 class="section-title">Masukkan nomor HP dosen</h2>
           <p class="mt-2 text-body-lg text-neutral-600">
-            Chat terbuka setelah nomor cocok dengan dosen yang terdaftar di Kalbu. Dosen itu dapat melihat hasil tes, rekaman, dan transkripmu.
+            Chat terbuka setelah nomor cocok dengan dosen yang terdaftar di Lenntera. Dosen itu dapat melihat hasil tes, rekaman, dan transkripmu.
           </p>
         </div>
         <div class="field">
@@ -61,7 +61,7 @@ async function submit() {
             aria-describedby="lecturer-phone-hint"
             required
           />
-          <p id="lecturer-phone-hint" class="field-hint">Nomor WhatsApp yang diisi dosen di profil Kalbu-nya. Tanyakan ke dosenmu bila belum tahu.</p>
+          <p id="lecturer-phone-hint" class="field-hint">Nomor WhatsApp yang diisi dosen di profil Lenntera-nya. Tanyakan ke dosenmu bila belum tahu.</p>
         </div>
         <button class="btn-primary w-full" type="submit" :disabled="submitting">{{ submitting ? "Memverifikasi…" : "Verifikasi" }}</button>
       </form>

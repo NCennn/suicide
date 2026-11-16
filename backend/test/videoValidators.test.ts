@@ -1,6 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { validateRecordedVideoInput } from "../src/validators/videoValidators.js";
+import { validateBrowserScreeningResult, validatePhq9Input, validateRecordedVideoInput } from "../src/validators/videoValidators.js";
 import { HttpError } from "../src/errors/httpError.js";
+
+describe("browser screening result validator", () => {
+  it("allows server fallback and accepts only three finite normalized probabilities", () => {
+    expect(validateBrowserScreeningResult(undefined)).toBeUndefined();
+    expect(validateBrowserScreeningResult({})).toBeUndefined();
+    const valid = { modelId: "a".repeat(64), probabilities: [0.1, 0.8, 0.1] };
+    expect(validateBrowserScreeningResult({ ...valid, prediction: "tidak_krisis" })).toEqual(valid);
+    for (const probabilities of [[0.1, 0.8], [0.1, 0.1, 0.1], [NaN, 0.5, 0.5], [Infinity, 0, 0], ["0.1", 0.8, 0.1], [-0.1, 1, 0.1], [null, 0.8, 0.2]]) {
+      expect(() => validateBrowserScreeningResult({ ...valid, probabilities })).toThrow(HttpError);
+    }
+    expect(() => validateBrowserScreeningResult({ ...valid, modelId: "wrong" })).toThrow(HttpError);
+    expect(() => validateBrowserScreeningResult([])).toThrow(HttpError);
+  });
+});
+
+describe("PHQ-9 validation", () => {
+  it("accepts nine answers including zero and removes client-supplied scores", () => {
+    const answers = [0, 1, 2, 3, 0, 1, 2, 3, 0];
+    expect(validatePhq9Input({ version: "phq9-id-v1", answers, totalScore: 27, submittedAt: "client" })).toEqual({
+      version: "phq9-id-v1", answers
+    });
+    expect(validatePhq9Input({ version: "phq9-id-v1", answers: Array(9).fill(0) }).answers).toHaveLength(9);
+  });
+
+  it("rejects missing answers, wrong versions and values outside the response scale", () => {
+    for (const body of [null, [], {}, { version: "old", answers: Array(9).fill(0) }, { version: "phq9-id-v1", answers: Array(8).fill(0) },
+      { version: "phq9-id-v1", answers: Array(9) },
+      ...[null, "1", -1, 4, 0.5, NaN, Infinity].map((value) => ({ version: "phq9-id-v1", answers: [value, ...Array(8).fill(0)] }))]) {
+      expect(() => validatePhq9Input(body)).toThrow(HttpError);
+    }
+  });
+});
 
 describe("video metadata validator", () => {
   it("accepts positive video metadata", () => {

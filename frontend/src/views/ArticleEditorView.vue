@@ -124,7 +124,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
           <AppAlert v-if="error" class="mb-6" tone="danger">{{ error }}</AppAlert>
 
           <template v-if="preview">
-            <h1 class="bg-gradient-to-r from-primary to-secondary bg-clip-text text-headline-lg text-transparent md:text-display-sm">
+            <h1 class="text-headline-lg text-primary-dark md:text-display-sm">
               {{ form.title || "Tanpa judul" }}
             </h1>
             <img v-if="form.coverImageUrl" :src="form.coverImageUrl" alt="" class="mt-6 max-h-[400px] w-full rounded-surface object-cover" />

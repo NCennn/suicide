@@ -144,7 +144,7 @@ onMounted(async () => {
                 </span>
               </span>
             </span>
-            <RiArrowRightSLine class="h-5 w-5 shrink-0 text-neutral-400 group-hover:text-primary" aria-hidden="true" />
+            <RiArrowRightSLine class="h-5 w-5 shrink-0 text-neutral-400 group-hover:text-primary-dark" aria-hidden="true" />
           </RouterLink>
         </li>
       </ul>
@@ -154,14 +154,14 @@ onMounted(async () => {
     <ul class="card divide-y divide-neutral-100 overflow-hidden" :class="role === 'patient' ? 'mt-8' : 'mt-4'">
       <li v-for="action in actions" :key="action.to">
         <RouterLink :to="action.to" class="group flex items-center gap-4 p-5 transition-colors hover:bg-primary-light focus-visible:-outline-offset-2">
-          <span class="grid h-11 w-11 shrink-0 place-items-center rounded-control bg-primary-light text-primary group-hover:bg-white">
+          <span class="grid h-11 w-11 shrink-0 place-items-center rounded-control bg-primary-light text-primary-dark group-hover:bg-white">
             <component :is="action.icon" class="h-6 w-6" aria-hidden="true" />
           </span>
           <span class="min-w-0 flex-1">
             <span class="block text-title-md text-neutral-950">{{ action.title }}</span>
             <span class="block text-body-md text-neutral-600">{{ action.body }}</span>
           </span>
-          <RiArrowRightSLine class="h-5 w-5 shrink-0 text-neutral-400 group-hover:text-primary" aria-hidden="true" />
+          <RiArrowRightSLine class="h-5 w-5 shrink-0 text-neutral-400 group-hover:text-primary-dark" aria-hidden="true" />
         </RouterLink>
       </li>
       <li>
@@ -170,14 +170,14 @@ onMounted(async () => {
           class="group flex w-full items-center gap-4 p-5 text-left transition-colors hover:bg-primary-light focus-visible:-outline-offset-2"
           @click="showTutorial = true"
         >
-          <span class="grid h-11 w-11 shrink-0 place-items-center rounded-control bg-primary-light text-primary group-hover:bg-white">
+          <span class="grid h-11 w-11 shrink-0 place-items-center rounded-control bg-primary-light text-primary-dark group-hover:bg-white">
             <RiPlayCircleLine class="h-6 w-6" aria-hidden="true" />
           </span>
           <span class="min-w-0 flex-1">
             <span class="block text-title-md text-neutral-950">Video panduan</span>
-            <span class="block text-body-md text-neutral-600">Tonton lagi cara memakai Cemilan Kalbu.</span>
+            <span class="block text-body-md text-neutral-600">Tonton lagi cara memakai Lenntera.</span>
           </span>
-          <RiArrowRightSLine class="h-5 w-5 shrink-0 text-neutral-400 group-hover:text-primary" aria-hidden="true" />
+          <RiArrowRightSLine class="h-5 w-5 shrink-0 text-neutral-400 group-hover:text-primary-dark" aria-hidden="true" />
         </button>
       </li>
     </ul>

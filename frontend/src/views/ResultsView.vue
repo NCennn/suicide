@@ -71,7 +71,7 @@ onMounted(async () => {
                 <span class="block text-title-md text-neutral-950">{{ video.recordedAt ? formatDateTime(video.recordedAt) : "–" }}</span>
                 <span v-if="currentLabel(video)" class="block text-body-md text-neutral-600">{{ currentLabel(video) }}</span>
               </span>
-              <RiArrowRightSLine class="h-5 w-5 shrink-0 text-neutral-400 group-hover:text-primary" aria-hidden="true" />
+              <RiArrowRightSLine class="h-5 w-5 shrink-0 text-neutral-400 group-hover:text-primary-dark" aria-hidden="true" />
             </RouterLink>
             <StatusHistory class="px-5 pb-5" :changes="changesFor(video.id)" :report-path="`/hasil/video/${video.id}`" />
           </li>

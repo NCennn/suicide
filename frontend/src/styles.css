@@ -14,7 +14,7 @@
   }
 
   :focus-visible {
-    @apply outline outline-2 outline-offset-2 outline-primary;
+    @apply outline outline-2 outline-offset-2 outline-primary-dark;
   }
 
   ::selection {
@@ -60,7 +60,7 @@
   }
 
   .btn-primary {
-    @apply btn bg-primary text-white hover:bg-primary-800 active:bg-primary-900 disabled:bg-neutral-200 disabled:text-neutral-500;
+    @apply btn bg-primary-dark text-white hover:bg-primary-900 active:bg-primary-950 disabled:bg-neutral-200 disabled:text-neutral-500;
   }
 
   .btn-outline {
@@ -114,7 +114,7 @@
   }
 
   .input {
-    @apply w-full rounded-control border border-neutral-200 bg-white px-4 py-3 text-body-lg text-neutral-950 transition-colors duration-150 placeholder:text-neutral-400 hover:border-neutral-300 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-200 aria-[invalid=true]:border-danger disabled:bg-neutral-light;
+    @apply w-full rounded-control border border-neutral-200 bg-white px-4 py-3 text-body-lg text-neutral-950 transition-colors duration-150 placeholder:text-neutral-400 hover:border-neutral-300 focus:border-primary-dark focus:outline-none focus:ring-2 focus:ring-primary-200 aria-[invalid=true]:border-danger disabled:bg-neutral-light;
   }
 
   textarea.input {
@@ -131,7 +131,7 @@
   }
 
   .report-row {
-    @apply grid grid-cols-[10rem_minmax(0,1fr)] gap-3 border-b border-neutral-100 py-2.5;
+    @apply grid grid-cols-1 gap-1 border-b border-neutral-100 py-2.5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-3;
   }
 
   /* Sorot singkat saat pertanyaan rekaman berganti; dimatikan oleh aturan reduced-motion di atas. */
@@ -146,7 +146,7 @@
   margin: 16mm 14mm 18mm;
 
   @bottom-left {
-    content: "Cemilan Kalbu";
+    content: "Lenntera";
     font: 400 8pt theme("fontFamily.sans");
     color: theme("colors.neutral.500");
   }
@@ -161,10 +161,10 @@
 @keyframes question-highlight {
   0% {
     transform: scale(1.04);
-    box-shadow: 0 0 0 12px rgb(181 68 255 / 0.55);
+    box-shadow: 0 0 0 12px theme("colors.primary.DEFAULT / 55%");
   }
   100% {
     transform: scale(1);
-    box-shadow: 0 0 0 4px rgb(181 68 255 / 0.35);
+    box-shadow: 0 0 0 4px theme("colors.primary.DEFAULT / 35%");
   }
 }

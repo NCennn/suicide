@@ -64,7 +64,9 @@ describe("laporan untuk orang tua dan pimpinan kampus (WhatsApp)", () => {
   // Data yang disisipkan worker: hanya kelas hasil, tanpa probabilitas dan transkrip; note null = perubahan lama tanpa catatan.
   function renderShared(statusChangeData: typeof statusChange | null) {
     const report = {
-      session: { id: "7", recordedAt: "2026-10-24T03:00:00.000Z", consultation: null, screeningReport: { results: [{ model: "multimodal-svm", prediction: "krisis" }] } },
+      session: { id: "7", recordedAt: "2026-10-24T03:00:00.000Z", consultation: null,
+        phq9: { version: "phq9-id-v1", answers: Array(9).fill(3), totalScore: 27, submittedAt: "2026-11-16T12:00:00.000Z" },
+        screeningReport: { results: [{ model: "multimodal-svm", prediction: "krisis" }] } },
       patient: { fullName: "Budi", email: "budi@kampus.ac.id" },
       statusChange: statusChangeData
     };
@@ -101,6 +103,8 @@ describe("laporan untuk orang tua dan pimpinan kampus (WhatsApp)", () => {
     expect(text).not.toContain("Indikator dari rekaman video");
     expect(text).not.toContain("Rekaman dan transkrip");
     expect(text).not.toContain("DASS-21");
+    expect(text).not.toContain("Hasil PHQ-9");
+    expect(text).not.toContain("Skor 27 dari 27");
   });
 });
 
@@ -115,6 +119,19 @@ describe("laporan tes di aplikasi", () => {
     expect(text).toContain(statusChange.note);
     expect(text).not.toContain("Indikator dari rekaman video");
     expect(text).not.toContain("Rekaman dan transkrip");
+  });
+
+  it("menampilkan PHQ-9 terpisah dari hasil video dan menandai item 9 meski skor total rendah", async () => {
+    vi.mocked(api.myVideoSession).mockResolvedValue({
+      session: session({ statusChanges: [], screeningReport: screened("tidak_krisis"),
+        phq9: { version: "phq9-id-v1", answers: [0, 0, 0, 0, 0, 0, 0, 0, 1], totalScore: 1, submittedAt: "2026-11-16T12:00:00.000Z" } })
+    } as never);
+    const wrapper = await render("/hasil/video/7");
+    expect(wrapper.text()).toContain("Tidak krisis");
+    const phq9 = wrapper.get("[aria-labelledby='phq9-result-title']");
+    expect(phq9.text()).toContain("Skor 1 dari 27");
+    expect(phq9.text()).toContain("Pertanyaan 9 perlu ditinjau");
+    expect(phq9.findAll("li")).toHaveLength(9);
   });
 
   it("menampilkan hasil awal model lewat ?perubahan=awal (tombol Laporan sebelumnya), tanpa probabilitas", async () => {

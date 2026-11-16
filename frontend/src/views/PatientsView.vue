@@ -107,7 +107,7 @@ onMounted(async () => {
                 {{ item.reportCount ? `${item.reportCount} hasil, terakhir ${formatDate(item.lastReportAt)}` : "Belum mengikuti tes" }}
               </span>
             </span>
-            <RiArrowRightSLine class="h-5 w-5 shrink-0 text-neutral-400 group-hover:text-primary" aria-hidden="true" />
+            <RiArrowRightSLine class="h-5 w-5 shrink-0 text-neutral-400 group-hover:text-primary-dark" aria-hidden="true" />
           </RouterLink>
         </li>
         <li v-if="filtered.length === 0" class="p-6 text-center text-body-md text-neutral-600">
