@@ -19,13 +19,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 python3
 COPY screening /app/screening
 
 RUN python3 -m venv /app/screening/.venv \
-    && /app/screening/.venv/bin/pip install --no-cache-dir \
-       torch==2.11.0 torchvision==0.26.0 \
-       --index-url https://download.pytorch.org/whl/cpu \
-    && /app/screening/.venv/bin/pip install --no-cache-dir \
+    && /app/screening/.venv/bin/python -m pip install \
+       --no-cache-dir --upgrade pip \
+    && /app/screening/.venv/bin/python -m pip install \
+       --no-cache-dir \
+       --index-url https://pypi.org/simple \
+       --extra-index-url https://download.pytorch.org/whl/cpu \
+       "torch==2.11.0+cpu" \
+       "torchvision==0.26.0+cpu" \
+    && /app/screening/.venv/bin/python -m pip install \
+       --no-cache-dir \
        -r /app/screening/requirements.txt \
+    && /app/screening/.venv/bin/python -m pip check \
     && /app/screening/.venv/bin/python -c \
-       "import torch; assert torch.version.cuda is None, 'Expected CPU-only PyTorch'"
+       "import torch; import torchvision; assert torch.version.cuda is None; print(torch.__version__, torchvision.__version__)"
+
 # Cache model Whisper (diunduh sekali saat pertama dipakai) harus bisa ditulis user node.
 ENV HF_HOME=/hf-cache
 RUN mkdir -p /media /hf-cache && chown node:node /media /hf-cache
