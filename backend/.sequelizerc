@@ -1,7 +1,7 @@
-import path from "node:path";
+const path = require("path");
 
-export const config = path.resolve("config", "sequelize.cjs");
-const migrationsPath = path.resolve("migrations");
-const seedersPath = path.resolve("seeders");
-
-export { migrationsPath as "migrations-path", seedersPath as "seeders-path" };
+module.exports = {
+  config: path.resolve("config", "sequelize.cjs"),
+  "migrations-path": path.resolve("migrations"),
+  "seeders-path": path.resolve("seeders")
+};

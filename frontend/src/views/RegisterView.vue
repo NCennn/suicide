@@ -9,6 +9,7 @@ const router = useRouter();
 const auth = useAuthStore();
 const fullName = ref("");
 const email = ref("");
+const studentId = ref("");
 const parentWhatsapp = ref("");
 const password = ref("");
 
@@ -17,6 +18,7 @@ async function submit() {
     await auth.register({
       fullName: fullName.value,
       email: email.value,
+      studentId: studentId.value || undefined,
       parentWhatsapp: parentWhatsapp.value,
       password: password.value
     });
@@ -41,6 +43,10 @@ async function submit() {
         <input id="register-email" v-model="email" class="input" type="email" autocomplete="email" required />
       </div>
       <div class="field">
+        <label for="register-student-id" class="field-label">Nomor mahasiswa <span class="text-neutral-500">(opsional)</span></label>
+        <input id="register-student-id" v-model="studentId" class="input" type="text" autocomplete="off" />
+      </div>
+      <div class="field">
         <label for="register-parent-wa" class="field-label">No. WhatsApp orang tua/wali</label>
         <input
           id="register-parent-wa"
@@ -54,7 +60,7 @@ async function submit() {
           required
         />
         <p id="register-parent-wa-hint" class="field-hint">
-          Setiap perubahan tahap konsultasimu (misalnya "Konsultasi pendamping" atau "Konsultasi psikolog") dikirim otomatis ke nomor ini. Skor dan hasil skrining tidak dikirim.
+          Setiap perubahan tahap konsultasimu (misalnya "Konsultasi dosen" atau "Konsultasi psikolog") dikirim otomatis ke nomor ini. Skor dan hasil skrining tidak dikirim.
         </p>
       </div>
       <div class="field">

@@ -15,7 +15,7 @@ const users = ref<(AdminUser & { createdAt?: string })[]>([]);
 const loading = ref(true);
 const saving = ref(false);
 const error = ref<string | null>(null);
-const form = reactive({ fullName: "", email: "", role: "psychologist" as "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse", password: "" });
+const form = reactive({ fullName: "", email: "", role: "psychologist" as "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist", password: "" });
 
 async function load() {
   if (!auth.token) return;
@@ -54,7 +54,7 @@ onMounted(load);
     <AppAlert v-if="error" class="mt-6" tone="danger">{{ error }}</AppAlert>
 
     <form class="card mt-8 space-y-5 p-6" aria-labelledby="create-user-title" @submit.prevent="create">
-      <h2 id="create-user-title" class="section-title">Tambah pendamping atau psikolog</h2>
+      <h2 id="create-user-title" class="section-title">Tambah dosen atau psikolog</h2>
       <div class="grid gap-5 sm:grid-cols-2">
         <div class="field">
           <label for="staff-name" class="field-label">Nama lengkap</label>
@@ -70,8 +70,7 @@ onMounted(load);
             <option value="psychologist">Psikolog Internal</option>
             <option value="external_psychologist">Psikolog</option>
             <option value="psychiatrist">Psikiater</option>
-            <option value="psychiatric_nurse">Perawat Spesialis Jiwa</option>
-            <option value="lecturer">Pendamping</option>
+            <option value="lecturer">Dosen</option>
           </select>
         </div>
         <div class="field">

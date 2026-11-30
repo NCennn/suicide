@@ -27,7 +27,7 @@ export const reportTemplates: Record<string, ReportTemplate> = {
     recommendations: [
       "Pertahankan pola tidur, makan, dan aktivitas fisik yang teratur.",
       "Jaga hubungan dengan teman, keluarga, atau komunitas.",
-      "Ceritakan kepada pendamping bila ada hal yang mengganggumu."
+      "Ceritakan kepada dosen pendamping bila ada hal yang mengganggumu."
     ],
     urgent: false
   },
@@ -37,15 +37,15 @@ export const reportTemplates: Record<string, ReportTemplate> = {
     title: "Terdeteksi tanda krisis",
     message: "Pola pada rekaman ini mirip dengan kelompok yang sedang mengalami krisis. Segera bicarakan dengan tenaga profesional.",
     overview:
-      "Pola pada rekaman ini paling mirip dengan kelompok peserta yang sedang mengalami krisis. Hasil model bisa keliru, tetapi lebih aman bila kondisimu segera ditinjau oleh pendamping dan tenaga profesional.",
+      "Pola pada rekaman ini paling mirip dengan kelompok peserta yang sedang mengalami krisis. Hasil model bisa keliru, tetapi lebih aman bila kondisimu segera ditinjau oleh dosen pendamping dan tenaga profesional.",
     attention: [
       "Jika kamu memiliki pikiran untuk menyakiti diri atau mengakhiri hidup, segera hubungi layanan darurat 112 atau layanan kesehatan jiwa Kemenkes di 119 ekstensi 8.",
       "Hindari menyendiri dalam waktu lama; tetap terhubung dengan orang yang kamu percaya."
     ],
     recommendations: [
-      "Hubungi pendamping sesegera mungkin melalui chat; pendamping dapat merujukmu ke psikolog internal.",
+      "Hubungi dosen pendamping sesegera mungkin melalui chat; dosen dapat merujukmu ke psikolog internal.",
       "Minta orang terdekat menemanimu saat mencari bantuan.",
-      "Kunjungi layanan konseling atau fasilitas kesehatan terdekat."
+      "Kunjungi layanan konseling kampus atau fasilitas kesehatan terdekat."
     ],
     urgent: true
   },
@@ -61,9 +61,9 @@ export const reportTemplates: Record<string, ReportTemplate> = {
       "Jauhkan benda yang dapat digunakan untuk menyakiti diri dan jangan sendirian; minta orang terdekat menemanimu sekarang."
     ],
     recommendations: [
-      "Hubungi pendamping atau psikolog sesegera mungkin melalui chat.",
+      "Hubungi dosen pendamping atau psikolog sesegera mungkin melalui chat.",
       "Datangi IGD rumah sakit atau fasilitas kesehatan terdekat bila kamu merasa tidak aman.",
-      "Kunjungi layanan konseling atau fasilitas kesehatan terdekat untuk pendampingan lanjutan."
+      "Kunjungi layanan konseling kampus untuk pendampingan lanjutan."
     ],
     urgent: true
   }
@@ -72,7 +72,7 @@ export const reportTemplates: Record<string, ReportTemplate> = {
 export const wellbeingTips = [
   { title: "Manajemen waktu", items: ["Buat jadwal harian yang realistis", "Tetapkan prioritas tugas", "Sisihkan waktu untuk istirahat"] },
   { title: "Self-care", items: ["Tidur cukup (7–8 jam)", "Makan teratur dan bergizi", "Olahraga ringan 30 menit/hari"] },
-  { title: "Dukungan sosial", items: ["Jalin komunikasi dengan teman", "Bergabung dengan komunitas positif", "Diskusi dengan orang terdekat atau pendamping"] }
+  { title: "Dukungan sosial", items: ["Jalin komunikasi dengan teman", "Bergabung dengan komunitas kampus", "Diskusi dengan dosen pembimbing"] }
 ];
 
 // Worker mengirim satu hasil; backend memakai results[0] sebagai status awal alur konsultasi.

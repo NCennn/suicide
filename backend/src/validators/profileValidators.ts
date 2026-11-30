@@ -7,8 +7,6 @@ export type ProfileInput = {
   faculty?: string | null;
   studyProgram?: string | null;
   sex?: "male" | "female" | null;
-  age?: number | null;
-  activity?: string | null;
   phone?: string | null;
   parentWhatsapp?: string;
   // Hanya profesional: nomor notifikasi WhatsApp; null = berhenti menerima.
@@ -68,20 +66,6 @@ export function validateProfileInput(body: unknown): ProfileInput {
     }
     input.sex = record.sex === "" ? null : (record.sex as "male" | "female" | null);
   }
-
-  if (record.age !== undefined) {
-    if (record.age === null || record.age === "") {
-      input.age = null;
-    } else {
-      const parsed = typeof record.age === "number" ? record.age : Number(String(record.age).trim());
-      if (!Number.isInteger(parsed) || parsed < 1 || parsed > 120) {
-        throw new HttpError(400, "VALIDATION_ERROR", "age must be a valid age between 1 and 120");
-      }
-      input.age = parsed;
-    }
-  }
-  const activity = optionalText(record.activity, "activity", 160);
-  if (activity !== undefined) input.activity = activity;
 
   const phone = optionalText(record.phone, "phone", 32);
   if (phone !== undefined) {

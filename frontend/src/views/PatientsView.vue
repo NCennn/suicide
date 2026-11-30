@@ -36,7 +36,7 @@ const filtered = computed(() => {
   const term = search.value.trim().toLocaleLowerCase("id-ID");
   if (!term) return inTab(tab.value);
   return inTab(tab.value).filter(({ patient }) =>
-    patient.fullName.toLocaleLowerCase("id-ID").includes(term)
+    [patient.fullName, patient.studentId ?? "", patient.university ?? ""].some((value) => value.toLocaleLowerCase("id-ID").includes(term))
   );
 });
 
@@ -89,7 +89,7 @@ onMounted(async () => {
       <div class="relative mt-4 max-w-sm">
         <label for="patient-search" class="sr-only">Cari pasien</label>
         <RiSearchLine class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
-        <input id="patient-search" v-model="search" class="input pl-10" type="search" placeholder="Cari nama pasien" />
+        <input id="patient-search" v-model="search" class="input pl-10" type="search" placeholder="Cari nama, NIM, atau universitas" />
       </div>
       <ul id="panel-patients" class="card mt-4 divide-y divide-neutral-100 overflow-hidden" role="tabpanel" :aria-labelledby="`tab-${tab}`">
         <li v-for="item in filtered" :key="item.patient.id">
@@ -99,6 +99,9 @@ onMounted(async () => {
                 {{ item.patient.fullName }}
                 <span v-if="newAssignments.has(String(item.assignmentId))" class="badge bg-primary-light text-primary-900">Baru</span>
                 <StatusBadge v-if="isDone(item)" tone="success">Selesai</StatusBadge>
+              </span>
+              <span class="block text-body-md text-neutral-600">
+                {{ [item.patient.studentId, item.patient.university].filter(Boolean).join(", ") || "Data mahasiswa belum diisi" }}
               </span>
               <span class="mt-1 block text-body-sm text-neutral-500">
                 {{ item.reportCount ? `${item.reportCount} hasil, terakhir ${formatDate(item.lastReportAt)}` : "Belum mengikuti tes" }}

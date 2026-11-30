@@ -16,7 +16,7 @@ const isLecturer = ref(false);
 const loading = ref(true);
 const loadError = ref<string | null>(null);
 
-const form = reactive({ fullName: "", sex: "" as "" | "male" | "female", age: "", activity: "", phone: "", parentWhatsapp: "", whatsapp: "" });
+const form = reactive({ fullName: "", studentId: "", university: "", faculty: "", studyProgram: "", sex: "" as "" | "male" | "female", phone: "", parentWhatsapp: "", whatsapp: "" });
 const saving = ref(false);
 
 const passwords = reactive({ currentPassword: "", newPassword: "", confirm: "" });
@@ -32,9 +32,11 @@ onMounted(async () => {
     Object.assign(form, {
       fullName: result.user.fullName,
       whatsapp: result.user.whatsapp ?? "",
+      studentId: result.profile?.studentId ?? "",
+      university: result.profile?.university ?? "",
+      faculty: result.profile?.faculty ?? "",
+      studyProgram: result.profile?.studyProgram ?? "",
       sex: result.profile?.sex ?? "",
-      age: result.profile?.age != null ? String(result.profile.age) : "",
-      activity: result.profile?.activity ?? "",
       phone: result.profile?.phone ?? "",
       parentWhatsapp: result.profile?.parentWhatsapp ?? ""
     });
@@ -52,9 +54,11 @@ async function saveProfile() {
     const payload = isPatient.value
       ? {
           fullName: form.fullName,
+          studentId: form.studentId,
+          university: form.university,
+          faculty: form.faculty,
+          studyProgram: form.studyProgram,
           sex: form.sex || null,
-          age: form.age === "" ? null : Number(form.age),
-          activity: form.activity,
           phone: form.phone,
           parentWhatsapp: form.parentWhatsapp
         }
@@ -109,8 +113,8 @@ async function changePassword() {
         <template v-if="isPatient">
           <div class="grid gap-5 sm:grid-cols-2">
             <div class="field">
-              <label for="profile-age" class="field-label">Usia</label>
-              <input id="profile-age" v-model="form.age" class="input" type="number" min="1" max="120" placeholder="Contoh: 21" required />
+              <label for="profile-student-id" class="field-label">Nomor mahasiswa</label>
+              <input id="profile-student-id" v-model="form.studentId" class="input" maxlength="64" autocomplete="off" />
             </div>
             <div class="field">
               <label for="profile-sex" class="field-label">Jenis kelamin</label>
@@ -122,9 +126,20 @@ async function changePassword() {
             </div>
           </div>
           <div class="field">
-            <label for="profile-activity" class="field-label">Aktivitas</label>
-            <input id="profile-activity" v-model="form.activity" class="input" maxlength="160" placeholder="Contoh: Bekerja, Pelajar, Wirausaha" required />
+            <label for="profile-university" class="field-label">Universitas</label>
+            <input id="profile-university" v-model="form.university" class="input" maxlength="160" autocomplete="organization" />
           </div>
+          <div class="grid gap-5 sm:grid-cols-2">
+            <div class="field">
+              <label for="profile-faculty" class="field-label">Fakultas</label>
+              <input id="profile-faculty" v-model="form.faculty" class="input" maxlength="160" autocomplete="off" aria-describedby="profile-unit-hint" required />
+            </div>
+            <div class="field">
+              <label for="profile-study-program" class="field-label">Program studi</label>
+              <input id="profile-study-program" v-model="form.studyProgram" class="input" maxlength="160" autocomplete="off" aria-describedby="profile-unit-hint" required />
+            </div>
+          </div>
+          <p id="profile-unit-hint" class="field-hint">Wajib sebelum tes. Menentukan dekan dan kaprodi yang menerima notifikasi hasil tesmu; tulis sesuai nama resmi.</p>
           <div class="field">
             <label for="profile-phone" class="field-label">No. handphone</label>
             <input id="profile-phone" v-model="form.phone" class="input" type="tel" maxlength="32" autocomplete="tel" aria-describedby="profile-phone-hint" />
@@ -162,7 +177,7 @@ async function changePassword() {
             aria-describedby="profile-wa-hint"
           />
           <p id="profile-wa-hint" class="field-hint">
-            <template v-if="isLecturer">Pasien memasukkan nomor ini setelah tes untuk terhubung dengan Anda sebagai pendamping; jika dikosongkan, pasien tidak dapat terhubung. </template>
+            <template v-if="isLecturer">Mahasiswa memasukkan nomor ini setelah tes untuk terhubung dengan Anda sebagai dosen pendamping; jika dikosongkan, mahasiswa tidak dapat terhubung. </template>
             Untuk notifikasi WhatsApp saat Anda mendapat pasien baru dan saat ada pesan chat yang belum dibaca lebih dari 1 jam. Kosongkan untuk berhenti
             menerima.
           </p>

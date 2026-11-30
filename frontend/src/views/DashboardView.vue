@@ -4,6 +4,7 @@ import { RouterLink } from "vue-router";
 import {
   RiArrowRightSLine,
   RiBarChartBoxLine,
+  RiBuilding2Line,
   RiChat3Line,
   RiEdit2Line,
   RiFileList3Line,
@@ -28,7 +29,7 @@ const auth = useAuthStore();
 const title = computed(() => dashboardTitle(auth.user?.role));
 const role = computed(() => auth.user?.role ?? "");
 
-const isProfessional = computed(() => ["lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"].includes(role.value));
+const isProfessional = computed(() => ["lecturer", "psychologist", "external_psychologist", "psychiatrist"].includes(role.value));
 
 // Video panduan terbuka otomatis sampai pertama kali ditutup; setelah itu lewat menu "Video panduan".
 const showTutorial = ref(auth.user?.tutorialSeen === false);
@@ -47,9 +48,10 @@ const actions = computed(() =>
     { to: "/hasil", icon: RiBarChartBoxLine, title: "Hasil skrining", body: "Lihat riwayat dan perkembangan hasilmu.", visible: role.value === "patient" },
     { to: "/pasien", icon: RiUserHeartLine, title: "Pasien saya", body: "Lihat hasil pasien yang ditugaskan dan catat pendampingan.", visible: isProfessional.value },
     { to: "/pasien", icon: RiUserHeartLine, title: "Semua pasien", body: "Lihat hasil tes dan laporan lengkap semua pasien (hanya baca).", visible: role.value === "admin" },
-    { to: "/pengguna", icon: RiUserStarLine, title: "Pengguna", body: "Buat akun pendamping dan psikolog, lihat semua pengguna.", visible: role.value === "admin" },
+    { to: "/pengguna", icon: RiUserStarLine, title: "Pengguna", body: "Buat akun dosen dan psikolog, lihat semua pengguna.", visible: role.value === "admin" },
     { to: "/penugasan", icon: RiTeamLine, title: "Penugasan", body: "Tentukan profesional pendamping untuk pasien.", visible: role.value === "admin" },
-    { to: "/chat", icon: RiChat3Line, title: "Chat", body: role.value === "patient" ? "Kirim pesan ke pendamping atau psikolog." : "Balas pesan dari pasien.", visible: role.value !== "admin" },
+    { to: "/pimpinan-kampus", icon: RiBuilding2Line, title: "Pimpinan kampus", body: "Nomor WhatsApp rektorat, dekan, dan kaprodi penerima hasil tes.", visible: role.value === "admin" },
+    { to: "/chat", icon: RiChat3Line, title: "Chat", body: role.value === "patient" ? "Kirim pesan ke dosen atau psikolog." : "Balas pesan dari pasien.", visible: role.value !== "admin" },
     { to: "/kelola-artikel", icon: RiEdit2Line, title: "Kelola artikel edukasi", body: "Tulis, perbarui, dan terbitkan artikel.", visible: role.value !== "patient" },
     { to: "/profil", icon: RiUserSettingsLine, title: "Profil", body: "Perbarui data diri dan ganti password.", visible: true }
   ].filter((action) => action.visible)
