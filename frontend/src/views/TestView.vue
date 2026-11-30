@@ -33,9 +33,9 @@ const missing = computed(() =>
   loading.value
     ? []
     : [
-        !profile.value?.age && "usia",
-        !profile.value?.activity && "aktivitas",
-        !profile.value?.parentWhatsapp && "nomor WhatsApp orang tua/wali"
+        !profile.value?.parentWhatsapp && "nomor WhatsApp orang tua/wali",
+        !profile.value?.faculty && "fakultas",
+        !profile.value?.studyProgram && "program studi"
       ].filter((item): item is string => Boolean(item))
 );
 const profileDialog = ref<InstanceType<typeof ProfileCompletionDialog> | null>(null);
@@ -171,15 +171,15 @@ async function runScreening() {
         </li>
         <li class="flex gap-3">
           <RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary-dark" aria-hidden="true" />Hasil diproses dari rekamanmu, lalu laporan hasil tes dikirim lewat
-          WhatsApp ke orang tua/wali (tanpa rekaman dan transkrip).
+          WhatsApp ke orang tua/wali dan pimpinan kampus (tanpa rekaman dan transkrip).
         </li>
         <li class="flex gap-3">
-          <RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary-dark" aria-hidden="true" />Setelah tes, masukkan nomor HP pendampingmu untuk mulai konsultasi lewat chat.
+          <RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary-dark" aria-hidden="true" />Setelah tes, masukkan nomor HP dosen pendampingmu untuk mulai konsultasi lewat chat.
         </li>
       </ul>
       <AppAlert class="mt-6" tone="warning" title="Persetujuan tes dan rekaman">
         <p>
-          Dengan memulai tes, kamu menyetujui perekaman kamera dan mikrofon serta penyimpanan rekaman, transkrip, jawaban dan skor PHQ-9 yang dapat diakses oleh pendamping, psikolog, atau psikiater yang ditugaskan. Admin Lenntera juga dapat membaca seluruh data dan laporan tesmu, tanpa mengubahnya. Kamu juga menyetujui pengiriman laporan hasil video melalui WhatsApp kepada orang tua/wali, serta laporan peninjauan status dan alasan perubahan yang ditulis profesional terkait, tanpa indikator video, rekaman, transkrip, jawaban dan skor PHQ-9. Hasil analisis video ditetapkan oleh model; skor PHQ-9 disajikan tersendiri. Keduanya merupakan skrining, bukan diagnosis. Pemrosesan transkrip dilakukan di server aplikasi, di perangkat, atau melalui layanan pengenalan suara browser.
+          Dengan memulai tes, kamu menyetujui perekaman kamera dan mikrofon serta penyimpanan rekaman, transkrip, jawaban dan skor PHQ-9 yang dapat diakses oleh dosen, psikolog, atau psikiater yang ditugaskan. Admin Lenntera juga dapat membaca seluruh data dan laporan tesmu, tanpa mengubahnya. Kamu juga menyetujui pengiriman laporan hasil video melalui WhatsApp kepada orang tua/wali dan pimpinan kampus, serta laporan peninjauan status dan alasan perubahan yang ditulis profesional terkait, tanpa indikator video, rekaman, transkrip, jawaban dan skor PHQ-9. Hasil analisis video ditetapkan oleh model; skor PHQ-9 disajikan tersendiri. Keduanya merupakan skrining, bukan diagnosis. Pemrosesan transkrip dilakukan di server aplikasi, di perangkat, atau melalui layanan pengenalan suara browser.
         </p>
       </AppAlert>
       <AppAlert v-if="error" class="mt-6" tone="danger">{{ error }}</AppAlert>

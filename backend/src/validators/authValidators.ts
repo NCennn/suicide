@@ -67,44 +67,13 @@ export function validateLoginInput(body: unknown): LoginInput {
   return { email, password };
 }
 
-export type StaffInput = RegisterInput & { role: "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse" };
+export type StaffInput = RegisterInput & { role: "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" };
 
 export function validateStaffInput(body: unknown): StaffInput {
   const base = validateAccountInput(body);
   const role = (body as Record<string, unknown>).role;
-  if (role !== "lecturer" && role !== "psychologist" && role !== "external_psychologist" && role !== "psychiatrist" && role !== "psychiatric_nurse") {
-    throw new HttpError(400, "VALIDATION_ERROR", "role must be lecturer, psychologist, external_psychologist, psychiatrist, or psychiatric_nurse");
+  if (role !== "lecturer" && role !== "psychologist" && role !== "external_psychologist" && role !== "psychiatrist") {
+    throw new HttpError(400, "VALIDATION_ERROR", "role must be lecturer, psychologist, external_psychologist, or psychiatrist");
   }
   return { email: base.email, password: base.password, fullName: base.fullName, role };
-}
-
-export function validateForgotPasswordInput(body: unknown): { email: string } {
-  if (!body || typeof body !== "object") {
-    throw new HttpError(400, "VALIDATION_ERROR", "Request body is invalid");
-  }
-  const email = stringField((body as Record<string, unknown>).email, "email").toLowerCase();
-  if (!emailPattern.test(email)) {
-    throw new HttpError(400, "VALIDATION_ERROR", "Email format is invalid");
-  }
-  return { email };
-}
-
-export function validateResetPasswordInput(body: unknown): { email: string; code: string; newPassword: string } {
-  if (!body || typeof body !== "object") {
-    throw new HttpError(400, "VALIDATION_ERROR", "Request body is invalid");
-  }
-  const record = body as Record<string, unknown>;
-  const email = stringField(record.email, "email").toLowerCase();
-  const code = stringField(record.code, "code");
-  const newPassword = stringField(record.newPassword, "newPassword");
-  if (!emailPattern.test(email)) {
-    throw new HttpError(400, "VALIDATION_ERROR", "Email format is invalid");
-  }
-  if (!/^\d{6}$/.test(code)) {
-    throw new HttpError(400, "VALIDATION_ERROR", "Verification code must be 6 digits");
-  }
-  if (newPassword.length < 12) {
-    throw new HttpError(400, "VALIDATION_ERROR", "Password must be at least 12 characters");
-  }
-  return { email, code, newPassword };
 }

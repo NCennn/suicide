@@ -1,12 +1,11 @@
-import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import argon2 from "argon2";
 import jwt, { type SignOptions } from "jsonwebtoken";
-import { Op, UniqueConstraintError } from "sequelize";
-import { sequelize, PasswordResetToken, PatientProfile, User, type Role } from "../models/index.js";
+import { UniqueConstraintError } from "sequelize";
+import { sequelize, PatientProfile, User, type Role } from "../models/index.js";
 import { env } from "../config/env.js";
 import { HttpError } from "../errors/httpError.js";
 import { writeAudit } from "./auditService.js";
-import { sendPasswordResetEmail } from "./emailService.js";
 import { verifyGoogleIdToken } from "./googleIdToken.js";
 import type { LoginInput, RegisterInput, StaffInput } from "../validators/authValidators.js";
 
@@ -118,59 +117,4 @@ export async function loginWithGoogle(credential: string): Promise<{ user: SafeU
 export async function getSafeUserById(id: string): Promise<SafeUser | null> {
   const user = await User.findByPk(id);
   return user ? toSafeUser(user) : null;
-}
-
-function hashResetCode(code: string): string {
-  return createHash("sha256").update(code).digest("hex");
-}
-
-const resetTtlMs = 15 * 60 * 1000;
-const maxResetAttempts = 5;
-
-export async function requestPasswordReset(email: string): Promise<{ sent: boolean; message: string }> {
-  const user = await User.findOne({ where: { email } });
-  if (user && user.status === "active") {
-    const code = String(randomInt(100000, 1000000));
-    const expiresAt = new Date(Date.now() + resetTtlMs);
-    await sequelize.transaction(async (transaction) => {
-      await PasswordResetToken.update({ usedAt: new Date() }, { where: { userId: user.id, usedAt: null }, transaction });
-      await PasswordResetToken.create({ userId: Number(user.id), codeHash: hashResetCode(code), expiresAt }, { transaction });
-    });
-    const baseUrl = env.corsOrigin.split(",")[0]?.trim() || "http://localhost:5173";
-    const resetUrl = `${baseUrl}/reset-password?email=${encodeURIComponent(email)}&code=${encodeURIComponent(code)}`;
-    await sendPasswordResetEmail({ to: user.email, fullName: user.fullName, code, resetUrl });
-    await writeAudit({ actorUserId: user.id, action: "auth.password_reset.requested", targetType: "user", targetId: user.id });
-  }
-  return {
-    sent: true,
-    message: "Jika email terdaftar, kode verifikasi reset password telah dikirim ke email Anda."
-  };
-}
-
-export async function resetPassword(input: { email: string; code: string; newPassword: string }): Promise<{ success: boolean }> {
-  const user = await User.findOne({ where: { email: input.email } });
-  if (!user || user.status !== "active") {
-    throw new HttpError(400, "INVALID_RESET_CODE", "Kode verifikasi tidak valid atau sudah kedaluwarsa");
-  }
-  const token = await PasswordResetToken.findOne({
-    where: { userId: user.id, usedAt: null, expiresAt: { [Op.gt]: new Date() } },
-    order: [["id", "DESC"]]
-  });
-  if (!token || token.attempts >= maxResetAttempts) {
-    throw new HttpError(400, "INVALID_RESET_CODE", "Kode verifikasi tidak valid atau sudah kedaluwarsa");
-  }
-  const expected = Buffer.from(token.codeHash, "hex");
-  const actual = Buffer.from(hashResetCode(input.code), "hex");
-  if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
-    await token.update({ attempts: token.attempts + 1 });
-    throw new HttpError(400, "INVALID_RESET_CODE", "Kode verifikasi tidak valid atau sudah kedaluwarsa");
-  }
-
-  const passwordHash = await argon2.hash(input.newPassword, { type: argon2.argon2id });
-  await sequelize.transaction(async (transaction) => {
-    await user.update({ passwordHash, mustChangePassword: false }, { transaction });
-    await token.update({ usedAt: new Date() }, { transaction });
-  });
-  await writeAudit({ actorUserId: user.id, action: "auth.password_reset.completed", targetType: "user", targetId: user.id });
-  return { success: true };
 }

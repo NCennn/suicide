@@ -144,18 +144,6 @@ export const api = {
   logout(token: string) {
     return request<{ success: boolean }>("/auth/logout", { method: "POST" }, token);
   },
-  forgotPassword(email: string) {
-    return request<{ sent: boolean; message: string }>("/auth/forgot-password", {
-      method: "POST",
-      body: JSON.stringify({ email })
-    });
-  },
-  resetPassword(payload: { email: string; code: string; newPassword: string }) {
-    return request<{ success: boolean }>("/auth/reset-password", {
-      method: "POST",
-      body: JSON.stringify(payload)
-    });
-  },
 
   profile(token: string) {
     return request<{ user: SafeUser; profile: PatientProfileData | null }>("/profile", {}, token);
@@ -319,7 +307,7 @@ export const api = {
   adminUsers(token: string) {
     return request<{ users: AdminUser[] }>("/admin/users", {}, token);
   },
-  createStaffUser(token: string, payload: { fullName: string; email: string; password: string; role: "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse" }) {
+  createStaffUser(token: string, payload: { fullName: string; email: string; password: string; role: "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" }) {
     return request<{ user: AdminUser }>("/admin/users", { method: "POST", body: JSON.stringify(payload) }, token);
   },
   campusLeaders(token: string) {

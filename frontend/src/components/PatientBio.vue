@@ -16,8 +16,8 @@ const rows = computed(() => {
   if (!p) return [];
   return [
     { label: "Nama", value: p.fullName },
-    { label: "Usia", value: p.age != null ? `${p.age} tahun` : "Belum diisi" },
-    { label: "Aktivitas", value: p.activity ?? "Belum diisi" },
+    { label: "Nomor mahasiswa", value: p.studentId ?? "Belum diisi" },
+    { label: "Universitas", value: p.university ?? "Belum diisi" },
     { label: "Jenis kelamin", value: p.sex ? sexLabels[p.sex] : "Belum diisi" },
     { label: "Email", value: p.email },
     { label: "No. handphone", value: p.phone ?? "Belum diisi" }

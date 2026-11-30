@@ -7,7 +7,7 @@ import { Assignment, ConsultationFlow, Conversation, ConversationMember, Message
 import { writeAudit } from "./auditService.js";
 import { privateMediaPath, writePrivateMedia } from "./mediaStorage.js";
 
-const professionalRoles = ["lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"];
+const professionalRoles = ["lecturer", "psychologist", "external_psychologist", "psychiatrist"];
 
 type CurrentUser = { id: string; role: string };
 

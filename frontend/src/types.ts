@@ -1,4 +1,4 @@
-export type Role = "patient" | "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse" | "admin";
+export type Role = "patient" | "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "admin";
 
 export type SafeUser = {
   id: string;
@@ -39,8 +39,6 @@ export type PatientProfileData = {
   studentId: string | null;
   university: string | null;
   sex: "male" | "female" | null;
-  age?: number | null;
-  activity?: string | null;
   phone: string | null;
   // Hanya dikirim ke pemilik profil.
   parentWhatsapp?: string | null;
