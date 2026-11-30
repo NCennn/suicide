@@ -79,7 +79,7 @@ describe("catatan profesional lain di halaman pasien", () => {
     const { wrapper, router } = await render("with_psychologist");
     const section = wrapper.get("section[aria-labelledby='professional-notes-title']");
     expect(section.text()).toContain("Dirujuk: sulit tidur dua minggu.");
-    expect(section.text()).toContain("Pak Budi (Dosen)");
+    expect(section.text()).toContain("Pak Budi (Pendamping)");
     // Tag tanpa "Pendampingan"; tombol cukup berlabel "Chat", nama penulis untuk pembaca layar.
     expect(section.text()).toContain("Psikolog internal");
     expect(section.text()).not.toContain("Pendampingan");

@@ -5,13 +5,15 @@ export function dashboardTitle(role: Role | undefined): string {
     case "admin":
       return "Dashboard Admin";
     case "lecturer":
-      return "Dashboard Dosen";
+      return "Dashboard Pendamping";
     case "psychologist":
       return "Dashboard Psikolog Internal";
     case "external_psychologist":
       return "Dashboard Psikolog";
     case "psychiatrist":
       return "Dashboard Psikiater";
+    case "psychiatric_nurse":
+      return "Dashboard Perawat Spesialis Jiwa";
     default:
       return "Dashboard Pasien";
   }
@@ -19,10 +21,11 @@ export function dashboardTitle(role: Role | undefined): string {
 
 export const roleNames: Record<Role, string> = {
   patient: "Pasien",
-  lecturer: "Dosen",
+  lecturer: "Pendamping",
   psychologist: "Psikolog Internal",
   external_psychologist: "Psikolog",
   psychiatrist: "Psikiater",
+  psychiatric_nurse: "Perawat Spesialis Jiwa",
   admin: "Admin"
 };
 

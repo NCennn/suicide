@@ -10,6 +10,8 @@ export class PatientProfile extends Model<InferAttributes<PatientProfile>, Infer
   declare faculty: CreationOptional<string | null>;
   declare studyProgram: CreationOptional<string | null>;
   declare sex: CreationOptional<"male" | "female" | null>;
+  declare age: CreationOptional<number | null>;
+  declare activity: CreationOptional<string | null>;
   declare phone: CreationOptional<string | null>;
   declare parentWhatsapp: CreationOptional<string | null>;
   declare createdAt: CreationOptional<Date>;
@@ -50,6 +52,14 @@ PatientProfile.init(
     },
     sex: {
       type: DataTypes.ENUM("male", "female"),
+      allowNull: true
+    },
+    age: {
+      type: DataTypes.INTEGER.UNSIGNED,
+      allowNull: true
+    },
+    activity: {
+      type: DataTypes.STRING(160),
       allowNull: true
     },
     phone: {

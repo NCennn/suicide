@@ -29,7 +29,7 @@ const services = [
   {
     icon: RiLightbulbLine,
     title: "Tindak lanjut terarah",
-    body: "Dosen atau psikolog yang ditugaskan dapat membantu menentukan langkah berikutnya sesuai kebijakan kampus."
+    body: "Pendamping atau psikolog yang ditugaskan dapat membantu menentukan langkah berikutnya secara tepat."
   }
 ];
 
@@ -65,7 +65,7 @@ onMounted(async () => {
         <h1 id="hero-title" class="mt-5 text-display-sm text-primary-950 sm:text-display-md">Kenali kondisimu,<br />temukan langkahmu.</h1>
         <p class="mt-5 max-w-md text-body-lg text-neutral-700">
           Bersama Lenntera, ambil langkah kecil untuk merawat dirimu.
-          Ruang skrining awal kesehatan mental untuk mahasiswa, lengkap dengan edukasi dan pendampingan dari profesional kampus.
+          Ruang skrining awal kesehatan mental, lengkap dengan edukasi dan pendampingan dari tenaga profesional.
         </p>
         <div class="mt-8 flex flex-wrap gap-3">
           <RouterLink class="btn-primary" :to="startTarget">{{ startLabel }}</RouterLink>
@@ -88,7 +88,7 @@ onMounted(async () => {
           <h2 class="mt-6 text-headline-md text-primary-950">Kamu bisa mulai<br />dari langkah kecil.</h2>
           <p class="mt-3 text-body-md text-neutral-600">Pahami kondisi saat ini dan bicarakan langkah berikutnya dengan pendampingmu.</p>
           <ol class="mt-6 space-y-4">
-            <li v-for="(step, index) in ['Jawab pertanyaan lewat rekaman', 'Lihat laporan skrining awal', 'Bicara dengan pendamping kampus']" :key="step" class="flex items-center gap-3 text-body-md text-neutral-800">
+            <li v-for="(step, index) in ['Jawab pertanyaan lewat rekaman', 'Lihat laporan skrining awal', 'Bicara dengan pendamping atau psikolog']" :key="step" class="flex items-center gap-3 text-body-md text-neutral-800">
               <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary-light text-label-md text-primary-dark">{{ index + 1 }}</span>
               {{ step }}
             </li>

@@ -201,8 +201,8 @@ onBeforeUnmount(() => {
           <p class="mt-3 text-body-md text-neutral-600">
             {{
               session.consultation.track === "lecturer_then_psychologist"
-                ? "Kamu didampingi dosen terlebih dahulu. Jika diperlukan, dosen dapat meneruskan ke psikolog internal, lalu ke psikolog dan psikiater. Konsultasi dapat selesai di tahap mana pun."
-                : "Kamu akan didampingi oleh dosen pendamping."
+                ? "Kamu didampingi pendamping terlebih dahulu. Jika diperlukan, pendamping dapat meneruskan ke psikolog internal, lalu ke psikolog dan psikiater. Konsultasi dapat selesai di tahap mana pun."
+                : "Kamu akan didampingi oleh pendamping."
             }}
           </p>
           <ConsultationStepper class="mt-5" :consultation="session.consultation" />
@@ -355,7 +355,7 @@ onBeforeUnmount(() => {
       <div v-if="!patientId" class="card mx-auto mt-6 flex max-w-3xl flex-col gap-4 bg-primary-light p-6 print:hidden sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 class="text-title-lg text-primary-950">Ingin membicarakan hasil ini?</h2>
-          <p class="mt-1 text-body-lg text-neutral-700">Kirim pesan ke dosen pendamping, atau baca materi kesehatan mental di Edukasi.</p>
+          <p class="mt-1 text-body-lg text-neutral-700">Kirim pesan ke pendamping, atau baca materi kesehatan mental di Edukasi.</p>
         </div>
         <div class="flex shrink-0 flex-wrap gap-3">
           <RouterLink to="/edukasi" class="btn-outline"><RiBookOpenLine aria-hidden="true" />Edukasi mental</RouterLink>

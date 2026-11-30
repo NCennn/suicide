@@ -9,23 +9,23 @@ export const videoQuestionSet = {
     },
     {
       title: "Pertanyaan narasi",
-      text: 'Silakan baca narasi ini: "Saat ini saya menjelaskan kondisi akademik dan emosi saya secara jujur, termasuk hal yang membuat saya tertekan atau kehilangan harapan."'
+      text: 'Silakan baca narasi ini: "Saat ini saya menjelaskan kondisi keseharian dan emosi saya secara jujur, termasuk hal yang membuat saya tertekan atau kehilangan harapan."'
     },
     {
-      title: "Keputusasaan terkait studi",
-      text: "Dalam 2 minggu terakhir, apakah Anda merasa putus asa atau merasa tidak akan berhasil menyelesaikan studi?"
+      title: "Keputusasaan terkait aktivitas",
+      text: "Dalam 2 minggu terakhir, apakah Anda merasa putus asa atau merasa tidak akan berhasil menjalani rencana atau tujuan Anda?"
     },
     {
       title: "Perasaan tidak berharga dan gagal",
-      text: "Apakah Anda sering merasa tidak berharga, bersalah, atau merasa selalu gagal dalam akademik?"
+      text: "Apakah Anda sering merasa tidak berharga, bersalah, atau merasa selalu gagal dalam menjalani keseharian?"
     },
     {
       title: "Pola tidur, nafsu makan, dan fokus",
-      text: "Bagaimana pola tidur, nafsu makan, dan kemampuan fokus belajar Anda akhir-akhir ini?"
+      text: "Bagaimana pola tidur, nafsu makan, dan kemampuan fokus Anda akhir-akhir ini?"
     },
     {
       title: "Menarik diri atau penggunaan zat",
-      text: "Apakah Anda cenderung menarik diri dari teman/dosen atau memakai zat tertentu untuk menenangkan diri?"
+      text: "Apakah Anda cenderung menarik diri dari teman atau orang sekitar, atau memakai zat tertentu untuk menenangkan diri?"
     },
     {
       title: "Pikiran menyakiti diri",
