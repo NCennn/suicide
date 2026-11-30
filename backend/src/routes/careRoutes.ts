@@ -18,13 +18,13 @@ import {
 
 // Profesional: setiap akses data pasien diperiksa terhadap penugasan aktif di service. Admin: membaca semua pasien (keputusan 2026-10-28).
 export const careRoutes = Router();
-careRoutes.use(authenticate, authorize(["lecturer", "psychologist", "external_psychologist", "psychiatrist", "admin"]));
+careRoutes.use(authenticate, authorize(["lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse", "admin"]));
 careRoutes.get("/patients", asyncHandler(listMyPatientsController));
 careRoutes.get("/patients/:patientId", asyncHandler(patientRecordController));
 careRoutes.get("/patients/:patientId/videos/:sessionId", asyncHandler(patientVideoReportController));
 careRoutes.get("/videos/:sessionId/media", asyncHandler(patientVideoMediaController));
 // Admin hanya membaca: route setelah baris ini (catatan, rujukan, status) khusus profesional.
-careRoutes.use(authorize(["lecturer", "psychologist", "external_psychologist", "psychiatrist"]));
+careRoutes.use(authorize(["lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"]));
 careRoutes.post("/videos/:sessionId/follow-ups", asyncHandler(createFollowUpController));
 careRoutes.put("/follow-ups/:followUpId", asyncHandler(updateFollowUpController));
 careRoutes.post("/consultations/:flowId/recommend-psychologist", asyncHandler(recommendPsychologistController));

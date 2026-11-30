@@ -25,3 +25,7 @@ __pycache__/
 
 # Model SVM/ONNX (256 MB) di-upload manual ke VPS, tidak masuk git
 /Model/
+
+vps_known_hosts
+
+vps_known_hosts

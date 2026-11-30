@@ -110,7 +110,7 @@ export async function listPendingMessages(limit: number) {
         withReport: row.withReport,
         // true: worker mencetak laporan lengkap dari GET /:id/report; false: PDF ringkasan dari GET /:id/report.pdf.
         fullReport: row.withReport && fullReportConsentPolicies.includes(await consentPolicy(flow)),
-        body: whatsappMessage(flow.patient?.fullName ?? "mahasiswa", flow.track, row.flowStatus, row.depressionStatus ?? null, row.recipient, professional)
+        body: whatsappMessage(flow.patient?.fullName ?? "pasien", flow.track, row.flowStatus, row.depressionStatus ?? null, row.recipient, professional)
       };
     })
   );
@@ -148,7 +148,7 @@ export function reportSummary(
   const steps = consultationSteps[track];
   const index = currentStepIndex(track, status);
   return [
-    ["Nama mahasiswa", patientName],
+    ["Nama pasien", patientName],
     // shortcut: tanggal ditulis dalam WIB; ganti bila kampus di zona waktu lain.
     ["Tanggal tes", testedAt.toLocaleDateString("id-ID", { dateStyle: "long", timeZone: "Asia/Jakarta" })],
     ["Status hasil skrining", depressionStatus ? `${depressionClasses[depressionStatus].label} (skrining awal, bukan diagnosis)` : "-"],
@@ -165,7 +165,7 @@ export async function outboxReportPdf(id: string): Promise<Buffer> {
   const flow = (row as (WhatsappOutbox & { ConsultationFlow?: FlowWithPatient }) | null)?.ConsultationFlow;
   if (!row?.withReport || row.status !== "pending" || !flow || !row.flowStatus) throw new HttpError(404, "OUTBOX_REPORT_NOT_FOUND", "Outbox report not found");
   const professional = await professionalName(flow, row.flowStatus);
-  const rows = reportSummary(flow.patient?.fullName ?? "mahasiswa", flow.track, row.flowStatus, row.depressionStatus ?? null, flow.createdAt, professional);
+  const rows = reportSummary(flow.patient?.fullName ?? "pasien", flow.track, row.flowStatus, row.depressionStatus ?? null, flow.createdAt, professional);
 
   // shortcut: font standar Helvetica (WinAnsi) - huruf di luar Latin-1 pada nama tampil salah; sematkan font TTF bila perlu.
   const doc = new PDFDocument({ size: "A4", margin: 56, info: { Title: "Laporan Hasil Tes Lenntera" } });
@@ -179,7 +179,7 @@ export async function outboxReportPdf(id: string): Promise<Buffer> {
   const left = doc.page.margins.left;
   const right = doc.page.width - doc.page.margins.right;
   doc.fillColor("#34452E").font("Helvetica-Bold").fontSize(18).text("Lenntera", left, 56);
-  doc.fillColor("#5D5D5D").font("Helvetica").fontSize(9).text("Skrining awal kesehatan mental mahasiswa", left, 80);
+  doc.fillColor("#5D5D5D").font("Helvetica").fontSize(9).text("Skrining awal kesehatan mental", left, 80);
   doc.strokeColor("#293824").lineWidth(3).moveTo(left, 104).lineTo(right, 104).stroke();
   doc.lineWidth(0.75).moveTo(left, 107.5).lineTo(right, 107.5).stroke();
   doc.fillColor("#262626").font("Helvetica-Bold").fontSize(18).text("Laporan Hasil Tes", left, 128);
@@ -189,7 +189,7 @@ export async function outboxReportPdf(id: string): Promise<Buffer> {
     .moveDown()
     .fontSize(9)
     .fillColor("#5D5D5D")
-    .text("Dokumen ini bersifat rahasia dan dikirim otomatis oleh aplikasi Lenntera. Hasil skrining awal bukan diagnosis; tindak lanjut dilakukan bersama dosen dan tenaga profesional.");
+    .text("Dokumen ini bersifat rahasia dan dikirim otomatis oleh aplikasi Lenntera. Hasil skrining awal bukan diagnosis; tindak lanjut dilakukan bersama pendamping dan tenaga profesional.");
   doc.end();
   return done;
 }

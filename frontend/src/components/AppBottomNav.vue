@@ -32,6 +32,7 @@ const tabs = computed(() => {
     case "psychologist":
     case "external_psychologist":
     case "psychiatrist":
+    case "psychiatric_nurse":
       return [home, { to: "/pasien", label: "Pasien", icon: RiUserHeartLine }, { to: "/chat", label: "Chat", icon: RiChat3Line }, manageArticles, profile];
     case "admin":
       return [home, { to: "/pengguna", label: "Pengguna", icon: RiUserStarLine }, { to: "/penugasan", label: "Penugasan", icon: RiTeamLine }, manageArticles, profile];

@@ -5,7 +5,7 @@ import { PatientProfile, User, sequelize } from "../models/index.js";
 import type { PasswordChangeInput, ProfileInput } from "../validators/profileValidators.js";
 import { writeAudit } from "./auditService.js";
 
-const patientFields = ["studentId", "university", "faculty", "studyProgram", "sex", "phone", "parentWhatsapp"] as const;
+const patientFields = ["studentId", "university", "faculty", "studyProgram", "sex", "age", "activity", "phone", "parentWhatsapp"] as const;
 
 function present(user: User, profile: PatientProfile | null) {
   return {
@@ -17,6 +17,8 @@ function present(user: User, profile: PatientProfile | null) {
           faculty: profile.faculty ?? null,
           studyProgram: profile.studyProgram ?? null,
           sex: profile.sex ?? null,
+          age: profile.age ?? null,
+          activity: profile.activity ?? null,
           phone: profile.phone ?? null,
           parentWhatsapp: profile.parentWhatsapp ?? null
         }
@@ -40,7 +42,7 @@ export async function updateProfile(userId: string, input: ProfileInput) {
   const user = await requireActiveUser(userId);
   const touchesPatientFields = patientFields.some((field) => input[field] !== undefined);
   if (touchesPatientFields && user.role !== "patient") {
-    throw new HttpError(403, "FORBIDDEN", "Only patients have a student profile");
+    throw new HttpError(403, "FORBIDDEN", "Only patients have a profile");
   }
   if (input.whatsapp !== undefined && (user.role === "patient" || user.role === "admin")) {
     throw new HttpError(403, "FORBIDDEN", "Only professionals receive WhatsApp notifications");

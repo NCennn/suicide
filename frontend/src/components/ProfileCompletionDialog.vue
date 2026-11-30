@@ -14,11 +14,9 @@ const auth = useAuthStore();
 const dialog = ref<HTMLDialogElement | null>(null);
 const form = reactive({
   fullName: "",
-  studentId: "",
+  age: "",
   sex: "" as "" | "male" | "female",
-  university: "",
-  faculty: "",
-  studyProgram: "",
+  activity: "",
   phone: "",
   parentWhatsapp: ""
 });
@@ -29,7 +27,7 @@ const error = ref<string | null>(null);
 // Urutan dan kata-kata sama dengan halaman Profil; half = sebaris berdua mulai sm.
 const fields: Array<{ key: Key; label: string; hint?: string; half?: boolean; options?: Array<{ value: string; label: string }>; attrs: Record<string, string | number | boolean> }> = [
   { key: "fullName", label: "Nama lengkap", attrs: { autocomplete: "name", maxlength: 120, required: true } },
-  { key: "studentId", label: "Nomor mahasiswa", half: true, attrs: { maxlength: 64, autocomplete: "off" } },
+  { key: "age", label: "Usia", half: true, attrs: { type: "number", min: 1, max: 120, placeholder: "Contoh: 21", required: true } },
   {
     key: "sex",
     label: "Jenis kelamin",
@@ -41,14 +39,7 @@ const fields: Array<{ key: Key; label: string; hint?: string; half?: boolean; op
     ],
     attrs: {}
   },
-  { key: "university", label: "Universitas", attrs: { maxlength: 160, autocomplete: "organization" } },
-  // pattern: isian berisi spasi saja ditolak di sini, bukan tersimpan kosong oleh server.
-  { key: "faculty", label: "Fakultas", attrs: { maxlength: 160, autocomplete: "off", pattern: ".*\\S.*", required: true } },
-  {
-    key: "studyProgram",
-    label: "Program studi",
-    attrs: { maxlength: 160, autocomplete: "off", pattern: ".*\\S.*", required: true }
-  },
+  { key: "activity", label: "Aktivitas", attrs: { maxlength: 160, placeholder: "Contoh: Bekerja, Pelajar, Wirausaha", pattern: ".*\\S.*", required: true } },
   { key: "phone", label: "No. handphone", attrs: { type: "tel", inputmode: "tel", maxlength: 32, autocomplete: "tel" } },
   {
     key: "parentWhatsapp",
@@ -66,7 +57,7 @@ const fields: Array<{ key: Key; label: string; hint?: string; half?: boolean; op
     }
   }
 ];
-const filled = (key: Key) => form[key].trim() !== "";
+const filled = (key: Key) => String(form[key] ?? "").trim() !== "";
 
 // Isian yang sudah ada menjadi nilai awal; yang sudah diketik tetap ada bila modal ditutup lalu dibuka lagi.
 watch(
@@ -74,11 +65,9 @@ watch(
   (profile) =>
     Object.assign(form, {
       fullName: auth.user?.fullName ?? "",
-      studentId: profile?.studentId ?? "",
+      age: profile?.age != null ? String(profile.age) : "",
       sex: profile?.sex ?? "",
-      university: profile?.university ?? "",
-      faculty: profile?.faculty ?? "",
-      studyProgram: profile?.studyProgram ?? "",
+      activity: profile?.activity ?? "",
       phone: profile?.phone ?? "",
       parentWhatsapp: profile?.parentWhatsapp ?? ""
     }),
@@ -90,7 +79,11 @@ async function save() {
   saving.value = true;
   error.value = null;
   try {
-    const { user, profile } = await api.updateProfile(auth.token, { ...form, sex: form.sex || null });
+    const { user, profile } = await api.updateProfile(auth.token, {
+      ...form,
+      age: String(form.age ?? "").trim() === "" ? null : Number(form.age),
+      sex: form.sex || null
+    });
     if (auth.user) auth.user.fullName = user.fullName;
     dialog.value?.close();
     if (profile) emit("saved", profile);

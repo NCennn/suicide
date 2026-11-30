@@ -16,7 +16,7 @@ HTMLDialogElement.prototype.close = function () {
   this.removeAttribute("open");
 };
 
-const saved: PatientProfileData = { studentId: null, university: null, sex: null, phone: null, parentWhatsapp: "6281234567890", faculty: "Teknik", studyProgram: "Informatika" };
+const saved: PatientProfileData = { studentId: null, university: null, sex: null, age: 22, activity: "Bekerja", phone: null, parentWhatsapp: "6281234567890", faculty: null, studyProgram: null };
 
 function render(profile: PatientProfileData | null) {
   const pinia = createPinia();
@@ -31,26 +31,25 @@ describe("modal lengkapi profil sebelum tes", () => {
 
   it("memakai isian yang ada, menyimpan semua isian profil, lalu menutup dan mengirim profil baru", async () => {
     vi.mocked(api.updateProfile).mockResolvedValue({ user: { fullName: "" } as never, profile: saved });
-    const wrapper = render({ ...saved, faculty: null, studyProgram: null });
+    const wrapper = render({ ...saved, age: null, activity: null, phone: null });
     expect(wrapper.get("dialog").attributes("open")).toBeDefined();
     expect((wrapper.get("#profile-dialog-parentWhatsapp").element as HTMLInputElement).value).toBe("6281234567890");
     // Isian terisi diberi tanda (garis hijau + centang); yang kosong tidak.
     expect(wrapper.get("#profile-dialog-parentWhatsapp").classes()).toContain("bg-successLight/40");
-    expect(wrapper.get("#profile-dialog-faculty").classes()).not.toContain("bg-successLight/40");
+    expect(wrapper.get("#profile-dialog-age").classes()).not.toContain("bg-successLight/40");
 
-    await wrapper.get("#profile-dialog-faculty").setValue("Teknik");
-    await wrapper.get("#profile-dialog-studyProgram").setValue("Informatika");
+    await wrapper.get("#profile-dialog-age").setValue("22");
+    await wrapper.get("#profile-dialog-activity").setValue("Bekerja");
+    await wrapper.get("#profile-dialog-phone").setValue("08123456789");
     await wrapper.get("form").trigger("submit");
     await flushPromises();
     // Semua isian Profil ikut tersimpan; jenis kelamin kosong dikirim null seperti halaman Profil.
     expect(api.updateProfile).toHaveBeenCalledWith("token", {
       fullName: "",
-      studentId: "",
+      age: 22,
       sex: null,
-      university: "",
-      faculty: "Teknik",
-      studyProgram: "Informatika",
-      phone: "",
+      activity: "Bekerja",
+      phone: "08123456789",
       parentWhatsapp: "6281234567890"
     });
     expect(wrapper.get("dialog").attributes("open")).toBeUndefined();

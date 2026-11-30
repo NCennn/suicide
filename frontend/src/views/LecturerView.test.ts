@@ -25,9 +25,9 @@ describe("nomor HP dosen setelah tes", () => {
   it("nomor yang cocok membuka chat dengan dosen itu", async () => {
     vi.mocked(api.assignLecturer).mockResolvedValue({ conversationId: "77" });
     const { wrapper, router } = await render("/dosen?hasil=7");
-    // Satu tombol saja, tanpa tautan ke laporan.
+    // Tombol verifikasi dan tautan lewati ke laporan hasil tes.
     expect(wrapper.findAll("button").map((button) => button.text())).toEqual(["Verifikasi"]);
-    expect(wrapper.find("a[href^='/hasil/video/']").exists()).toBe(false);
+    expect(wrapper.find("a[href='/hasil/video/7?baru=1']").exists()).toBe(true);
 
     await wrapper.get("#lecturer-phone").setValue("0812-3456-7890");
     await wrapper.get("form").trigger("submit");

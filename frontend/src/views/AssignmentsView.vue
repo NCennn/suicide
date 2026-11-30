@@ -19,7 +19,7 @@ const error = ref<string | null>(null);
 const form = reactive({ patientId: "", professionalId: "", notes: "" });
 
 const patients = computed(() => users.value.filter((user) => user.role === "patient" && user.status === "active"));
-const professionals = computed(() => users.value.filter((user) => ["lecturer", "psychologist", "external_psychologist", "psychiatrist"].includes(user.role) && user.status === "active"));
+const professionals = computed(() => users.value.filter((user) => ["lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"].includes(user.role) && user.status === "active"));
 
 async function load() {
   if (!auth.token) return;
@@ -87,7 +87,7 @@ onMounted(load);
           <div class="field">
             <label for="assign-professional" class="field-label">Profesional</label>
             <select id="assign-professional" v-model="form.professionalId" class="input" required>
-              <option value="" disabled>Pilih dosen atau psikolog</option>
+              <option value="" disabled>Pilih pendamping atau psikolog</option>
               <option v-for="user in professionals" :key="user.id" :value="String(user.id)">{{ user.fullName }}, {{ roleNames[user.role] }}</option>
             </select>
           </div>
