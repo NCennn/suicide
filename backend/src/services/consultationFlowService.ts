@@ -178,8 +178,11 @@ async function enqueueWhatsapp(flow: ConsultationFlow, transaction: Transaction,
       flowStatus: flow.status,
       depressionStatus: flow.depressionStatus ?? null,
       withReport: target.recipient === "professional" ? false : withReport,
-      statusChangeId: target.recipient === "professional" ? undefined : statusChangeId,
-      kind: target.recipient === "professional" ? ("new_patient" as const) : ("consultation" as const)
+      ...(target.recipient === "professional"
+        ? { kind: "new_patient" as const }
+        : statusChangeId !== undefined
+          ? { statusChangeId }
+          : {})
     })),
     { transaction }
   );

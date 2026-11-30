@@ -77,7 +77,7 @@ describe("care access control", () => {
   it("serves an assigned patient's video recording", async () => {
     videoFindOne.mockResolvedValue({ id: 5, userId: 1, storageKey: "1/5.webm", mimeType: "video/webm" });
     assignmentFindOne.mockResolvedValue({ id: 3 });
-    await expect(getPatientVideoMedia(psychologist, "5")).resolves.toMatchObject({ mimeType: "video/webm", file: expect.stringMatching(/1\/5\.webm$/) });
+    await expect(getPatientVideoMedia(psychologist, "5")).resolves.toMatchObject({ mimeType: "video/webm", file: expect.stringMatching(/1[\\/]5\.webm$/) });
   });
 
   it("hides full reports of an unassigned patient", async () => {
@@ -173,7 +173,7 @@ describe("admin read access", () => {
     getReportForPatient.mockResolvedValue({ id: 7 });
     videoFindOne.mockResolvedValue({ id: 5, userId: 2, storageKey: "2/5.webm", mimeType: "video/webm" });
     await expect(getPatientVideoReport(admin, "2", "7")).resolves.toEqual({ id: 7 });
-    await expect(getPatientVideoMedia(admin, "5")).resolves.toMatchObject({ mimeType: "video/webm", file: expect.stringMatching(/2\/5\.webm$/) });
+    await expect(getPatientVideoMedia(admin, "5")).resolves.toMatchObject({ mimeType: "video/webm", file: expect.stringMatching(/2[\\/]5\.webm$/) });
     expect(getReportForPatient).toHaveBeenCalledWith("2", "7");
     expect(userFindOne).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "2", role: "patient" } }));
     expect(assignmentFindOne).not.toHaveBeenCalled();

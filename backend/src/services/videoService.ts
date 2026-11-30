@@ -49,9 +49,12 @@ export async function startVideoSession(userId: string) {
   if (!consent) {
     throw new HttpError(403, "CONSENT_REQUIRED", "Video consent is required");
   }
-  const profile = await PatientProfile.findOne({ where: { userId }, attributes: ["parentWhatsapp"] });
+  const profile = await PatientProfile.findOne({ where: { userId }, attributes: ["parentWhatsapp", "faculty", "studyProgram"] });
   if (!profile?.parentWhatsapp) {
     throw new HttpError(409, "PARENT_WHATSAPP_REQUIRED", "Parent WhatsApp number is required before the test");
+  }
+  if (!profile.faculty || !profile.studyProgram) {
+    throw new HttpError(409, "STUDY_PROGRAM_REQUIRED", "Faculty and study program are required before the test");
   }
   await requireNoActiveConsultation(userId);
 

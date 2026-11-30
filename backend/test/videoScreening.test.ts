@@ -1,4 +1,5 @@
 import { EventEmitter } from "node:events";
+import path from "node:path";
 import { PassThrough } from "node:stream";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "../src/errors/httpError.js";
@@ -80,9 +81,9 @@ describe("video screening = test result", () => {
     const session = recorded(3);
     findOne.mockResolvedValue(session);
     await expect(runScreening("5", "3")).resolves.toEqual(workerReport);
-    expect(spawn.mock.calls[0][0]).toBe("/screening/.venv/bin/python");
-    expect(spawn.mock.calls[0][1]).toEqual(["screening_worker.py", "--model-dir", "/model"]);
-    expect(sent.at(-1)).toMatchObject({ session: 3, path: "/media/u/3.video", final: true });
+    expect(spawn.mock.calls[0][0]).toBe(path.join(path.resolve(process.cwd(), "/screening"), ".venv/bin/python"));
+    expect(spawn.mock.calls[0][1]).toEqual(["screening_worker.py", "--model-dir", path.resolve(process.cwd(), "/model")]);
+    expect(sent.at(-1)).toMatchObject({ session: 3, path: path.resolve(process.cwd(), "/media/u/3.video"), final: true });
     expect(session.update).toHaveBeenCalledWith({ screeningReport: workerReport }, { transaction: "tx" });
     expect(requireNoActiveConsultation).toHaveBeenCalledWith("5", "tx");
     expect(createFlow).toHaveBeenCalledWith(3, 5, "krisis", "tx");
