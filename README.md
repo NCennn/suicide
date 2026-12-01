@@ -54,7 +54,14 @@ Migration `20261010000500-convert-ids-to-auto-increment` mengubah seluruh PK/FK 
 
 Panduan deployment cPanel produksi ada di [`Docs/deployment-cpanel.md`](Docs/deployment-cpanel.md). Frontend dibuild sebagai `dist/`, sedangkan backend dijalankan melalui Setup Node.js App; database tetap MySQL/MariaDB.
 
+Setelah memperbarui kode backend lokal, jalankan kembali `npm run db:migrate --workspace backend`.
+Endpoint profil pasien memerlukan migrasi `20261129000100-add-age-activity-to-patient-profiles.cjs`.
+
 ## PHQ-9 setelah rekaman
+
+Persetujuan rekaman disimpan dengan sesi login yang valid sebelum aplikasi meminta
+izin kamera. Jika API menolak sesi dengan HTTP 401, aplikasi kembali ke halaman
+masuk agar pasien bisa masuk lagi dan memulai ulang tes.
 
 Sesi baru memakai persetujuan kalbu-video-consent-v0.9 dan wajib menyelesaikan
 sembilan pertanyaan PHQ-9 setelah video tersimpan, sebelum analisis model.

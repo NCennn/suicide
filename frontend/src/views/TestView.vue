@@ -7,7 +7,7 @@ import PageHeader from "../components/PageHeader.vue";
 import ProfileCompletionDialog from "../components/ProfileCompletionDialog.vue";
 import Phq9Form from "../components/Phq9Form.vue";
 import ScreeningLoading from "../components/ScreeningLoading.vue";
-import { api } from "../api";
+import { api, sessionExpired } from "../api";
 import { screenVideoWithOnnx } from "../screening";
 import { alertDialog, confirmDialog } from "../dialog";
 import { useAuthStore } from "../stores/auth";
@@ -78,7 +78,7 @@ onBeforeRouteLeave(
     confirmDialog("Keluar dari tes?", "Tes tidak dapat dijeda. Jika keluar sekarang, kamu harus mengulang dari tahap 1.", "Keluar dari tes", "Lanjutkan tes")
 );
 const beforeUnload = (event: BeforeUnloadEvent) => {
-  if (inProgress.value) event.preventDefault();
+  if (inProgress.value && !sessionExpired) event.preventDefault();
 };
 window.addEventListener("beforeunload", beforeUnload);
 onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));

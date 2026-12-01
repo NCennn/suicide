@@ -10,8 +10,10 @@ import { screenVideoWithOnnx } from "../screening";
 import Phq9Form from "../components/Phq9Form.vue";
 import TestView from "./TestView.vue";
 
+const authState = vi.hoisted(() => ({ sessionExpired: false }));
 vi.mock("../api", () => ({
   api: { profile: vi.fn(), myVideoReports: vi.fn(), submitVideoPhq9: vi.fn() },
+  get sessionExpired() { return authState.sessionExpired; },
   readStoredToken: () => "token", storeToken: vi.fn()
 }));
 vi.mock("../screening", () => ({ screenVideoWithOnnx: vi.fn() }));
@@ -47,11 +49,21 @@ async function fill(wrapper: ReturnType<typeof mount>) {
 describe("test stages: video, PHQ-9, analysis", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    authState.sessionExpired = false;
     vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     vi.mocked(api.profile).mockResolvedValue({ user: {}, profile: { age: 22, activity: "Bekerja", parentWhatsapp: "6281200000000" } } as never);
     vi.mocked(api.myVideoReports).mockResolvedValue({ videos: [], statusChanges: [] });
     vi.mocked(api.submitVideoPhq9).mockResolvedValue({ phq9: saved });
     vi.mocked(screenVideoWithOnnx).mockResolvedValue({ screening: { results: [], disclaimer: "Bukan diagnosis." } });
+  });
+
+  it("allows redirect to login after the session expires during a test", async () => {
+    await render();
+    const pendingExit = new Event("beforeunload", { cancelable: true });
+    expect(window.dispatchEvent(pendingExit)).toBe(false);
+    authState.sessionExpired = true;
+    const loginRedirect = new Event("beforeunload", { cancelable: true });
+    expect(window.dispatchEvent(loginRedirect)).toBe(true);
   });
   afterEach(() => {
     wrappers.splice(0).forEach((wrapper) => wrapper.unmount());

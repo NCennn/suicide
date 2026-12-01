@@ -31,6 +31,7 @@ const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4000/api/
 
 // sessionStorage: login bertahan saat refresh dan hilang saat tab ditutup. Akses bisa melempar (situs diblokir/mode privat).
 const tokenKey = "kalbu.token";
+export let sessionExpired = false;
 
 export function readStoredToken() {
   try {
@@ -41,6 +42,7 @@ export function readStoredToken() {
 }
 
 export function storeToken(token: string | null) {
+  if (token) sessionExpired = false;
   try {
     if (token) sessionStorage.setItem(tokenKey, token);
     else sessionStorage.removeItem(tokenKey);
@@ -57,6 +59,15 @@ type ApiResult<T> = {
   };
 };
 
+function expireSession() {
+  if (!sessionExpired) {
+    sessionExpired = true;
+    storeToken(null);
+    window.location.assign("/login?expired=1");
+  }
+  return new Error("Sesi berakhir. Silakan masuk lagi.");
+}
+
 async function request<T>(path: string, options: RequestInit = {}, token?: string | null): Promise<T> {
   const response = await fetch(`${baseUrl}${path}`, {
     ...options,
@@ -66,11 +77,7 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
       ...options.headers
     }
   });
-  if (response.status === 401 && token) {
-    // Token kedaluwarsa (JWT_EXPIRES_IN) atau akun nonaktif: muat ulang ke login agar state lama ikut hilang.
-    storeToken(null);
-    window.location.assign("/login?expired=1");
-  }
+  if (response.status === 401 && token) throw expireSession();
   const result = (await response.json()) as ApiResult<T>;
   if (!response.ok || result.error) {
     throw new Error(result.error?.message ?? "Request failed");
@@ -91,8 +98,8 @@ function upload<T>(path: string, body: Blob, token: string, onProgress?: (fracti
     };
     xhr.onload = () => {
       if (xhr.status === 401) {
-        storeToken(null);
-        window.location.assign("/login?expired=1");
+        reject(expireSession());
+        return;
       }
       let result: ApiResult<T> = {};
       try {
