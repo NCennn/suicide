@@ -26,6 +26,7 @@ export const roleNames: Record<Role, string> = {
   external_psychologist: "Psikolog",
   psychiatrist: "Psikiater",
   psychiatric_nurse: "Perawat Spesialis Jiwa",
+  parent: "Orang Tua",
   admin: "Admin"
 };
 
