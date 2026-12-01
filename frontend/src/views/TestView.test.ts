@@ -21,7 +21,7 @@ const wrappers: Array<ReturnType<typeof mount>> = [];
 
 async function render() {
   const router = createRouter({ history: createMemoryHistory(), routes: [
-    { path: "/tes", component: TestView }, { path: "/dosen", component: { render: () => null } },
+    { path: "/tes", component: TestView }, { path: "/pilih-pendamping", component: { render: () => null } },
     { path: "/dashboard", component: { render: () => null } }
   ] });
   await router.push("/tes");
@@ -86,7 +86,7 @@ describe("test stages: video, PHQ-9, analysis", () => {
     expect(steps[2].text()).toContain("Analisis hasil");
     completeAnalysis({ screening: { results: [], disclaimer: "Bukan diagnosis." } });
     await flushPromises();
-    expect(router.currentRoute.value.fullPath).toBe("/dosen?hasil=7");
+    expect(router.currentRoute.value.fullPath).toBe("/pilih-pendamping?hasil=7");
   });
 
   it("keeps the questionnaire and does not analyze if saving fails", async () => {
@@ -113,6 +113,6 @@ describe("test stages: video, PHQ-9, analysis", () => {
     await flushPromises();
     expect(api.submitVideoPhq9).toHaveBeenCalledOnce();
     expect(screenVideoWithOnnx).toHaveBeenCalledTimes(2);
-    expect(router.currentRoute.value.fullPath).toBe("/dosen?hasil=7");
+    expect(router.currentRoute.value.fullPath).toBe("/pilih-pendamping?hasil=7");
   });
 });

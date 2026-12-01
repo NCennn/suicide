@@ -20,7 +20,7 @@ const error = ref<string | null>(null);
 const form = reactive({
   fullName: "",
   email: "",
-  role: "psychologist" as "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse",
+  role: "external_psychologist" as "external_psychologist" | "psychiatrist" | "psychiatric_nurse",
   whatsapp: "",
   password: ""
 });
@@ -100,11 +100,9 @@ onMounted(load);
         <div class="field">
           <label for="staff-role" class="field-label">Peran</label>
           <select id="staff-role" v-model="form.role" class="input">
-            <option value="psychologist">Psikolog Internal</option>
             <option value="external_psychologist">Psikolog</option>
             <option value="psychiatrist">Psikiater</option>
             <option value="psychiatric_nurse">Perawat Spesialis Jiwa</option>
-            <option value="lecturer">Pendamping</option>
           </select>
         </div>
         <div class="field">

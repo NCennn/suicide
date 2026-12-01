@@ -33,7 +33,7 @@ describe("pilihan pendamping", () => {
         { id: "11", fullName: "Dr. Budi", role: "psychiatrist", whatsapp: "628222222222" }
       ]
     });
-    const { wrapper } = await render("/dosen?hasil=7");
+    const { wrapper } = await render("/pilih-pendamping?hasil=7");
     expect(wrapper.text()).toContain("Orang Tua");
     expect(wrapper.text()).toContain("Perawat");
     expect(wrapper.text()).toContain("Psikolog");
@@ -49,7 +49,7 @@ describe("pilihan pendamping", () => {
       parentWhatsapp: null,
       professionals: []
     });
-    const { wrapper } = await render("/dosen");
+    const { wrapper } = await render("/pilih-pendamping");
     expect(wrapper.find("a[href='/profil']").exists()).toBe(true);
   });
 });

@@ -104,7 +104,7 @@ async function runScreening() {
   try {
     await screenVideoWithOnnx(auth.token, videoSessionId.value);
     finished.value = true;
-    await router.push({ path: "/dosen", query: { hasil: videoSessionId.value } });
+    await router.push({ path: "/pilih-pendamping", query: { hasil: videoSessionId.value } });
   } catch (caught) {
     screeningError.value = caught instanceof Error ? caught.message : "Analisis rekaman gagal.";
   } finally {
