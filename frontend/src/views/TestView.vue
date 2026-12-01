@@ -56,7 +56,7 @@ onMounted(async () => {
   try {
     const [profileData, reportData] = await Promise.all([api.profile(auth.token), api.myVideoReports(auth.token)]);
     profile.value = profileData.profile;
-    openReport.value = reportData.videos.find((video) => video.consultation && video.consultation.status !== "completed") ?? null;
+    openReport.value = null;
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Profil tidak dapat dimuat. Muat ulang halaman.";
   } finally {
@@ -174,7 +174,7 @@ async function runScreening() {
           WhatsApp ke orang tua/wali (tanpa rekaman dan transkrip).
         </li>
         <li class="flex gap-3">
-          <RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary-dark" aria-hidden="true" />Setelah tes, masukkan nomor HP pendampingmu untuk mulai konsultasi lewat chat.
+          <RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary-dark" aria-hidden="true" />Setelah tes, pilih pendampingmu untuk mulai konsultasi lewat chat.
         </li>
       </ul>
       <AppAlert class="mt-6" tone="warning" title="Persetujuan tes dan rekaman">

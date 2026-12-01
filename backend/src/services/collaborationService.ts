@@ -248,11 +248,14 @@ export async function listContacts(user: CurrentUser, search?: string) {
       ConsultationFlow.findOne({ where: { patientId: user.id }, attributes: ["status"], order: [["createdAt", "DESC"]] })
     ]);
     if (latestFlow?.status !== "completed") inConsultation = new Set(assigned.map((assignment) => String(assignment.professionalId)));
-    contacts = await User.findAll({
-      where: { status: "active", id: { [Op.in]: assigned.map((assignment) => assignment.professionalId) } },
-      attributes: ["id", "fullName", "role"],
-      order: [["fullName", "ASC"]]
-    });
+    const assignedIds = assigned.map((assignment) => assignment.professionalId);
+    contacts = assignedIds.length
+      ? await User.findAll({
+          where: { status: "active", id: { [Op.in]: assignedIds } },
+          attributes: ["id", "fullName", "role"],
+          order: [["fullName", "ASC"]]
+        })
+      : [];
   } else if (professionalRoles.includes(user.role)) {
     const assignments = await Assignment.findAll({ where: { professionalId: user.id, status: "active" }, attributes: ["patientId"] });
     const ids = [...new Set(assignments.map((assignment) => assignment.patientId))];
@@ -282,8 +285,11 @@ export async function startConversation(user: CurrentUser, participantId: string
   if (!participant || participant.status !== "active") throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
 
   if (user.role === "patient") {
-    // Termasuk dosen: pasien baru terhubung ke dosen setelah memasukkan nomor HP dosen (assignLecturerByPhone).
-    if (!professionalRoles.includes(participant.role) || !(await hasActiveAssignment(user.id, participantId))) {
+    const allowedDirectRoles = ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"];
+    if (!professionalRoles.includes(participant.role)) {
+      throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
+    }
+    if (!allowedDirectRoles.includes(participant.role) && !(await hasActiveAssignment(user.id, participantId))) {
       throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
     }
   } else if (professionalRoles.includes(user.role)) {
@@ -442,10 +448,9 @@ export async function listCompanions(patientId: string) {
     User.findAll({
       where: {
         role: { [Op.in]: ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] },
-        status: "active",
-        whatsapp: { [Op.ne]: null }
+        status: "active"
       },
-      attributes: ["id", "fullName", "role", "whatsapp"],
+      attributes: ["id", "fullName", "role"],
       order: [["role", "ASC"], ["fullName", "ASC"]]
     })
   ]);
@@ -454,8 +459,7 @@ export async function listCompanions(patientId: string) {
     professionals: professionals.map((u) => ({
       id: String(u.id),
       fullName: u.fullName,
-      role: u.role,
-      whatsapp: u.whatsapp!
+      role: u.role
     }))
   };
 }

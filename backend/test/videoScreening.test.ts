@@ -85,7 +85,6 @@ describe("video screening = test result", () => {
     expect(spawn.mock.calls[0][1]).toEqual(["screening_worker.py", "--model-dir", path.resolve(process.cwd(), "/model")]);
     expect(sent.at(-1)).toMatchObject({ session: 3, path: path.resolve(process.cwd(), "/media/u/3.video"), final: true });
     expect(session.update).toHaveBeenCalledWith({ screeningReport: workerReport }, { transaction: "tx" });
-    expect(requireNoActiveConsultation).toHaveBeenCalledWith("5", "tx");
     expect(createFlow).toHaveBeenCalledWith(3, 5, "krisis", "tx");
   });
 
@@ -96,13 +95,12 @@ describe("video screening = test result", () => {
     expect(createFlow).toHaveBeenLastCalledWith(20, 42, "krisis", "tx");
   });
 
-  it("rejects a test finished while another consultation is open, without a flow", async () => {
+  it("allows finishing another test even while a previous consultation is open", async () => {
     env.screeningDir = "/screening";
     createFlow.mockClear();
     findOne.mockResolvedValue(recorded(9));
-    requireNoActiveConsultation.mockRejectedValueOnce(new HttpError(409, "CONSULTATION_IN_PROGRESS", "open consultation"));
-    await expect(runScreening("patient-a", "9")).rejects.toMatchObject({ status: 409, code: "CONSULTATION_IN_PROGRESS" });
-    expect(createFlow).not.toHaveBeenCalled();
+    await expect(runScreening("7", "9")).resolves.toEqual(workerReport);
+    expect(createFlow).toHaveBeenCalledWith(9, 7, "krisis", "tx");
   });
 
   it("returns the saved result on retry without running the model again", async () => {
@@ -287,11 +285,6 @@ describe("integrated test start (video = stage 1)", () => {
     expect(videoCreate).not.toHaveBeenCalled();
 
     profileFindOne.mockResolvedValue({ parentWhatsapp: "6281200000000" });
-    requireNoActiveConsultation.mockRejectedValueOnce(new HttpError(409, "CONSULTATION_IN_PROGRESS", "open consultation"));
-    await expect(startVideoSession("patient-a")).rejects.toMatchObject({ status: 409, code: "CONSULTATION_IN_PROGRESS" });
-    expect(requireNoActiveConsultation).toHaveBeenCalledWith("patient-a");
-    expect(videoCreate).not.toHaveBeenCalled();
-
     videoCreate.mockResolvedValue({ id: 30 });
     await expect(startVideoSession("patient-a")).resolves.toEqual({ id: 30 });
   });

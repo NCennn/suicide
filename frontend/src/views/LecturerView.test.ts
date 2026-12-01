@@ -7,7 +7,7 @@ import { api } from "../api";
 import LecturerView from "./LecturerView.vue";
 
 vi.mock("../api", () => ({
-  api: { companions: vi.fn() },
+  api: { companions: vi.fn(), startConversation: vi.fn() },
   readStoredToken: () => "token",
   storeToken: vi.fn()
 }));
@@ -25,23 +25,30 @@ async function render(path: string) {
 describe("pilihan pendamping", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("menampilkan 4 opsi pendamping dengan tautan WhatsApp dan tautan ke hasil tes", async () => {
+  it("menampilkan daftar profesional dan orang tua terpisah, mendukung pencarian, serta membuka chat internal", async () => {
     vi.mocked(api.companions).mockResolvedValue({
       parentWhatsapp: "081234567890",
       professionals: [
-        { id: "10", fullName: "Ns. Rina", role: "psychiatric_nurse", whatsapp: "628111111111" },
-        { id: "11", fullName: "Dr. Budi", role: "psychiatrist", whatsapp: "628222222222" }
+        { id: "10", fullName: "Ns. Rina", role: "psychiatric_nurse" },
+        { id: "11", fullName: "Dr. Budi", role: "psychiatrist" }
       ]
     });
-    const { wrapper } = await render("/pilih-pendamping?hasil=7");
+    vi.mocked(api.startConversation).mockResolvedValue({ conversationId: "77", created: true });
+
+    const { wrapper, router } = await render("/pilih-pendamping?hasil=7");
+    expect(wrapper.text()).toContain("Ns. Rina");
+    expect(wrapper.text()).toContain("Dr. Budi");
     expect(wrapper.text()).toContain("Orang Tua");
-    expect(wrapper.text()).toContain("Perawat");
-    expect(wrapper.text()).toContain("Psikolog");
-    expect(wrapper.text()).toContain("Psikiater");
-    expect(wrapper.find("a[href='https://wa.me/6281234567890']").exists()).toBe(true);
-    expect(wrapper.find("a[href='https://wa.me/628111111111']").exists()).toBe(true);
-    expect(wrapper.find("a[href='https://wa.me/628222222222']").exists()).toBe(true);
     expect(wrapper.find("a[href='/hasil/video/7?baru=1']").exists()).toBe(true);
+
+    await wrapper.get("input[type='search']").setValue("budi");
+    expect(wrapper.text()).not.toContain("Ns. Rina");
+    expect(wrapper.text()).toContain("Dr. Budi");
+
+    await wrapper.findAll("button").find((b) => b.text() === "Chat")!.trigger("click");
+    await flushPromises();
+    expect(api.startConversation).toHaveBeenCalledWith("token", "11");
+    expect(router.currentRoute.value.fullPath).toBe("/chat?c=77");
   });
 
   it("mengarahkan ke profil jika nomor orang tua belum diisi", async () => {

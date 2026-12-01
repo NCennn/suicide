@@ -53,7 +53,6 @@ export async function startVideoSession(userId: string) {
   if (!profile?.parentWhatsapp) {
     throw new HttpError(409, "PARENT_WHATSAPP_REQUIRED", "Parent WhatsApp number is required before the test");
   }
-  await requireNoActiveConsultation(userId);
 
   const session = await VideoSession.create({ userId, consentPolicyVersion: consent.policyVersion });
   await writeAudit({ actorUserId: userId, action: "video.session.started", targetType: "video_session", targetId: session.id });
@@ -296,9 +295,6 @@ export async function runScreening(userId: string, sessionId: string, browserRes
 
   await sequelize.transaction(async (transaction) => {
     await session.update({ screeningReport: report }, { transaction });
-    // Tes lain yang selesai lebih dulu (mis. di tab lain) sudah membuka alur konsultasi.
-    // shortcut: dua skrining yang tepat bersamaan bisa lolos keduanya, kunci baris pasien (FOR UPDATE) bila itu terjadi.
-    await requireNoActiveConsultation(userId, transaction);
     await createFlow(Number(session.id), Number(userId), status, transaction);
   });
   await writeAudit({ actorUserId: userId, action: "video.screening.run", targetType: "video_session", targetId: session.id });

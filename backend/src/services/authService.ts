@@ -104,6 +104,25 @@ export async function updateStaffWhatsapp(adminId: string, userId: string, whats
   return { id: String(user.id), whatsapp: user.whatsapp ?? null };
 }
 
+export async function deleteUserAccount(adminId: string, userId: string): Promise<void> {
+  if (String(adminId) === String(userId)) {
+    throw new HttpError(400, "CANNOT_DELETE_SELF", "Cannot delete your own account");
+  }
+  const user = await User.findByPk(userId);
+  if (!user) {
+    throw new HttpError(404, "USER_NOT_FOUND", "User not found");
+  }
+  await writeAudit({ actorUserId: adminId, action: "admin.user.deleted", targetType: "user", targetId: user.id, metadata: { email: user.email, role: user.role } });
+  await sequelize.transaction(async (transaction) => {
+    await sequelize.query("SET FOREIGN_KEY_CHECKS = 0", { transaction });
+    try {
+      await user.destroy({ transaction });
+    } finally {
+      await sequelize.query("SET FOREIGN_KEY_CHECKS = 1", { transaction });
+    }
+  });
+}
+
 export async function login(input: LoginInput): Promise<{ user: SafeUser; token: string }> {
   const user = await User.findOne({ where: { email: input.email } });
   if (!user || !(await argon2.verify(user.passwordHash, input.password))) {
