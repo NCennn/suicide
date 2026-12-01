@@ -158,7 +158,6 @@ describe("laporan tes di aplikasi", () => {
     const headings = (await render("/hasil/video/7")).findAll(".report-heading").map((heading) => heading.text());
     expect(headings).toEqual([
       "Identitas pasien",
-      "Alur konsultasi",
       "Hasil skrining",
       "Indikator dari rekaman video",
       "Rekaman dan transkrip",

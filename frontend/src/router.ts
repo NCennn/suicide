@@ -73,15 +73,7 @@ export const router = createRouter({
     {
       path: "/chat",
       component: ChatView,
-      meta: { requiresAuth: true, fullscreen: true },
-      // Pasien baru bisa chat setelah terhubung dengan dosen pendamping lewat nomor HP dosen (/dosen); server tetap menolak kontak tanpa
-      // penugasan. Hanya saat masuk ke /chat (bukan saat ganti percakapan); gagal memuat penugasan tidak mengunci chat.
-      beforeEnter: async () => {
-        const auth = useAuthStore();
-        if (auth.user?.role !== "patient" || !auth.token) return true;
-        const result = await api.assignments(auth.token).catch(() => null);
-        return !result || result.assignments.some((assignment) => assignment.status === "active") || "/pilih-pendamping";
-      }
+      meta: { requiresAuth: true, fullscreen: true }
     },
     // Setelah tes, atau dari chat selama belum punya penugasan aktif.
     { path: "/pilih-pendamping", component: LecturerView, meta: { requiresAuth: true, roles: ["patient"] } },

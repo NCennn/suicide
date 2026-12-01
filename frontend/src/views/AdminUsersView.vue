@@ -4,7 +4,7 @@ import { RiUserAddLine } from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import { api } from "../api";
-import { alertDialog } from "../dialog";
+import { alertDialog, confirmDialog } from "../dialog";
 import { formatDate } from "../format";
 import { roleNames } from "../roleLabels";
 import { useAuthStore } from "../stores/auth";
@@ -15,6 +15,7 @@ const users = ref<(AdminUser & { createdAt?: string; whatsapp?: string | null })
 const loading = ref(true);
 const saving = ref(false);
 const savingWhatsappId = ref<string | null>(null);
+const deletingId = ref<string | null>(null);
 const whatsappDrafts = reactive<Record<string, string>>({});
 const error = ref<string | null>(null);
 const form = reactive({
@@ -77,6 +78,22 @@ async function saveWhatsapp(userId: string) {
   }
 }
 
+async function removeUser(user: AdminUser) {
+  if (!auth.token) return;
+  const confirmed = await confirmDialog("Hapus akun?", `Akun ${user.fullName} (${user.email}) akan dihapus permanen.`, "Ya, Hapus", "Tidak");
+  if (!confirmed) return;
+  deletingId.value = user.id;
+  try {
+    await api.deleteAdminUser(auth.token, user.id);
+    users.value = users.value.filter((u) => u.id !== user.id);
+    alertDialog("success", `Akun ${user.fullName} dihapus.`);
+  } catch (caught) {
+    alertDialog("error", caught instanceof Error ? caught.message : "Akun gagal dihapus.");
+  } finally {
+    deletingId.value = null;
+  }
+}
+
 onMounted(load);
 </script>
 
@@ -131,6 +148,7 @@ onMounted(load);
               <th scope="col" class="px-5 py-3">No. WhatsApp</th>
               <th scope="col" class="px-5 py-3">Status</th>
               <th scope="col" class="px-5 py-3">Terdaftar</th>
+              <th scope="col" class="px-5 py-3 text-right">Aksi</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-neutral-100 text-neutral-800">
@@ -157,6 +175,17 @@ onMounted(load);
               </td>
               <td class="px-5 py-3">{{ user.status === "active" ? "Aktif" : "Nonaktif" }}</td>
               <td class="px-5 py-3">{{ formatDate(user.createdAt, "-") }}</td>
+              <td class="px-5 py-3 text-right">
+                <button
+                  v-if="String(user.id) !== String(auth.user?.id)"
+                  type="button"
+                  class="btn-outline h-9 px-3 text-label-sm text-danger-700 hover:bg-danger-50"
+                  :disabled="deletingId === user.id"
+                  @click="removeUser(user)"
+                >
+                  {{ deletingId === user.id ? "…" : "Hapus" }}
+                </button>
+              </td>
             </tr>
           </tbody>
         </table>

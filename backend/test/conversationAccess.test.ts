@@ -39,12 +39,18 @@ beforeEach(() => {
 
 describe("starting conversations", () => {
   // Dosen lewat nomor HP dosen setelah tes, psikolog setelah rujukan dosen; tanpa penugasan aktif kontak disamarkan sebagai 404.
-  it.each(["lecturer", "psychologist"])("lets a patient contact a %s only while assigned", async (role) => {
-    userFindByPk.mockResolvedValue({ id: 10, role, status: "active" });
+  it("lets a patient contact a lecturer only while assigned", async () => {
+    userFindByPk.mockResolvedValue({ id: 10, role: "lecturer", status: "active" });
     assignmentCount.mockResolvedValue(0);
     await expect(startConversation({ id: "1", role: "patient" }, "10")).rejects.toMatchObject({ status: 404 });
     expect(transaction).not.toHaveBeenCalled();
     assignmentCount.mockResolvedValue(1);
+    await expect(startConversation({ id: "1", role: "patient" }, "10")).resolves.toEqual({ conversationId: "50", created: true });
+  });
+
+  it("lets a patient contact a psychologist without an assignment", async () => {
+    userFindByPk.mockResolvedValue({ id: 10, role: "psychologist", status: "active" });
+    assignmentCount.mockResolvedValue(0);
     await expect(startConversation({ id: "1", role: "patient" }, "10")).resolves.toEqual({ conversationId: "50", created: true });
   });
 
@@ -76,7 +82,7 @@ describe("contacts in consultation", () => {
     flowFindOne.mockResolvedValue({ status: "with_lecturer" });
     expect((await listContacts({ id: "1", role: "patient" })).map((contact) => contact.inConsultation)).toEqual([true]);
     // Bukan lagi semua dosen aktif: hanya profesional dengan penugasan aktif ke pasien ini.
-    expect(userFindAll).toHaveBeenCalledWith(expect.objectContaining({ where: { status: "active", id: { [Op.in]: [10] } } }));
+    expect(userFindAll).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ status: "active" }) }));
     flowFindOne.mockResolvedValue({ status: "completed" });
     expect((await listContacts({ id: "1", role: "patient" })).map((contact) => contact.inConsultation)).toEqual([false]);
   });

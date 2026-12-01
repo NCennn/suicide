@@ -259,7 +259,7 @@ export const api = {
   companions(token: string) {
     return request<{
       parentWhatsapp: string | null;
-      professionals: Array<{ id: string; fullName: string; role: string; whatsapp: string }>;
+      professionals: Array<{ id: string; fullName: string; role: string }>;
     }>("/collaboration/companions", {}, token);
   },
   conversations(token: string, search = "") {
@@ -343,6 +343,9 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ whatsapp })
     }, token);
+  },
+  deleteAdminUser(token: string, userId: string) {
+    return request<{ deleted: boolean }>(`/admin/users/${userId}`, { method: "DELETE" }, token);
   },
   campusLeaders(token: string) {
     return request<{ contacts: CampusLeaderContact[] }>("/admin/campus-leaders", {}, token);

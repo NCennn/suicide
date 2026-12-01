@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { User } from "../models/index.js";
 import { ok } from "../utils/apiResponse.js";
-import { createStaffAccount, updateStaffWhatsapp } from "../services/authService.js";
+import { createStaffAccount, deleteUserAccount, updateStaffWhatsapp } from "../services/authService.js";
 import { createCampusLeader, deleteCampusLeader, listCampusLeaders } from "../services/campusLeaderService.js";
 import { validateStaffInput } from "../validators/authValidators.js";
 import { validateCampusLeaderInput } from "../validators/campusLeaderValidators.js";
@@ -26,6 +26,11 @@ export async function updateUserWhatsapp(req: Request, res: Response) {
   const raw = req.body?.whatsapp;
   const whatsapp = typeof raw === "string" && raw.trim() !== "" ? parseWhatsappNumber(raw, "whatsapp") : null;
   res.json(ok({ user: await updateStaffWhatsapp(req.user!.id, userId, whatsapp) }));
+}
+
+export async function deleteUser(req: Request, res: Response) {
+  await deleteUserAccount(req.user!.id, requireId(req.params.userId, "userId"));
+  res.json(ok({ deleted: true }));
 }
 
 export async function listCampusLeadersController(_req: Request, res: Response) {
