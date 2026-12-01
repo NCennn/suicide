@@ -1,35 +1,75 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import { RouterLink, useRoute, useRouter } from "vue-router";
+import { computed, onMounted, ref } from "vue";
+import { RouterLink, useRoute } from "vue-router";
+import { RiChat3Line } from "@remixicon/vue";
 import AppAlert from "../components/AppAlert.vue";
 import PageHeader from "../components/PageHeader.vue";
 import { api } from "../api";
-import { alertDialog } from "../dialog";
 import { useAuthStore } from "../stores/auth";
 
-// Dibuka setelah tes (TestView, ?hasil=<id rekaman>) atau oleh penjaga rute /chat bila pasien belum punya penugasan aktif.
-// Nomor yang cocok dengan dosen aktif menugaskan dosen itu lalu membuka chatnya. Nomor salah setelah tes langsung membuka laporan
-// hasil tes (chat tetap tertutup; dicoba lagi lewat tombol chat di laporan); dari /chat tidak ada laporan, jadi pasien tetap di sini.
 const auth = useAuthStore();
 const route = useRoute();
-const router = useRouter();
-const phone = ref("");
-const submitting = ref(false);
+const loadingCompanions = ref(true);
+const parentWhatsapp = ref<string | null>(null);
+const professionals = ref<Array<{ id: string; fullName: string; role: string; whatsapp: string }>>([]);
 const resultId = computed(() => (typeof route.query.hasil === "string" ? route.query.hasil : null));
 
-async function submit() {
-  if (!auth.token) return;
-  submitting.value = true;
-  try {
-    const { conversationId } = await api.assignLecturer(auth.token, phone.value);
-    await router.replace({ path: "/chat", query: { c: conversationId } });
-  } catch (caught) {
-    alertDialog("error", caught instanceof Error ? caught.message : "Nomor pendamping gagal diperiksa.");
-    if (resultId.value) await router.replace(`/hasil/video/${resultId.value}?baru=1`);
-  } finally {
-    submitting.value = false;
-  }
+const companionWindows = computed(() => {
+  const nurse = professionals.value.find((p) => p.role === "psychiatric_nurse");
+  const psychologist = professionals.value.find((p) => p.role === "psychologist" || p.role === "external_psychologist");
+  const psychiatrist = professionals.value.find((p) => p.role === "psychiatrist");
+
+  return [
+    {
+      key: "parent",
+      label: "Orang Tua",
+      sub: parentWhatsapp.value ? parentWhatsapp.value : "Belum diisi di profil",
+      whatsapp: parentWhatsapp.value,
+      emptyTo: "/profil",
+      emptyLabel: "Isi di Profil"
+    },
+    {
+      key: "nurse",
+      label: "Perawat",
+      sub: nurse ? `${nurse.fullName} · ${nurse.whatsapp}` : "Belum tersedia",
+      whatsapp: nurse?.whatsapp ?? null
+    },
+    {
+      key: "psychologist",
+      label: "Psikolog",
+      sub: psychologist ? `${psychologist.fullName} · ${psychologist.whatsapp}` : "Belum tersedia",
+      whatsapp: psychologist?.whatsapp ?? null
+    },
+    {
+      key: "psychiatrist",
+      label: "Psikiater",
+      sub: psychiatrist ? `${psychiatrist.fullName} · ${psychiatrist.whatsapp}` : "Belum tersedia",
+      whatsapp: psychiatrist?.whatsapp ?? null
+    }
+  ];
+});
+
+function waLink(number: string) {
+  const digits = number.replace(/\D/g, "");
+  const normalized = digits.startsWith("0") ? `62${digits.slice(1)}` : digits;
+  return `https://wa.me/${normalized}`;
 }
+
+onMounted(async () => {
+  if (!auth.token) {
+    loadingCompanions.value = false;
+    return;
+  }
+  try {
+    const res = await api.companions(auth.token);
+    parentWhatsapp.value = res.parentWhatsapp;
+    professionals.value = res.professionals;
+  } catch {
+    // Tetap tampilkan form verifikasi jika daftar pendamping gagal dimuat.
+  } finally {
+    loadingCompanions.value = false;
+  }
+});
 </script>
 
 <template>
@@ -40,34 +80,55 @@ async function submit() {
         <p>Jawabanmu tersimpan. Hubungkan pendampingmu untuk mulai konsultasi lewat chat.</p>
       </AppAlert>
 
-      <form class="card space-y-5 p-6 sm:p-8" @submit.prevent="submit">
-        <div>
-          <h2 class="section-title">Masukkan nomor HP pendamping</h2>
-          <p class="mt-2 text-body-lg text-neutral-600">
-            Chat terbuka setelah nomor cocok dengan pendamping yang terdaftar di Lenntera. Pendamping itu dapat melihat hasil tes, rekaman, dan transkripmu.
-          </p>
-        </div>
-        <div class="field">
-          <label for="lecturer-phone" class="field-label">Nomor HP pendamping</label>
-          <input
-            id="lecturer-phone"
-            v-model="phone"
-            class="input"
-            type="tel"
-            inputmode="tel"
-            maxlength="20"
-            placeholder="08xxxxxxxxxx"
-            autocomplete="off"
-            aria-describedby="lecturer-phone-hint"
-            required
-          />
-          <p id="lecturer-phone-hint" class="field-hint">Nomor WhatsApp yang diisi pendamping di profil Lenntera-nya. Tanyakan ke pendampingmu bila belum tahu.</p>
-        </div>
-        <button class="btn-primary w-full" type="submit" :disabled="submitting">{{ submitting ? "Memverifikasi…" : "Verifikasi" }}</button>
-        <RouterLink v-if="resultId" :to="`/hasil/video/${resultId}?baru=1`" class="btn-outline w-full text-center">
-          Lewati, lihat hasil tes
-        </RouterLink>
-      </form>
+      <section v-if="!loadingCompanions" aria-labelledby="companion-options-title">
+        <h2 id="companion-options-title" class="section-title">Pilih pendamping</h2>
+        <p class="mt-1 text-body-md text-neutral-600">Pilih pendamping untuk memulai chat lewat WhatsApp.</p>
+        <ul class="card mt-4 divide-y divide-neutral-100 overflow-hidden">
+          <li
+            v-for="item in companionWindows"
+            :key="item.key"
+            class="flex items-center justify-between gap-4 p-4 sm:px-5"
+          >
+            <div class="flex min-w-0 items-center gap-3.5">
+              <span class="grid h-10 w-10 shrink-0 place-items-center rounded-control bg-primary-light text-primary-dark">
+                <RiChat3Line class="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div class="min-w-0">
+                <p class="text-title-md text-neutral-950">{{ item.label }}</p>
+                <p class="truncate text-body-sm text-neutral-600">{{ item.sub }}</p>
+              </div>
+            </div>
+            <a
+              v-if="item.whatsapp"
+              :href="waLink(item.whatsapp)"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn-primary h-9 shrink-0 gap-1.5 px-3.5 text-label-sm"
+            >
+              Chat
+            </a>
+            <RouterLink
+              v-else-if="item.emptyTo"
+              :to="item.emptyTo"
+              class="btn-outline h-9 shrink-0 px-3.5 text-label-sm"
+            >
+              {{ item.emptyLabel }}
+            </RouterLink>
+            <button
+              v-else
+              type="button"
+              disabled
+              class="btn-outline h-9 shrink-0 cursor-not-allowed px-3.5 text-label-sm opacity-50"
+            >
+              Chat
+            </button>
+          </li>
+        </ul>
+      </section>
+
+      <RouterLink v-if="resultId" :to="`/hasil/video/${resultId}?baru=1`" class="btn-outline w-full text-center">
+        Lewati, lihat hasil tes
+      </RouterLink>
     </div>
   </section>
 </template>

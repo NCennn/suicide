@@ -9,6 +9,7 @@ import {
   createMediaMessageController,
   createMessageController,
   listAssignmentsController,
+  listCompanionsController,
   listContactsController,
   listConversationsController,
   listMessagesController,
@@ -26,6 +27,7 @@ collaborationRoutes.patch("/assignments/:assignmentId/close", asyncHandler(close
 // Nomor HP dosen bisa ditebak: dibatasi per akun, bukan per IP, karena mahasiswa satu kampus sering berbagi IP.
 const lecturerLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false, keyGenerator: (req) => String(req.user?.id) });
 collaborationRoutes.post("/lecturer", lecturerLimiter, asyncHandler(assignLecturerController));
+collaborationRoutes.get("/companions", asyncHandler(listCompanionsController));
 collaborationRoutes.get("/contacts", asyncHandler(listContactsController));
 collaborationRoutes.get("/conversations", asyncHandler(listConversationsController));
 collaborationRoutes.post("/conversations", asyncHandler(startConversationController));

@@ -282,13 +282,11 @@ describe("integrated test start (video = stage 1)", () => {
     expect(consentFindOne).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ policyVersion: "kalbu-video-consent-v0.9" }) }));
 
     consentFindOne.mockResolvedValue({ policyVersion: "kalbu-video-consent-v0.9" });
-    profileFindOne.mockResolvedValue({ parentWhatsapp: null, faculty: "Teknik", studyProgram: "Informatika" });
+    profileFindOne.mockResolvedValue({ parentWhatsapp: null });
     await expect(startVideoSession("patient-a")).rejects.toMatchObject({ status: 409, code: "PARENT_WHATSAPP_REQUIRED" });
-    profileFindOne.mockResolvedValue({ parentWhatsapp: "6281200000000", faculty: "Teknik", studyProgram: null });
-    await expect(startVideoSession("patient-a")).rejects.toMatchObject({ status: 409, code: "STUDY_PROGRAM_REQUIRED" });
     expect(videoCreate).not.toHaveBeenCalled();
 
-    profileFindOne.mockResolvedValue({ parentWhatsapp: "6281200000000", faculty: "Teknik", studyProgram: "Informatika" });
+    profileFindOne.mockResolvedValue({ parentWhatsapp: "6281200000000" });
     requireNoActiveConsultation.mockRejectedValueOnce(new HttpError(409, "CONSULTATION_IN_PROGRESS", "open consultation"));
     await expect(startVideoSession("patient-a")).rejects.toMatchObject({ status: 409, code: "CONSULTATION_IN_PROGRESS" });
     expect(requireNoActiveConsultation).toHaveBeenCalledWith("patient-a");

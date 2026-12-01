@@ -67,15 +67,23 @@ export function validateLoginInput(body: unknown): LoginInput {
   return { email, password };
 }
 
-export type StaffInput = RegisterInput & { role: "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse" };
+export type StaffInput = RegisterInput & {
+  role: "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse";
+  whatsapp?: string | null;
+};
 
 export function validateStaffInput(body: unknown): StaffInput {
   const base = validateAccountInput(body);
-  const role = (body as Record<string, unknown>).role;
+  const record = body as Record<string, unknown>;
+  const role = record.role;
   if (role !== "lecturer" && role !== "psychologist" && role !== "external_psychologist" && role !== "psychiatrist" && role !== "psychiatric_nurse") {
     throw new HttpError(400, "VALIDATION_ERROR", "role must be lecturer, psychologist, external_psychologist, psychiatrist, or psychiatric_nurse");
   }
-  return { email: base.email, password: base.password, fullName: base.fullName, role };
+  const whatsapp =
+    typeof record.whatsapp === "string" && record.whatsapp.trim() !== ""
+      ? parseWhatsappNumber(record.whatsapp, "whatsapp")
+      : null;
+  return { email: base.email, password: base.password, fullName: base.fullName, role, whatsapp };
 }
 
 export function validateForgotPasswordInput(body: unknown): { email: string } {

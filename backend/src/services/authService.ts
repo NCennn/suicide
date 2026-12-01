@@ -73,7 +73,14 @@ export async function registerPatient(input: RegisterInput): Promise<{ user: Saf
 export async function createStaffAccount(adminId: string, input: StaffInput): Promise<SafeUser> {
   try {
     const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
-    const user = await User.create({ email: input.email, passwordHash, fullName: input.fullName, role: input.role, mustChangePassword: true });
+    const user = await User.create({
+      email: input.email,
+      passwordHash,
+      fullName: input.fullName,
+      role: input.role,
+      whatsapp: input.whatsapp ?? null,
+      mustChangePassword: true
+    });
     await writeAudit({ actorUserId: adminId, action: "admin.user.created", targetType: "user", targetId: user.id, metadata: { role: input.role } });
     return toSafeUser(user);
   } catch (error) {
@@ -82,6 +89,19 @@ export async function createStaffAccount(adminId: string, input: StaffInput): Pr
     }
     throw error;
   }
+}
+
+export async function updateStaffWhatsapp(adminId: string, userId: string, whatsapp: string | null): Promise<{ id: string; whatsapp: string | null }> {
+  const user = await User.findByPk(userId);
+  if (!user) {
+    throw new HttpError(404, "USER_NOT_FOUND", "User not found");
+  }
+  if (user.role === "patient" || user.role === "admin") {
+    throw new HttpError(400, "INVALID_ROLE", "WhatsApp number can only be set for staff roles");
+  }
+  await user.update({ whatsapp });
+  await writeAudit({ actorUserId: adminId, action: "admin.user.whatsapp_updated", targetType: "user", targetId: user.id });
+  return { id: String(user.id), whatsapp: user.whatsapp ?? null };
 }
 
 export async function login(input: LoginInput): Promise<{ user: SafeUser; token: string }> {
