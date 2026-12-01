@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises";
 import type { Readable } from "node:stream";
 import { Op, fn, col, type Transaction } from "sequelize";
 import { HttpError } from "../errors/httpError.js";
-import { Assignment, ConsultationFlow, Conversation, ConversationMember, Message, Notification, User, WhatsappOutbox, sequelize } from "../models/index.js";
+import { Assignment, ConsultationFlow, Conversation, ConversationMember, Message, Notification, PatientProfile, User, WhatsappOutbox, sequelize } from "../models/index.js";
 import { writeAudit } from "./auditService.js";
 import { privateMediaPath, writePrivateMedia } from "./mediaStorage.js";
 
@@ -434,4 +434,28 @@ export async function markNotificationsRead(userId: string) {
 
 export function listNotifications(userId: string) {
   return Notification.findAll({ where: { userId }, attributes: ["id", "type", "payload", "readAt", "createdAt"], order: [["createdAt", "DESC"]], limit: 50 });
+}
+
+export async function listCompanions(patientId: string) {
+  const [profile, professionals] = await Promise.all([
+    PatientProfile.findOne({ where: { userId: patientId }, attributes: ["parentWhatsapp"] }),
+    User.findAll({
+      where: {
+        role: { [Op.in]: ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] },
+        status: "active",
+        whatsapp: { [Op.ne]: null }
+      },
+      attributes: ["id", "fullName", "role", "whatsapp"],
+      order: [["role", "ASC"], ["fullName", "ASC"]]
+    })
+  ]);
+  return {
+    parentWhatsapp: profile?.parentWhatsapp ?? null,
+    professionals: professionals.map((u) => ({
+      id: String(u.id),
+      fullName: u.fullName,
+      role: u.role,
+      whatsapp: u.whatsapp!
+    }))
+  };
 }

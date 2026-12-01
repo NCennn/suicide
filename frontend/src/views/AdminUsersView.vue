@@ -11,17 +11,30 @@ import { useAuthStore } from "../stores/auth";
 import type { AdminUser } from "../types";
 
 const auth = useAuthStore();
-const users = ref<(AdminUser & { createdAt?: string })[]>([]);
+const users = ref<(AdminUser & { createdAt?: string; whatsapp?: string | null })[]>([]);
 const loading = ref(true);
 const saving = ref(false);
+const savingWhatsappId = ref<string | null>(null);
+const whatsappDrafts = reactive<Record<string, string>>({});
 const error = ref<string | null>(null);
-const form = reactive({ fullName: "", email: "", role: "psychologist" as "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse", password: "" });
+const form = reactive({
+  fullName: "",
+  email: "",
+  role: "psychologist" as "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse",
+  whatsapp: "",
+  password: ""
+});
+
+const staffRoles = new Set(["lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"]);
 
 async function load() {
   if (!auth.token) return;
   error.value = null;
   try {
     users.value = (await api.adminUsers(auth.token)).users;
+    for (const u of users.value) {
+      whatsappDrafts[u.id] = u.whatsapp ?? "";
+    }
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Daftar pengguna tidak dapat dimuat.";
   } finally {
@@ -33,14 +46,34 @@ async function create() {
   if (!auth.token) return;
   saving.value = true;
   try {
-    const { user } = await api.createStaffUser(auth.token, { ...form });
+    const { user } = await api.createStaffUser(auth.token, {
+      ...form,
+      whatsapp: form.whatsapp.trim() || undefined
+    });
     alertDialog("success", `Akun ${user.fullName} dibuat. Berikan password awal secara langsung dan minta ia menggantinya di halaman Profil.`);
-    Object.assign(form, { fullName: "", email: "", password: "" });
+    Object.assign(form, { fullName: "", email: "", whatsapp: "", password: "" });
     await load();
   } catch (caught) {
     alertDialog("error", caught instanceof Error ? caught.message : "Akun gagal dibuat.");
   } finally {
     saving.value = false;
+  }
+}
+
+async function saveWhatsapp(userId: string) {
+  if (!auth.token) return;
+  savingWhatsappId.value = userId;
+  try {
+    const raw = (whatsappDrafts[userId] ?? "").trim();
+    const { user } = await api.updateStaffWhatsapp(auth.token, userId, raw || null);
+    whatsappDrafts[userId] = user.whatsapp ?? "";
+    const target = users.value.find((u) => u.id === userId);
+    if (target) target.whatsapp = user.whatsapp;
+    alertDialog("success", "Nomor WhatsApp disimpan.");
+  } catch (caught) {
+    alertDialog("error", caught instanceof Error ? caught.message : "Nomor WhatsApp gagal disimpan.");
+  } finally {
+    savingWhatsappId.value = null;
   }
 }
 
@@ -75,6 +108,10 @@ onMounted(load);
           </select>
         </div>
         <div class="field">
+          <label for="staff-whatsapp" class="field-label">No. WhatsApp (opsional)</label>
+          <input id="staff-whatsapp" v-model="form.whatsapp" class="input" type="tel" inputmode="tel" maxlength="20" placeholder="08xxxxxxxxxx" autocomplete="off" />
+        </div>
+        <div class="field">
           <label for="staff-password" class="field-label">Password awal</label>
           <input id="staff-password" v-model="form.password" class="input" type="password" autocomplete="new-password" minlength="12" aria-describedby="staff-password-hint" required />
           <p id="staff-password-hint" class="field-hint">Minimal 12 karakter.</p>
@@ -93,6 +130,7 @@ onMounted(load);
               <th scope="col" class="px-5 py-3">Nama</th>
               <th scope="col" class="px-5 py-3">Email</th>
               <th scope="col" class="px-5 py-3">Peran</th>
+              <th scope="col" class="px-5 py-3">No. WhatsApp</th>
               <th scope="col" class="px-5 py-3">Status</th>
               <th scope="col" class="px-5 py-3">Terdaftar</th>
             </tr>
@@ -102,6 +140,23 @@ onMounted(load);
               <td class="px-5 py-3 text-label-md text-neutral-950">{{ user.fullName }}</td>
               <td class="px-5 py-3">{{ user.email }}</td>
               <td class="px-5 py-3">{{ roleNames[user.role] }}</td>
+              <td class="px-5 py-3">
+                <form v-if="staffRoles.has(user.role)" class="flex items-center gap-2" @submit.prevent="saveWhatsapp(user.id)">
+                  <input
+                    v-model="whatsappDrafts[user.id]"
+                    class="input h-9 w-36 text-body-sm"
+                    type="tel"
+                    inputmode="tel"
+                    maxlength="20"
+                    placeholder="08xxxxxxxxxx"
+                    :aria-label="`No. WhatsApp ${user.fullName}`"
+                  />
+                  <button class="btn-outline h-9 px-3 text-label-sm" type="submit" :disabled="savingWhatsappId === user.id">
+                    {{ savingWhatsappId === user.id ? "…" : "Simpan" }}
+                  </button>
+                </form>
+                <span v-else class="text-neutral-400">-</span>
+              </td>
               <td class="px-5 py-3">{{ user.status === "active" ? "Aktif" : "Nonaktif" }}</td>
               <td class="px-5 py-3">{{ formatDate(user.createdAt, "-") }}</td>
             </tr>

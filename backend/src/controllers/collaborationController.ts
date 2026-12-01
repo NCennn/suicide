@@ -8,6 +8,7 @@ import {
   createAssignment,
   getMessageMedia,
   listAssignments,
+  listCompanions,
   listContacts,
   listMessages,
   listMyConversations,
@@ -35,6 +36,12 @@ export async function assignLecturerController(req: Request, res: Response) {
   const current = user(req);
   if (current.role !== "patient") throw new HttpError(403, "FORBIDDEN", "Only patients choose their lecturer");
   res.json(ok(await assignLecturerByPhone(current.id, validateLecturerPhone(req.body).phone)));
+}
+
+export async function listCompanionsController(req: Request, res: Response) {
+  const current = user(req);
+  if (current.role !== "patient") throw new HttpError(403, "FORBIDDEN", "Only patients can view companions");
+  res.json(ok(await listCompanions(current.id)));
 }
 
 export async function listAssignmentsController(req: Request, res: Response) {

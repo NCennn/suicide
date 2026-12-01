@@ -249,6 +249,12 @@ export const api = {
   assignLecturer(token: string, phone: string) {
     return request<{ conversationId: string }>("/collaboration/lecturer", { method: "POST", body: JSON.stringify({ phone }) }, token);
   },
+  companions(token: string) {
+    return request<{
+      parentWhatsapp: string | null;
+      professionals: Array<{ id: string; fullName: string; role: string; whatsapp: string }>;
+    }>("/collaboration/companions", {}, token);
+  },
   conversations(token: string, search = "") {
     return request<{ conversations: ConversationSummary[] }>(`/collaboration/conversations${search ? `?search=${encodeURIComponent(search)}` : ""}`, {}, token);
   },
@@ -319,8 +325,17 @@ export const api = {
   adminUsers(token: string) {
     return request<{ users: AdminUser[] }>("/admin/users", {}, token);
   },
-  createStaffUser(token: string, payload: { fullName: string; email: string; password: string; role: "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse" }) {
+  createStaffUser(
+    token: string,
+    payload: { fullName: string; email: string; password: string; role: "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse"; whatsapp?: string }
+  ) {
     return request<{ user: AdminUser }>("/admin/users", { method: "POST", body: JSON.stringify(payload) }, token);
+  },
+  updateStaffWhatsapp(token: string, userId: string, whatsapp: string | null) {
+    return request<{ user: { id: string; whatsapp: string | null } }>(`/admin/users/${userId}/whatsapp`, {
+      method: "PATCH",
+      body: JSON.stringify({ whatsapp })
+    }, token);
   },
   campusLeaders(token: string) {
     return request<{ contacts: CampusLeaderContact[] }>("/admin/campus-leaders", {}, token);
