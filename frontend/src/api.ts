@@ -327,7 +327,7 @@ export const api = {
   },
   createStaffUser(
     token: string,
-    payload: { fullName: string; email: string; password: string; role: "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse"; whatsapp?: string }
+    payload: { fullName: string; email: string; password: string; role: "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse" | "parent"; whatsapp?: string }
   ) {
     return request<{ user: AdminUser }>("/admin/users", { method: "POST", body: JSON.stringify(payload) }, token);
   },

@@ -21,12 +21,12 @@ const error = ref<string | null>(null);
 const form = reactive({
   fullName: "",
   email: "",
-  role: "external_psychologist" as "external_psychologist" | "psychiatrist" | "psychiatric_nurse",
+  role: "external_psychologist" as "external_psychologist" | "psychiatrist" | "psychiatric_nurse" | "parent",
   whatsapp: "",
   password: ""
 });
 
-const staffRoles = new Set(["lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"]);
+const staffRoles = new Set(["lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse", "parent"]);
 
 async function load() {
   if (!auth.token) return;
@@ -120,6 +120,7 @@ onMounted(load);
             <option value="external_psychologist">Psikolog</option>
             <option value="psychiatrist">Psikiater</option>
             <option value="psychiatric_nurse">Perawat Spesialis Jiwa</option>
+            <option value="parent">Orang Tua</option>
           </select>
         </div>
         <div class="field">

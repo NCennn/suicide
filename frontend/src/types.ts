@@ -1,4 +1,4 @@
-export type Role = "patient" | "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse" | "admin";
+export type Role = "patient" | "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse" | "parent" | "admin";
 
 export type SafeUser = {
   id: string;
