@@ -26,6 +26,8 @@ const tabs = computed(() => {
   const education = { to: "/edukasi", label: "Edukasi", icon: RiBookOpenLine };
   const manageArticles = { to: "/kelola-artikel", label: "Artikel", icon: RiArticleLine };
   switch (auth.user?.role) {
+    case "parent":
+      return [home, education, profile];
     case "patient":
       return [home, { to: "/tes", label: "Tes", icon: RiFileList3Line }, { to: "/hasil", label: "Hasil", icon: RiBarChartBoxLine }, { to: "/chat", label: "Chat", icon: RiChat3Line }, profile];
     case "lecturer":

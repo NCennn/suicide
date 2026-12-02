@@ -22,4 +22,5 @@ export { Notification } from "./notification.js";
 export { PatientProfile } from "./patientProfile.js";
 export { VideoSession } from "./videoSession.js";
 export { WhatsappOutbox, type WhatsappOutboxKind, type WhatsappRecipient } from "./whatsappOutbox.js";
+export { ParentLoginOtp } from "./parentLoginOtp.js";
 export { User, roles, type Role } from "./user.js";

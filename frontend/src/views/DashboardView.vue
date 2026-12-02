@@ -32,7 +32,7 @@ const isProfessional = computed(() => ["lecturer", "psychologist", "external_psy
 const canViewCarePatients = computed(() => role.value === "lecturer");
 
 // Video panduan terbuka otomatis sampai pertama kali ditutup; setelah itu lewat menu "Video panduan".
-const showTutorial = ref(auth.user?.tutorialSeen === false);
+const showTutorial = ref(auth.user?.tutorialSeen === false && role.value !== "parent");
 
 function closeTutorial() {
   showTutorial.value = false;
@@ -49,9 +49,9 @@ const actions = computed(() =>
     { to: "/pasien", icon: RiUserHeartLine, title: "Pasien saya", body: "Lihat hasil pasien yang ditugaskan dan catat pendampingan.", visible: canViewCarePatients.value },
     { to: "/pasien", icon: RiUserHeartLine, title: "Semua pasien", body: "Lihat hasil tes dan laporan lengkap semua pasien (hanya baca).", visible: role.value === "admin" },
     { to: "/pengguna", icon: RiUserStarLine, title: "Pengguna", body: "Buat akun pendamping dan psikolog, lihat semua pengguna.", visible: role.value === "admin" },
-    { to: role.value === "patient" ? "/pilih-pendamping" : "/chat", icon: RiChat3Line, title: "Chat", body: role.value === "patient" ? "Pilih pendamping dan mulai konsultasi lewat chat." : "Balas pesan dari pasien.", visible: role.value !== "admin" },
-    { to: "/kelola-artikel", icon: RiEdit2Line, title: "Kelola artikel edukasi", body: "Tulis, perbarui, dan terbitkan artikel.", visible: role.value !== "patient" },
-    { to: "/profil", icon: RiUserSettingsLine, title: "Profil", body: "Perbarui data diri dan ganti password.", visible: true }
+    { to: role.value === "patient" ? "/pilih-pendamping" : "/chat", icon: RiChat3Line, title: "Chat", body: role.value === "patient" ? "Pilih pendamping dan mulai konsultasi lewat chat." : "Balas pesan dari pasien.", visible: role.value !== "admin" && role.value !== "parent" },
+    { to: "/kelola-artikel", icon: RiEdit2Line, title: "Kelola artikel edukasi", body: "Tulis, perbarui, dan terbitkan artikel.", visible: role.value !== "patient" && role.value !== "parent" },
+    { to: "/profil", icon: RiUserSettingsLine, title: "Profil", body: role.value === "parent" ? "Lihat data akun dan perbarui nama." : "Perbarui data diri dan ganti password.", visible: true }
   ].filter((action) => action.visible)
 );
 
@@ -160,7 +160,7 @@ onMounted(async () => {
           <RiArrowRightSLine class="h-5 w-5 shrink-0 text-neutral-400 group-hover:text-primary-dark" aria-hidden="true" />
         </RouterLink>
       </li>
-      <li>
+      <li v-if="role !== 'parent'">
         <button
           type="button"
           class="group flex w-full items-center gap-4 p-5 text-left transition-colors hover:bg-primary-light focus-visible:-outline-offset-2"

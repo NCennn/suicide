@@ -3,6 +3,7 @@
 import qrcode from "qrcode-terminal";
 import whatsapp from "whatsapp-web.js";
 import { renderReport } from "./renderReport.mjs";
+import { initializeClient } from "./initializeClient.mjs";
 
 const { Client, LocalAuth, MessageMedia } = whatsapp;
 
@@ -59,6 +60,17 @@ async function send(client, message) {
   else await client.sendMessage(chatId._serialized, message.body);
 }
 
+async function pollParentOtps(client) {
+  if (dryRun) return; // OTP tidak boleh dianggap terkirim dalam mode MOCK.
+  const { messages } = await api("/whatsapp-outbox/parent-otp/pending");
+  for (const message of messages) {
+    let sent = false;
+    try { await send(client, message); sent = true; }
+    catch { console.error("Parent login OTP delivery failed"); }
+    await api(`/whatsapp-outbox/parent-otp/${message.id}/result`, { method: "POST", body: JSON.stringify({ sent }) });
+  }
+}
+
 async function poll(client) {
   const { messages } = await api("/whatsapp-outbox/pending?limit=10");
   for (const message of messages) {
@@ -80,6 +92,7 @@ async function poll(client) {
 function startPolling(client) {
   const loop = async () => {
     try {
+      await pollParentOtps(client);
       await poll(client);
     } catch (error) {
       console.error(`poll failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -93,33 +106,33 @@ if (dryRun) {
   console.log("[MOCK] WHATSAPP_DRY_RUN=true: messages are not sent");
   startPolling(null);
 } else {
-  const client = new Client({
-    // Folder sesi = kredensial akun WhatsApp; simpan privat, jangan di-commit.
-    authStrategy: new LocalAuth({ dataPath: process.env.WHATSAPP_SESSION_PATH ?? "./.wwebjs_auth" }),
-    puppeteer: { headless: true, args: process.env.PUPPETEER_NO_SANDBOX === "true" ? ["--no-sandbox", "--disable-setuid-sandbox"] : [] }
+  const client = await initializeClient(() => {
+    const client = new Client({
+      // Folder sesi = kredensial akun WhatsApp; simpan privat, jangan di-commit.
+      authStrategy: new LocalAuth({ dataPath: process.env.WHATSAPP_SESSION_PATH ?? "./.wwebjs_auth" }),
+      puppeteer: { headless: true, args: process.env.PUPPETEER_NO_SANDBOX === "true" ? ["--no-sandbox", "--disable-setuid-sandbox"] : [] }
+    });
+    client.on("qr", (qr) => {
+      console.log("Scan QR ini dari WhatsApp > Perangkat tertaut:");
+      qrcode.generate(qr, { small: true });
+    });
+    client.on("auth_failure", () => {
+      console.error("WhatsApp authentication failed; check linked devices and restart the worker");
+      process.exit(1);
+    });
+    // Keluar agar process manager (PM2/cron) menjalankan ulang worker.
+    client.on("disconnected", (reason) => {
+      console.error(`WhatsApp disconnected: ${reason}`);
+      process.exit(1);
+    });
+    return client;
   });
-  client.on("qr", (qr) => {
-    console.log("Scan QR ini dari WhatsApp > Perangkat tertaut:");
-    qrcode.generate(qr, { small: true });
-  });
-  client.on("ready", () => {
-    console.log("WhatsApp ready");
-    startPolling(client);
-  });
-  client.on("auth_failure", () => {
-    console.error("WhatsApp authentication failed; delete the session folder and scan again");
-    process.exit(1);
-  });
-  // Keluar agar process manager (PM2/cron) menjalankan ulang worker.
-  client.on("disconnected", (reason) => {
-    console.error(`WhatsApp disconnected: ${reason}`);
-    process.exit(1);
-  });
-  await client.initialize();
   // Koneksi Puppeteer ke Chromium bisa putus (mis. setelah laptop sleep) tanpa event di atas; tanpa ini tiap kirim gagal
   // "Attempted to use detached Frame" dan menghabiskan jatah percobaan sampai pesan ditandai failed.
   client.pupBrowser.on("disconnected", () => {
     console.error("Chromium connection lost; restart the worker");
     process.exit(1);
   });
+  console.log("WhatsApp ready");
+  startPolling(client);
 }

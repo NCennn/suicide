@@ -1,6 +1,6 @@
-admin: https://youtu.be/llvV0_KPUVc
-psikiater: https://youtu.be/l24kgSQf2IY
-psikolog eksternal: https://youtu.be/gTEqpd80xDY
-psikolog internal: https://youtu.be/Fb_7r-VZipU
-dosen: https://youtu.be/rA99BuxtVfs
-pasien: https://youtu.be/m-xMeoswV68
+admin: https://youtu.be/BXq3y2GSo6M
+psikiater: https://youtu.be/jMDBiBOyTtk
+psikolog: https://youtu.be/8negeGOWH38
+perawat: https://youtu.be/iDLyce39TW0
+pasien: https://youtu.be/sq_GCXrZ5iY
+orangtua: https://youtu.be/D0N76bLTGmY

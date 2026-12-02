@@ -58,7 +58,10 @@ describe("care routes", () => {
     }
   });
 
-  it("still refuses patients", async () => {
-    await request(app).get("/patients").set("x-role", "patient").expect(403);
+  it("refuses patient and parent roles on every patient data endpoint", async () => {
+    for (const role of ["patient", "parent"]) {
+      for (const path of reads) await request(app).get(path).set("x-role", role).expect(403);
+      for (const [method, path] of writes) await request(app)[method](path).set("x-role", role).expect(403);
+    }
   });
 });

@@ -32,7 +32,7 @@ onMounted(async () => {
   try {
     const result = await api.profile(auth.token);
     isPatient.value = result.user.role === "patient";
-    isProfessional.value = !isPatient.value && result.user.role !== "admin";
+    isProfessional.value = !isPatient.value && result.user.role !== "admin" && result.user.role !== "parent";
     isLecturer.value = result.user.role === "lecturer";
     Object.assign(form, {
       fullName: result.user.fullName,
@@ -183,7 +183,8 @@ async function changePassword() {
         <button class="btn-primary" type="submit" :disabled="saving">{{ saving ? "Menyimpan…" : "Simpan profil" }}</button>
       </form>
 
-      <form class="card mt-6 space-y-5 p-6 sm:p-8" aria-labelledby="password-title" @submit.prevent="changePassword">
+      <AppAlert v-if="auth.user?.role === 'parent'" class="mt-6" tone="info">Masuk menggunakan kode OTP WhatsApp. Hubungi admin untuk mengubah nomor login.</AppAlert>
+      <form v-else class="card mt-6 space-y-5 p-6 sm:p-8" aria-labelledby="password-title" @submit.prevent="changePassword">
         <h2 id="password-title" class="section-title">Ganti password</h2>
         <div class="field">
           <label for="current-password" class="field-label">Password saat ini</label>

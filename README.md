@@ -105,7 +105,12 @@ Seeder membuat akun demo non-pribadi dengan password `ChangeMe123!`:
 - `psychiatrist@kalbu.test` — Psikiater
 - `patient@kalbu.test`
 
-Seeder ini hanya menambah akun yang belum ada; untuk database lama jalankan `npx sequelize-cli db:seed --seed 20261009000100-demo-users.cjs` di folder `backend`.
+Seeder ini hanya menambah akun yang belum ada; untuk database lama jalankan `npx sequelize-cli db:seed --options-path .sequelizerc.cjs --seed 20261009000100-demo-users.cjs` di folder `backend`.
+
+Konfigurasi CLI memakai `.sequelizerc.cjs` agar tetap CommonJS di paket backend ESM,
+termasuk pada Node.js 26. Script `npm run db:*` sudah memilih file tersebut.
+Jika menjalankan `npx sequelize-cli` langsung dari `backend`, tambahkan
+`--options-path .sequelizerc.cjs`.
 
 ## API Awal
 
@@ -165,3 +170,68 @@ npm run lint
 npm run test
 npm run build
 ```
+
+## Login khusus orang tua melalui WhatsApp
+
+Buka `/login/orang-tua` atau pilih **Masuk sebagai Orang Tua via WhatsApp** pada
+halaman login. Admin terlebih dahulu membuat akun berperan `parent` dan mengisi
+nomor WhatsApp akun tersebut. Nomor harus cocok dengan tepat satu akun orang tua
+aktif; nomor kontak wali pada profil mahasiswa saja tidak membuat akun login.
+Format `0812…`, `62812…`, dan `+62 812…` dinormalisasi oleh server.
+
+Terapkan migration `20261202000100-parent-login-otps.cjs` dengan
+`npm run db:migrate --workspace backend`, deploy backend/frontend, dan restart
+worker WhatsApp yang sudah diperbarui. `WHATSAPP_WORKER_TOKEN` harus terisi dan
+sama pada backend/worker; worker harus terhubung ke WhatsApp dan
+`WHATSAPP_DRY_RUN` tidak boleh `true`. Tanpa token worker, permintaan kode ditolak
+503; token terisi belum menjamin worker sedang online. Pengiriman mengikuti
+interval polling worker, biasanya 30 detik. Shared hosting cPanel tetap memakai
+MySQL/MariaDB dan Setup Node.js App tanpa Docker; bila worker persisten tidak
+didukung, jalankan worker pada layanan/perangkat terpisah sesuai panduan deployment.
+
+API baru: `POST /api/v1/auth/parent/request-otp` dengan `{ phone }` menghasilkan
+`{ challengeId, message }`; `POST /api/v1/auth/parent/verify-otp` dengan
+`{ challengeId, code }` menghasilkan sesi JWT biasa khusus akun `parent` yang
+terverifikasi. Jangan log payload OTP atau token. Endpoint worker
+`/api/v1/whatsapp-outbox/parent-otp/pending` dan
+`/api/v1/whatsapp-outbox/parent-otp/:challengeId/result` dilindungi token worker.
+
+Kode 6 digit berlaku 5 menit, maksimal 5 percobaan, sekali pakai. Kirim ulang
+minimal 60 detik per akun, membatalkan kode sebelumnya; endpoint auth dibatasi
+20 permintaan per IP per 15 menit bersama limiter login lainnya. Respons kirim
+kode sama untuk nomor tidak terdaftar, ganda, atau masih dalam jeda. Saat jeda,
+permintaan baru tidak menghasilkan kode yang bisa diverifikasi; gunakan kode
+dan halaman dari permintaan pertama atau tunggu 60 detik lalu kirim ulang.
+
+Kode disimpan sebagai HMAC untuk verifikasi serta AES-256-GCM untuk antrean
+pengiriman. Kunci diturunkan dari `JWT_SECRET`: rotasi secret membatalkan kode
+yang masih menunggu. Ciphertext dibuang setelah worker melaporkan terkirim,
+kode dipakai, atau percobaan verifikasi habis; polling worker membersihkan
+ciphertext kedaluwarsa/gagal kirim 5 kali. Satu baris terbaru dipertahankan per
+akun, dengan FK yang terhapus saat akun dihapus. Worker sebaiknya hanya satu
+instance: pengiriman bisa berulang bila acknowledgement gagal, sebagaimana
+antrean notifikasi yang sudah ada. Mode MOCK tidak mengirim atau mengakui OTP.
+
+Login OTP pertama mengganti password sementara acak dan menghapus kewajiban
+mengganti password awal untuk akun tersebut; orang tua tidak memerlukan password
+sementara untuk masuk. Akun dengan password yang sebelumnya sudah diganti tetap
+mempertahankan password tersebut. Login ini belum memberikan akses laporan anak:
+role `parent` tetap ditolak pada endpoint care, dan nomor wali pada profil pasien
+bukan bukti relasi otorisasi. Dashboard orang tua memakai judul sendiri dan tidak
+menampilkan menu chat/kelola artikel yang belum mendukung role ini.
+
+Validasi staging sebelum rilis: request/verify OTP pada nomor WhatsApp uji yang
+berizin, OTP salah/kedaluwarsa/dipakai ulang, dua permintaan bersamaan, nomor
+ganda/nonaktif/berubah, worker putus, serta penolakan akses data pasien.
+Pengiriman WhatsApp aktual dan konkurensi transaksi MySQL memerlukan uji staging.
+
+Jika worker gagal saat startup dengan `Execution context was destroyed`, worker
+menutup browser yang gagal dan mencoba klien baru maksimal dua kali lagi dengan
+jeda dua detik. Sesi LocalAuth dipertahankan; jangan hapus folder sesi untuk
+menangani error navigasi ini. Polling baru dimulai setelah `initialize()` berhasil
+dan event `ready` diterima (batas tunggu startup dua menit). Error lain atau
+kegagalan menutup browser tetap menghentikan startup. Jalankan hanya satu worker
+per folder sesi. Perilaku ini menangani pola kegagalan navigasi yang juga
+[dilaporkan upstream](https://github.com/wwebjs/whatsapp-web.js/issues/127082);
+tidak menjamin pemulihan sesi rusak atau kegagalan autentikasi.
+Uji unit worker: `npm test --prefix whatsapp-worker`.

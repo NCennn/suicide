@@ -23,7 +23,7 @@ describe("modal video panduan", () => {
 
     expect(wrapper.get("dialog").attributes("open")).toBeDefined();
     expect(wrapper.get("h2").text()).toBe("Video panduan Psikiater");
-    expect(wrapper.get("iframe").attributes("src")).toBe("https://www.youtube-nocookie.com/embed/l24kgSQf2IY");
+    expect(wrapper.get("iframe").attributes("src")).toBe("https://www.youtube-nocookie.com/embed/jMDBiBOyTtk");
     expect(wrapper.find("[role='status']").text()).toBe("Memuat video…");
     await wrapper.get("iframe").trigger("load");
     expect(wrapper.find("[role='status']").exists()).toBe(false);

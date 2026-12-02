@@ -38,6 +38,7 @@ async function submit() {
       <AppAlert v-if="auth.error" tone="danger">{{ auth.error }}</AppAlert>
       <button class="btn-primary w-full" type="submit" :disabled="auth.loading">{{ auth.loading ? "Memproses…" : "Masuk" }}</button>
     </form>
+    <RouterLink to="/login/orang-tua" class="btn-outline mt-5 w-full text-center">Masuk sebagai Orang Tua via WhatsApp</RouterLink>
     <GoogleSignInButton text="signin_with" />
     <p class="mt-6 text-center text-body-md text-neutral-600">
       Belum punya akun? <RouterLink to="/register" class="text-label-md text-primary-800 underline-offset-4 hover:underline">Daftar</RouterLink>

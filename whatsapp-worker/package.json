@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file=.env worker.mjs",
+    "test": "node --test *.test.mjs",
     "postinstall": "node patch-whatsapp-web.mjs"
   },
   "dependencies": {

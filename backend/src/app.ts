@@ -25,6 +25,7 @@ export function createApp() {
   });
 
   app.get("/health", (_req, res) => res.json(ok({ status: "ok" })));
+  app.use("/api/v1/auth/parent", authLimiter);
   app.use("/api/v1/auth/login", authLimiter);
   app.use("/api/v1/auth/register", authLimiter);
   app.use("/api/v1/auth/google", authLimiter);

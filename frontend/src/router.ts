@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { api } from "./api";
 import { useAuthStore } from "./stores/auth";
+import ParentLoginView from "./views/ParentLoginView.vue";
 import LoginView from "./views/LoginView.vue";
 import RegisterView from "./views/RegisterView.vue";
 import DashboardView from "./views/DashboardView.vue";
@@ -39,6 +40,7 @@ export const router = createRouter({
       component: ArticleEditorView,
       meta: { requiresAuth: true, roles: ["admin", "lecturer", "psychologist", "external_psychologist", "psychiatrist"], fullscreen: true }
     },
+    { path: "/login/orang-tua", component: ParentLoginView, meta: { guestOnly: true } },
     { path: "/login", component: LoginView, meta: { guestOnly: true } },
     { path: "/register", component: RegisterView, meta: { guestOnly: true } },
     {

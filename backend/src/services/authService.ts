@@ -19,7 +19,7 @@ export type SafeUser = {
   tutorialSeen: boolean;
 };
 
-function toSafeUser(user: User): SafeUser {
+export function toSafeUser(user: User): SafeUser {
   return {
     id: String(user.id),
     email: user.email,
@@ -31,7 +31,7 @@ function toSafeUser(user: User): SafeUser {
   };
 }
 
-function signToken(user: User): string {
+export function signToken(user: User): string {
   const options: SignOptions = {
     subject: user.id,
     expiresIn: env.jwtExpiresIn as SignOptions["expiresIn"]

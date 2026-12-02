@@ -9,10 +9,10 @@
     "start": "node dist/src/server.js",
     "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\"",
     "test": "vitest run",
-    "db:migrate": "sequelize-cli db:migrate",
-    "db:migrate:undo": "sequelize-cli db:migrate:undo",
-    "db:seed": "sequelize-cli db:seed:all",
-    "db:seed:undo": "sequelize-cli db:seed:undo:all"
+    "db:migrate": "sequelize-cli db:migrate --options-path .sequelizerc.cjs",
+    "db:migrate:undo": "sequelize-cli db:migrate:undo --options-path .sequelizerc.cjs",
+    "db:seed": "sequelize-cli db:seed:all --options-path .sequelizerc.cjs",
+    "db:seed:undo": "sequelize-cli db:seed:undo:all --options-path .sequelizerc.cjs"
   },
   "dependencies": {
     "argon2": "^0.41.1",

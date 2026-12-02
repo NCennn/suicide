@@ -67,6 +67,20 @@ export function validateLoginInput(body: unknown): LoginInput {
   return { email, password };
 }
 
+export function validateParentPhone(body: unknown): { phone: string } {
+  if (!body || typeof body !== "object") throw new HttpError(400, "VALIDATION_ERROR", "Request body is invalid");
+  return { phone: parseWhatsappNumber((body as Record<string, unknown>).phone, "phone") };
+}
+
+export function validateParentOtp(body: unknown): { challengeId: string; code: string } {
+  if (!body || typeof body !== "object") throw new HttpError(400, "VALIDATION_ERROR", "Request body is invalid");
+  const { challengeId, code } = body as Record<string, unknown>;
+  if (typeof challengeId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(challengeId) || typeof code !== "string" || !/^\d{6}$/.test(code)) {
+    throw new HttpError(400, "VALIDATION_ERROR", "Kode harus 6 digit dan permintaan login harus valid.");
+  }
+  return { challengeId, code };
+}
+
 export type StaffInput = RegisterInput & {
   role: "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse" | "parent";
   whatsapp?: string | null;

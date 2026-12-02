@@ -130,6 +130,12 @@ export type ArticlePayload = {
 };
 
 export const api = {
+  requestParentOtp(phone: string) {
+    return request<{ challengeId: string; message: string }>("/auth/parent/request-otp", { method: "POST", body: JSON.stringify({ phone }) });
+  },
+  verifyParentOtp(challengeId: string, code: string) {
+    return request<AuthResponse>("/auth/parent/verify-otp", { method: "POST", body: JSON.stringify({ challengeId, code }) });
+  },
   login(email: string, password: string) {
     return request<AuthResponse>("/auth/login", {
       method: "POST",

@@ -5,6 +5,8 @@ import { HttpError } from "../errors/httpError.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
 import { deliveryResultController, pendingMessagesController, reportDataController, reportPdfController } from "../controllers/whatsappOutboxController.js";
 
+import { pendingOtps, otpDelivery } from "../controllers/parentLoginController.js";
+
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
 // Hanya untuk worker WhatsApp (token bersama), bukan untuk pengguna. Tanpa token di env, endpoint tidak ada.
@@ -20,6 +22,8 @@ function requireWorkerToken(req: Request, _res: Response, next: NextFunction) {
 
 export const whatsappOutboxRoutes = Router();
 whatsappOutboxRoutes.use(requireWorkerToken);
+whatsappOutboxRoutes.get("/parent-otp/pending", asyncHandler(pendingOtps));
+whatsappOutboxRoutes.post("/parent-otp/:challengeId/result", asyncHandler(otpDelivery));
 whatsappOutboxRoutes.get("/pending", asyncHandler(pendingMessagesController));
 whatsappOutboxRoutes.get("/:messageId/report", asyncHandler(reportDataController));
 whatsappOutboxRoutes.get("/:messageId/report.pdf", asyncHandler(reportPdfController));

@@ -46,3 +46,19 @@ it("memuat dan menyimpan umur serta aktivitas wajib, dengan aktivitas di bawah u
   expect(age.closest(".field")?.nextElementSibling).toBe(activity.closest(".field"));
   expect(age.closest(".field")?.parentElement?.classList.contains("sm:grid-cols-2")).toBe(false);
 });
+
+
+it("menampilkan profil orang tua dengan login OTP tanpa formulir password atau nomor profesional", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  const auth = useAuthStore();
+  auth.token = "parent-test-token";
+  auth.user = { id: "10", email: "parent@example.test", fullName: "Wali Demo", role: "parent", status: "active" };
+  vi.mocked(api.profile).mockResolvedValue({ user: auth.user, profile: null });
+  const wrapper = mount(ProfileView, { global: { plugins: [pinia], stubs: { PageHeader: true } } });
+  await flushPromises();
+  expect(wrapper.text()).toContain("kode OTP WhatsApp");
+  expect(wrapper.find("#profile-wa").exists()).toBe(false);
+  expect(wrapper.find("#current-password").exists()).toBe(false);
+  wrapper.unmount();
+});
