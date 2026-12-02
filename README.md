@@ -111,6 +111,8 @@ Konfigurasi CLI memakai `.sequelizerc.cjs` agar tetap CommonJS di paket backend 
 termasuk pada Node.js 26. Script `npm run db:*` sudah memilih file tersebut.
 Jika menjalankan `npx sequelize-cli` langsung dari `backend`, tambahkan
 `--options-path .sequelizerc.cjs`.
+Jika CLI mencari `backend/config/config.json`, perintah dijalankan tanpa konfigurasi ini.
+Gunakan script npm `db:migrate`; entrypoint deployment juga harus memanggil script tersebut.
 
 ## API Awal
 
