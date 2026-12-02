@@ -1,5 +1,4 @@
 import { PassThrough } from "node:stream";
-import { Op } from "sequelize";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const userFindByPk = vi.fn();

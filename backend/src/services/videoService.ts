@@ -11,7 +11,7 @@ import { HttpError } from "../errors/httpError.js";
 import { env } from "../config/env.js";
 import { Consent, ConsultationFlow, PatientProfile, VideoSession, depressionStatuses, sequelize, type DepressionStatus } from "../models/index.js";
 import { writeAudit } from "./auditService.js";
-import { createFlow, currentProfessional, listFlowsBySource, listStatusChanges, presentConsultation, requireNoActiveConsultation } from "./consultationFlowService.js";
+import { createFlow, currentProfessional, listFlowsBySource, listStatusChanges, presentConsultation } from "./consultationFlowService.js";
 import { uploadLimiter, writePrivateMedia } from "./mediaStorage.js";
 import type { BrowserScreeningResult, Phq9Input, RecordedVideoInput } from "../validators/videoValidators.js";
 import type { Phq9Result } from "../models/videoSession.js";
