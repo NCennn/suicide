@@ -89,8 +89,11 @@ async function start() {
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
       throw new Error("Browser ini tidak mendukung rekaman video.");
     }
+    await api.grantVideoConsent(auth.token);
+    if (discard) return;
     const camera = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
     stream.value = camera;
+    if (discard) return stopStream();
     if (preview.value) preview.value.srcObject = camera;
     expressionCounts = {};
     if (preview.value) {
@@ -109,8 +112,8 @@ async function start() {
         .then((stop) => (stream.value ? (stopExpression = stop) : stop()))
         .catch((caught) => console.warn("expression detector unavailable", caught));
     }
-    await api.grantVideoConsent(auth.token);
     const result = await api.startVideoSession(auth.token);
+    if (discard) return;
     sessionId.value = result.session.id;
     const mimeType = ["video/webm;codecs=vp9,opus", "video/webm", "video/mp4"].find((type) => MediaRecorder.isTypeSupported(type));
     recorder.value = new MediaRecorder(camera, mimeType ? { mimeType } : undefined);

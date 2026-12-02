@@ -10,8 +10,10 @@ import { screenVideoWithOnnx } from "../screening";
 import Phq9Form from "../components/Phq9Form.vue";
 import TestView from "./TestView.vue";
 
+const authState = vi.hoisted(() => ({ sessionExpired: false }));
 vi.mock("../api", () => ({
   api: { profile: vi.fn(), myVideoReports: vi.fn(), submitVideoPhq9: vi.fn() },
+  get sessionExpired() { return authState.sessionExpired; },
   readStoredToken: () => "token", storeToken: vi.fn()
 }));
 vi.mock("../screening", () => ({ screenVideoWithOnnx: vi.fn() }));
@@ -21,7 +23,7 @@ const wrappers: Array<ReturnType<typeof mount>> = [];
 
 async function render() {
   const router = createRouter({ history: createMemoryHistory(), routes: [
-    { path: "/tes", component: TestView }, { path: "/dosen", component: { render: () => null } },
+    { path: "/tes", component: TestView }, { path: "/pilih-pendamping", component: { render: () => null } },
     { path: "/dashboard", component: { render: () => null } }
   ] });
   await router.push("/tes");
@@ -47,11 +49,21 @@ async function fill(wrapper: ReturnType<typeof mount>) {
 describe("test stages: video, PHQ-9, analysis", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    authState.sessionExpired = false;
     vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     vi.mocked(api.profile).mockResolvedValue({ user: {}, profile: { parentWhatsapp: "6281200000000", faculty: "Teknik", studyProgram: "Informatika" } } as never);
     vi.mocked(api.myVideoReports).mockResolvedValue({ videos: [], statusChanges: [] });
     vi.mocked(api.submitVideoPhq9).mockResolvedValue({ phq9: saved });
     vi.mocked(screenVideoWithOnnx).mockResolvedValue({ screening: { results: [], disclaimer: "Bukan diagnosis." } });
+  });
+
+  it("allows redirect to login after the session expires during a test", async () => {
+    await render();
+    const pendingExit = new Event("beforeunload", { cancelable: true });
+    expect(window.dispatchEvent(pendingExit)).toBe(false);
+    authState.sessionExpired = true;
+    const loginRedirect = new Event("beforeunload", { cancelable: true });
+    expect(window.dispatchEvent(loginRedirect)).toBe(true);
   });
   afterEach(() => {
     wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
@@ -86,7 +98,7 @@ describe("test stages: video, PHQ-9, analysis", () => {
     expect(steps[2].text()).toContain("Analisis hasil");
     completeAnalysis({ screening: { results: [], disclaimer: "Bukan diagnosis." } });
     await flushPromises();
-    expect(router.currentRoute.value.fullPath).toBe("/dosen?hasil=7");
+    expect(router.currentRoute.value.fullPath).toBe("/pilih-pendamping?hasil=7");
   });
 
   it("keeps the questionnaire and does not analyze if saving fails", async () => {
@@ -113,6 +125,6 @@ describe("test stages: video, PHQ-9, analysis", () => {
     await flushPromises();
     expect(api.submitVideoPhq9).toHaveBeenCalledOnce();
     expect(screenVideoWithOnnx).toHaveBeenCalledTimes(2);
-    expect(router.currentRoute.value.fullPath).toBe("/dosen?hasil=7");
+    expect(router.currentRoute.value.fullPath).toBe("/pilih-pendamping?hasil=7");
   });
 });

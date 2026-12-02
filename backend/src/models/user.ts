@@ -1,7 +1,7 @@
 import { DataTypes, Model, type InferAttributes, type InferCreationAttributes, type CreationOptional } from "sequelize";
 import { sequelize } from "../config/database.js";
 
-export const roles = ["patient", "lecturer", "psychologist", "external_psychologist", "psychiatrist", "admin"] as const;
+export const roles = ["patient", "lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse", "parent", "admin"] as const;
 export type Role = (typeof roles)[number];
 export type UserStatus = "active" | "inactive";
 

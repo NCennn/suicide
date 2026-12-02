@@ -7,7 +7,7 @@ import PageHeader from "../components/PageHeader.vue";
 import ProfileCompletionDialog from "../components/ProfileCompletionDialog.vue";
 import Phq9Form from "../components/Phq9Form.vue";
 import ScreeningLoading from "../components/ScreeningLoading.vue";
-import { api } from "../api";
+import { api, sessionExpired } from "../api";
 import { screenVideoWithOnnx } from "../screening";
 import { alertDialog, confirmDialog } from "../dialog";
 import { useAuthStore } from "../stores/auth";
@@ -33,9 +33,9 @@ const missing = computed(() =>
   loading.value
     ? []
     : [
-        !profile.value?.parentWhatsapp && "nomor WhatsApp orang tua/wali",
-        !profile.value?.faculty && "fakultas",
-        !profile.value?.studyProgram && "program studi"
+        !profile.value?.age && "usia",
+        !profile.value?.activity && "aktivitas",
+        !profile.value?.parentWhatsapp && "nomor WhatsApp orang tua/wali"
       ].filter((item): item is string => Boolean(item))
 );
 const profileDialog = ref<InstanceType<typeof ProfileCompletionDialog> | null>(null);
@@ -56,7 +56,7 @@ onMounted(async () => {
   try {
     const [profileData, reportData] = await Promise.all([api.profile(auth.token), api.myVideoReports(auth.token)]);
     profile.value = profileData.profile;
-    openReport.value = reportData.videos.find((video) => video.consultation && video.consultation.status !== "completed") ?? null;
+    openReport.value = null;
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Profil tidak dapat dimuat. Muat ulang halaman.";
   } finally {
@@ -78,7 +78,7 @@ onBeforeRouteLeave(
     confirmDialog("Keluar dari tes?", "Tes tidak dapat dijeda. Jika keluar sekarang, kamu harus mengulang dari tahap 1.", "Keluar dari tes", "Lanjutkan tes")
 );
 const beforeUnload = (event: BeforeUnloadEvent) => {
-  if (inProgress.value) event.preventDefault();
+  if (inProgress.value && !sessionExpired) event.preventDefault();
 };
 window.addEventListener("beforeunload", beforeUnload);
 onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
@@ -104,7 +104,7 @@ async function runScreening() {
   try {
     await screenVideoWithOnnx(auth.token, videoSessionId.value);
     finished.value = true;
-    await router.push({ path: "/dosen", query: { hasil: videoSessionId.value } });
+    await router.push({ path: "/pilih-pendamping", query: { hasil: videoSessionId.value } });
   } catch (caught) {
     screeningError.value = caught instanceof Error ? caught.message : "Analisis rekaman gagal.";
   } finally {
@@ -171,15 +171,15 @@ async function runScreening() {
         </li>
         <li class="flex gap-3">
           <RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary-dark" aria-hidden="true" />Hasil diproses dari rekamanmu, lalu laporan hasil tes dikirim lewat
-          WhatsApp ke orang tua/wali dan pimpinan kampus (tanpa rekaman dan transkrip).
+          WhatsApp ke orang tua/wali (tanpa rekaman dan transkrip).
         </li>
         <li class="flex gap-3">
-          <RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary-dark" aria-hidden="true" />Setelah tes, masukkan nomor HP dosen pendampingmu untuk mulai konsultasi lewat chat.
+          <RiCheckLine class="mt-1 h-5 w-5 shrink-0 text-primary-dark" aria-hidden="true" />Setelah tes, pilih pendampingmu untuk mulai konsultasi lewat chat.
         </li>
       </ul>
       <AppAlert class="mt-6" tone="warning" title="Persetujuan tes dan rekaman">
         <p>
-          Dengan memulai tes, kamu menyetujui perekaman kamera dan mikrofon serta penyimpanan rekaman, transkrip, jawaban dan skor PHQ-9 yang dapat diakses oleh dosen, psikolog, atau psikiater yang ditugaskan. Admin Lenntera juga dapat membaca seluruh data dan laporan tesmu, tanpa mengubahnya. Kamu juga menyetujui pengiriman laporan hasil video melalui WhatsApp kepada orang tua/wali dan pimpinan kampus, serta laporan peninjauan status dan alasan perubahan yang ditulis profesional terkait, tanpa indikator video, rekaman, transkrip, jawaban dan skor PHQ-9. Hasil analisis video ditetapkan oleh model; skor PHQ-9 disajikan tersendiri. Keduanya merupakan skrining, bukan diagnosis. Pemrosesan transkrip dilakukan di server aplikasi, di perangkat, atau melalui layanan pengenalan suara browser.
+          Dengan memulai tes, kamu menyetujui perekaman kamera dan mikrofon serta penyimpanan rekaman, transkrip, jawaban dan skor PHQ-9 yang dapat diakses oleh pendamping, psikolog, atau psikiater yang ditugaskan. Admin Lenntera juga dapat membaca seluruh data dan laporan tesmu, tanpa mengubahnya. Kamu juga menyetujui pengiriman laporan hasil video melalui WhatsApp kepada orang tua/wali, serta laporan peninjauan status dan alasan perubahan yang ditulis profesional terkait, tanpa indikator video, rekaman, transkrip, jawaban dan skor PHQ-9. Hasil analisis video ditetapkan oleh model; skor PHQ-9 disajikan tersendiri. Keduanya merupakan skrining, bukan diagnosis. Pemrosesan transkrip dilakukan di server aplikasi, di perangkat, atau melalui layanan pengenalan suara browser.
         </p>
       </AppAlert>
       <AppAlert v-if="error" class="mt-6" tone="danger">{{ error }}</AppAlert>

@@ -54,7 +54,7 @@ export const router = createRouter({
         const data = await Promise.all([api.assignments(auth.token), api.myVideoReports(auth.token)]).catch(() => null);
         const latest = data?.[1].videos[0];
         if (!data || !latest || data[0].assignments.some((assignment) => assignment.status === "active")) return true;
-        return { path: "/dosen", query: { hasil: latest.id } };
+        return { path: "/pilih-pendamping", query: { hasil: latest.id } };
       }
     },
     // Tes = rekaman video, PHQ-9, dan analisis; alamat lama dialihkan.
@@ -71,18 +71,11 @@ export const router = createRouter({
     {
       path: "/chat",
       component: ChatView,
-      meta: { requiresAuth: true, fullscreen: true },
-      // Pasien baru bisa chat setelah terhubung dengan dosen pendamping lewat nomor HP dosen (/dosen); server tetap menolak kontak tanpa
-      // penugasan. Hanya saat masuk ke /chat (bukan saat ganti percakapan); gagal memuat penugasan tidak mengunci chat.
-      beforeEnter: async () => {
-        const auth = useAuthStore();
-        if (auth.user?.role !== "patient" || !auth.token) return true;
-        const result = await api.assignments(auth.token).catch(() => null);
-        return !result || result.assignments.some((assignment) => assignment.status === "active") || "/dosen";
-      }
+      meta: { requiresAuth: true, fullscreen: true }
     },
     // Setelah tes, atau dari chat selama belum punya penugasan aktif.
-    { path: "/dosen", component: LecturerView, meta: { requiresAuth: true, roles: ["patient"] } },
+    { path: "/pilih-pendamping", component: LecturerView, meta: { requiresAuth: true, roles: ["patient"] } },
+    { path: "/dosen", redirect: "/pilih-pendamping" },
     { path: "/collaboration", redirect: "/chat" },
     // Halaman pasien: profesional untuk pasien yang ditugaskan; admin membaca semua pasien tanpa aksi (keputusan 2026-10-28).
     { path: "/pasien", component: PatientsView, meta: { requiresAuth: true, roles: ["admin", "lecturer", "psychologist", "external_psychologist", "psychiatrist"] } },

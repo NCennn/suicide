@@ -4,24 +4,38 @@ import { RiUserAddLine } from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import { api } from "../api";
-import { alertDialog } from "../dialog";
+import { alertDialog, confirmDialog } from "../dialog";
 import { formatDate } from "../format";
 import { roleNames } from "../roleLabels";
 import { useAuthStore } from "../stores/auth";
 import type { AdminUser } from "../types";
 
 const auth = useAuthStore();
-const users = ref<(AdminUser & { createdAt?: string })[]>([]);
+const users = ref<(AdminUser & { createdAt?: string; whatsapp?: string | null })[]>([]);
 const loading = ref(true);
 const saving = ref(false);
+const savingWhatsappId = ref<string | null>(null);
+const deletingId = ref<string | null>(null);
+const whatsappDrafts = reactive<Record<string, string>>({});
 const error = ref<string | null>(null);
-const form = reactive({ fullName: "", email: "", role: "psychologist" as "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist", password: "" });
+const form = reactive({
+  fullName: "",
+  email: "",
+  role: "external_psychologist" as "external_psychologist" | "psychiatrist" | "psychiatric_nurse" | "parent",
+  whatsapp: "",
+  password: ""
+});
+
+const staffRoles = new Set(["lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse", "parent"]);
 
 async function load() {
   if (!auth.token) return;
   error.value = null;
   try {
     users.value = (await api.adminUsers(auth.token)).users;
+    for (const u of users.value) {
+      whatsappDrafts[u.id] = u.whatsapp ?? "";
+    }
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Daftar pengguna tidak dapat dimuat.";
   } finally {
@@ -33,14 +47,50 @@ async function create() {
   if (!auth.token) return;
   saving.value = true;
   try {
-    const { user } = await api.createStaffUser(auth.token, { ...form });
+    const { user } = await api.createStaffUser(auth.token, {
+      ...form,
+      whatsapp: form.whatsapp.trim() || undefined
+    });
     alertDialog("success", `Akun ${user.fullName} dibuat. Berikan password awal secara langsung dan minta ia menggantinya di halaman Profil.`);
-    Object.assign(form, { fullName: "", email: "", password: "" });
+    Object.assign(form, { fullName: "", email: "", whatsapp: "", password: "" });
     await load();
   } catch (caught) {
     alertDialog("error", caught instanceof Error ? caught.message : "Akun gagal dibuat.");
   } finally {
     saving.value = false;
+  }
+}
+
+async function saveWhatsapp(userId: string) {
+  if (!auth.token) return;
+  savingWhatsappId.value = userId;
+  try {
+    const raw = (whatsappDrafts[userId] ?? "").trim();
+    const { user } = await api.updateStaffWhatsapp(auth.token, userId, raw || null);
+    whatsappDrafts[userId] = user.whatsapp ?? "";
+    const target = users.value.find((u) => u.id === userId);
+    if (target) target.whatsapp = user.whatsapp;
+    alertDialog("success", "Nomor WhatsApp disimpan.");
+  } catch (caught) {
+    alertDialog("error", caught instanceof Error ? caught.message : "Nomor WhatsApp gagal disimpan.");
+  } finally {
+    savingWhatsappId.value = null;
+  }
+}
+
+async function removeUser(user: AdminUser) {
+  if (!auth.token) return;
+  const confirmed = await confirmDialog("Hapus akun?", `Akun ${user.fullName} (${user.email}) akan dihapus permanen.`, "Ya, Hapus", "Tidak");
+  if (!confirmed) return;
+  deletingId.value = user.id;
+  try {
+    await api.deleteAdminUser(auth.token, user.id);
+    users.value = users.value.filter((u) => u.id !== user.id);
+    alertDialog("success", `Akun ${user.fullName} dihapus.`);
+  } catch (caught) {
+    alertDialog("error", caught instanceof Error ? caught.message : "Akun gagal dihapus.");
+  } finally {
+    deletingId.value = null;
   }
 }
 
@@ -54,7 +104,7 @@ onMounted(load);
     <AppAlert v-if="error" class="mt-6" tone="danger">{{ error }}</AppAlert>
 
     <form class="card mt-8 space-y-5 p-6" aria-labelledby="create-user-title" @submit.prevent="create">
-      <h2 id="create-user-title" class="section-title">Tambah dosen atau psikolog</h2>
+      <h2 id="create-user-title" class="section-title">Tambah pendamping atau psikolog</h2>
       <div class="grid gap-5 sm:grid-cols-2">
         <div class="field">
           <label for="staff-name" class="field-label">Nama lengkap</label>
@@ -67,11 +117,15 @@ onMounted(load);
         <div class="field">
           <label for="staff-role" class="field-label">Peran</label>
           <select id="staff-role" v-model="form.role" class="input">
-            <option value="psychologist">Psikolog Internal</option>
             <option value="external_psychologist">Psikolog</option>
             <option value="psychiatrist">Psikiater</option>
-            <option value="lecturer">Dosen</option>
+            <option value="psychiatric_nurse">Perawat Spesialis Jiwa</option>
+            <option value="parent">Orang Tua</option>
           </select>
+        </div>
+        <div class="field">
+          <label for="staff-whatsapp" class="field-label">No. WhatsApp (opsional)</label>
+          <input id="staff-whatsapp" v-model="form.whatsapp" class="input" type="tel" inputmode="tel" maxlength="20" placeholder="08xxxxxxxxxx" autocomplete="off" />
         </div>
         <div class="field">
           <label for="staff-password" class="field-label">Password awal</label>
@@ -92,8 +146,10 @@ onMounted(load);
               <th scope="col" class="px-5 py-3">Nama</th>
               <th scope="col" class="px-5 py-3">Email</th>
               <th scope="col" class="px-5 py-3">Peran</th>
+              <th scope="col" class="px-5 py-3">No. WhatsApp</th>
               <th scope="col" class="px-5 py-3">Status</th>
               <th scope="col" class="px-5 py-3">Terdaftar</th>
+              <th scope="col" class="px-5 py-3 text-right">Aksi</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-neutral-100 text-neutral-800">
@@ -101,8 +157,36 @@ onMounted(load);
               <td class="px-5 py-3 text-label-md text-neutral-950">{{ user.fullName }}</td>
               <td class="px-5 py-3">{{ user.email }}</td>
               <td class="px-5 py-3">{{ roleNames[user.role] }}</td>
+              <td class="px-5 py-3">
+                <form v-if="staffRoles.has(user.role)" class="flex items-center gap-2" @submit.prevent="saveWhatsapp(user.id)">
+                  <input
+                    v-model="whatsappDrafts[user.id]"
+                    class="input h-9 w-36 text-body-sm"
+                    type="tel"
+                    inputmode="tel"
+                    maxlength="20"
+                    placeholder="08xxxxxxxxxx"
+                    :aria-label="`No. WhatsApp ${user.fullName}`"
+                  />
+                  <button class="btn-outline h-9 px-3 text-label-sm" type="submit" :disabled="savingWhatsappId === user.id">
+                    {{ savingWhatsappId === user.id ? "…" : "Simpan" }}
+                  </button>
+                </form>
+                <span v-else class="text-neutral-400">-</span>
+              </td>
               <td class="px-5 py-3">{{ user.status === "active" ? "Aktif" : "Nonaktif" }}</td>
               <td class="px-5 py-3">{{ formatDate(user.createdAt, "-") }}</td>
+              <td class="px-5 py-3 text-right">
+                <button
+                  v-if="String(user.id) !== String(auth.user?.id)"
+                  type="button"
+                  class="btn-outline h-9 px-3 text-label-sm text-danger-700 hover:bg-danger-50"
+                  :disabled="deletingId === user.id"
+                  @click="removeUser(user)"
+                >
+                  {{ deletingId === user.id ? "…" : "Hapus" }}
+                </button>
+              </td>
             </tr>
           </tbody>
         </table>

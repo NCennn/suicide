@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api } from "./api";
+import { api, sessionExpired, storeToken } from "./api";
 
 // XHR palsu secukupnya untuk unggahan rekaman: header, progres, respons, dan galat jaringan.
 class FakeXhr {
@@ -57,4 +57,34 @@ describe("unggah rekaman video", () => {
     FakeXhr.last.onerror?.();
     await expect(offline).rejects.toThrow("Periksa koneksi internet");
   });
+});
+
+it("mengakhiri sesi sekali saat API rekaman menolak token", async () => {
+  const storage = new Map<string, string>();
+  const assign = vi.fn(() => expect(sessionExpired).toBe(true));
+  vi.stubGlobal("sessionStorage", {
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key)
+  });
+  vi.stubGlobal("window", { location: { assign } });
+  vi.stubGlobal("XMLHttpRequest", FakeXhr);
+  const fetch = vi.fn().mockResolvedValue({ status: 401 });
+  vi.stubGlobal("fetch", fetch);
+  storeToken("token");
+
+  try {
+    await expect(api.grantVideoConsent("token")).rejects.toThrow("Sesi berakhir. Silakan masuk lagi.");
+    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/videos\/consent$/), expect.objectContaining({
+      headers: expect.objectContaining({ authorization: "Bearer token" })
+    }));
+    const upload = api.uploadVideoMedia("token", "7", media);
+    FakeXhr.last.respond(401, { error: { code: "UNAUTHENTICATED", message: "Authentication is required" } });
+    await expect(upload).rejects.toThrow("Sesi berakhir. Silakan masuk lagi.");
+    expect(storage.size).toBe(0);
+    expect(assign).toHaveBeenCalledTimes(1);
+    expect(assign).toHaveBeenCalledWith("/login?expired=1");
+  } finally {
+    storeToken("test-reset");
+    vi.unstubAllGlobals();
+  }
 });

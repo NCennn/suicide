@@ -31,6 +31,7 @@ const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4000/api/
 
 // sessionStorage: login bertahan saat refresh dan hilang saat tab ditutup. Akses bisa melempar (situs diblokir/mode privat).
 const tokenKey = "kalbu.token";
+export let sessionExpired = false;
 
 export function readStoredToken() {
   try {
@@ -41,6 +42,7 @@ export function readStoredToken() {
 }
 
 export function storeToken(token: string | null) {
+  if (token) sessionExpired = false;
   try {
     if (token) sessionStorage.setItem(tokenKey, token);
     else sessionStorage.removeItem(tokenKey);
@@ -57,6 +59,15 @@ type ApiResult<T> = {
   };
 };
 
+function expireSession() {
+  if (!sessionExpired) {
+    sessionExpired = true;
+    storeToken(null);
+    window.location.assign("/login?expired=1");
+  }
+  return new Error("Sesi berakhir. Silakan masuk lagi.");
+}
+
 async function request<T>(path: string, options: RequestInit = {}, token?: string | null): Promise<T> {
   const response = await fetch(`${baseUrl}${path}`, {
     ...options,
@@ -66,11 +77,7 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
       ...options.headers
     }
   });
-  if (response.status === 401 && token) {
-    // Token kedaluwarsa (JWT_EXPIRES_IN) atau akun nonaktif: muat ulang ke login agar state lama ikut hilang.
-    storeToken(null);
-    window.location.assign("/login?expired=1");
-  }
+  if (response.status === 401 && token) throw expireSession();
   const result = (await response.json()) as ApiResult<T>;
   if (!response.ok || result.error) {
     throw new Error(result.error?.message ?? "Request failed");
@@ -91,8 +98,8 @@ function upload<T>(path: string, body: Blob, token: string, onProgress?: (fracti
     };
     xhr.onload = () => {
       if (xhr.status === 401) {
-        storeToken(null);
-        window.location.assign("/login?expired=1");
+        reject(expireSession());
+        return;
       }
       let result: ApiResult<T> = {};
       try {
@@ -143,6 +150,18 @@ export const api = {
   },
   logout(token: string) {
     return request<{ success: boolean }>("/auth/logout", { method: "POST" }, token);
+  },
+  forgotPassword(email: string) {
+    return request<{ sent: boolean; message: string }>("/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email })
+    });
+  },
+  resetPassword(payload: { email: string; code: string; newPassword: string }) {
+    return request<{ success: boolean }>("/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
   },
 
   profile(token: string) {
@@ -237,6 +256,12 @@ export const api = {
   assignLecturer(token: string, phone: string) {
     return request<{ conversationId: string }>("/collaboration/lecturer", { method: "POST", body: JSON.stringify({ phone }) }, token);
   },
+  companions(token: string) {
+    return request<{
+      parentWhatsapp: string | null;
+      professionals: Array<{ id: string; fullName: string; role: string }>;
+    }>("/collaboration/companions", {}, token);
+  },
   conversations(token: string, search = "") {
     return request<{ conversations: ConversationSummary[] }>(`/collaboration/conversations${search ? `?search=${encodeURIComponent(search)}` : ""}`, {}, token);
   },
@@ -307,8 +332,20 @@ export const api = {
   adminUsers(token: string) {
     return request<{ users: AdminUser[] }>("/admin/users", {}, token);
   },
-  createStaffUser(token: string, payload: { fullName: string; email: string; password: string; role: "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" }) {
+  createStaffUser(
+    token: string,
+    payload: { fullName: string; email: string; password: string; role: "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse" | "parent"; whatsapp?: string }
+  ) {
     return request<{ user: AdminUser }>("/admin/users", { method: "POST", body: JSON.stringify(payload) }, token);
+  },
+  updateStaffWhatsapp(token: string, userId: string, whatsapp: string | null) {
+    return request<{ user: { id: string; whatsapp: string | null } }>(`/admin/users/${userId}/whatsapp`, {
+      method: "PATCH",
+      body: JSON.stringify({ whatsapp })
+    }, token);
+  },
+  deleteAdminUser(token: string, userId: string) {
+    return request<{ deleted: boolean }>(`/admin/users/${userId}`, { method: "DELETE" }, token);
   },
   campusLeaders(token: string) {
     return request<{ contacts: CampusLeaderContact[] }>("/admin/campus-leaders", {}, token);

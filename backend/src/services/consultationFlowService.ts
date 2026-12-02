@@ -148,9 +148,42 @@ async function enqueueWhatsapp(flow: ConsultationFlow, transaction: Transaction,
     const leaders = await CampusLeaderContact.findAll({ where: leaderScope(profile), attributes: ["whatsapp"], transaction });
     targets.push(...leaders.map((leader) => ({ toNumber: leader.whatsapp, recipient: "campus_leader" as const })));
   }
+
+  // Notifikasi langsung ke psikolog yang ditugaskan (bila ada) setelah tes selesai.
+  const assignedPsychologists = await Assignment.findAll({
+    where: { patientId: flow.patientId, status: "active" },
+    include: [{ model: User, as: "professional", attributes: ["whatsapp", "role"], where: { role: ["psychologist", "external_psychologist"], status: "active", whatsapp: { [Op.ne]: null } } }],
+    transaction
+  });
+  for (const a of assignedPsychologists) {
+    const prof = (a as Assignment & { professional?: User }).professional;
+    if (prof?.whatsapp) targets.push({ toNumber: prof.whatsapp, recipient: "professional" as const });
+  }
+
+  // Notifikasi ke semua perawat spesialis jiwa aktif yang punya nomor WhatsApp.
+  const nurses = await User.findAll({
+    where: { role: "psychiatric_nurse", status: "active", whatsapp: { [Op.ne]: null } },
+    attributes: ["whatsapp"],
+    transaction
+  });
+  for (const nurse of nurses) {
+    if (nurse.whatsapp) targets.push({ toNumber: nurse.whatsapp, recipient: "professional" as const });
+  }
+
   if (targets.length === 0) return;
   await WhatsappOutbox.bulkCreate(
-    targets.map((target) => ({ ...target, flowId: flow.id, flowStatus: flow.status, depressionStatus: flow.depressionStatus ?? null, withReport, statusChangeId })),
+    targets.map((target) => ({
+      ...target,
+      flowId: flow.id,
+      flowStatus: flow.status,
+      depressionStatus: flow.depressionStatus ?? null,
+      withReport: target.recipient === "professional" ? false : withReport,
+      ...(target.recipient === "professional"
+        ? { kind: "new_patient" as const }
+        : statusChangeId !== undefined
+          ? { statusChangeId }
+          : {})
+    })),
     { transaction }
   );
 }

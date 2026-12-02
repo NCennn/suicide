@@ -10,6 +10,7 @@ const changeCreate = vi.fn();
 const changeFindAll = vi.fn();
 const assignmentCount = vi.fn();
 const assignmentFindOne = vi.fn();
+const assignmentFindAll = vi.fn();
 const outboxBulkCreate = vi.fn();
 const outboxFindByPk = vi.fn();
 const outboxFindAll = vi.fn();
@@ -18,6 +19,7 @@ const outboxCreate = vi.fn();
 const memberFindAll = vi.fn();
 const messageFindOne = vi.fn();
 const userFindByPk = vi.fn();
+const userFindAll = vi.fn();
 const videoFindByPk = vi.fn();
 const getVideoSessionForPatient = vi.fn();
 const profileFindOne = vi.fn();
@@ -27,7 +29,7 @@ const writeAudit = vi.fn();
 const noteCreate = vi.fn();
 
 vi.mock("../src/models/index.js", async () => ({
-  Assignment: { count: assignmentCount, findOne: assignmentFindOne },
+  Assignment: { count: assignmentCount, findOne: assignmentFindOne, findAll: assignmentFindAll },
   CampusLeaderContact: { findAll: leaderFindAll },
   ConsultationFlow: { count: flowCount, create: flowCreate, findAll: flowFindAll, findByPk: flowFindByPk, update: flowUpdate },
   ConversationMember: { findAll: memberFindAll },
@@ -36,7 +38,7 @@ vi.mock("../src/models/index.js", async () => ({
   Message: { findOne: messageFindOne },
   Notification: { create: vi.fn() },
   PatientProfile: { findOne: profileFindOne },
-  User: { findByPk: userFindByPk },
+  User: { findByPk: userFindByPk, findAll: userFindAll },
   VideoSession: { findByPk: videoFindByPk },
   WhatsappOutbox: { bulkCreate: outboxBulkCreate, count: outboxCount, create: outboxCreate, findAll: outboxFindAll, findByPk: outboxFindByPk },
   depressionClasses: (await import("../src/models/consultationFlow.js")).depressionClasses,
@@ -86,6 +88,8 @@ function makeFlow(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   assignmentCount.mockResolvedValue(1);
+  assignmentFindAll.mockResolvedValue([]);
+  userFindAll.mockResolvedValue([]);
   flowUpdate.mockResolvedValue([1]);
   profileFindOne.mockResolvedValue({ parentWhatsapp: "6281200000000" });
   leaderFindAll.mockResolvedValue([{ whatsapp: "6281300000000" }]);
@@ -512,7 +516,7 @@ describe("WhatsApp report PDF", () => {
 
   it("summarises name, test date, screening status, stage and professional without scores", () => {
     expect(reportSummary("Budi", "lecturer_only", "with_lecturer", "krisis", new Date("2026-10-22T20:00:00Z"), "Bu Ani")).toEqual([
-      ["Nama mahasiswa", "Budi"],
+      ["Nama pasien", "Budi"],
       ["Tanggal tes", "23 Oktober 2026"],
       ["Status hasil skrining", "Krisis (skrining awal, bukan diagnosis)"],
       ["Tahap pendampingan", "Konsultasi dosen (tahap 2 dari 3)"],

@@ -23,7 +23,12 @@ const passwords = reactive({ currentPassword: "", newPassword: "", confirm: "" }
 const changing = ref(false);
 
 onMounted(async () => {
-  if (!auth.token) return;
+  await auth.restore();
+  if (!auth.token) {
+    loadError.value = "Sesi tidak ditemukan. Silakan masuk kembali.";
+    loading.value = false;
+    return;
+  }
   try {
     const result = await api.profile(auth.token);
     isPatient.value = result.user.role === "patient";

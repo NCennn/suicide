@@ -7,5 +7,7 @@ export const tutorialVideoIds: Record<Role, string> = {
   psychologist: "Fb_7r-VZipU",
   external_psychologist: "gTEqpd80xDY",
   psychiatrist: "l24kgSQf2IY",
+  psychiatric_nurse: "Fb_7r-VZipU",
+  parent: "m-xMeoswV68",
   admin: "llvV0_KPUVc"
 };

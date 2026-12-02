@@ -196,26 +196,6 @@ onBeforeUnmount(() => {
       >
         <PatientBio class="mt-8" :patient-id="patientId" :patient="sharedReport?.patient" />
 
-        <section v-if="session.consultation" class="mt-8 break-inside-avoid" aria-labelledby="consultation-title">
-          <h2 id="consultation-title" class="report-heading">Alur konsultasi</h2>
-          <p class="mt-3 text-body-md text-neutral-600">
-            {{
-              session.consultation.track === "lecturer_then_psychologist"
-                ? "Kamu didampingi dosen terlebih dahulu. Jika diperlukan, dosen dapat meneruskan ke psikolog internal, lalu ke psikolog dan psikiater. Konsultasi dapat selesai di tahap mana pun."
-                : "Kamu akan didampingi oleh dosen pendamping."
-            }}
-          </p>
-          <ConsultationStepper class="mt-5" :consultation="session.consultation" />
-          <dl v-if="session.consultation.status !== 'completed'" class="mt-5">
-            <div class="report-row">
-              <dt class="text-label-md text-neutral-600">Konsultasi dengan</dt>
-              <dd class="text-body-md text-neutral-950">
-                {{ session.consultation.professional ? `${session.consultation.professional.fullName} (${roleNames[session.consultation.professional.role]})` : "Belum ditetapkan" }}
-              </dd>
-            </div>
-          </dl>
-        </section>
-
         <section class="mt-8 break-inside-avoid" aria-labelledby="test-result-title">
           <h2 id="test-result-title" class="report-heading">{{ change ? "Hasil peninjauan" : "Hasil skrining" }}</h2>
           <AppAlert v-if="change" class="mt-4" :tone="template?.tone ?? 'info'">
@@ -355,7 +335,7 @@ onBeforeUnmount(() => {
       <div v-if="!patientId" class="card mx-auto mt-6 flex max-w-3xl flex-col gap-4 bg-primary-light p-6 print:hidden sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 class="text-title-lg text-primary-950">Ingin membicarakan hasil ini?</h2>
-          <p class="mt-1 text-body-lg text-neutral-700">Kirim pesan ke dosen pendamping, atau baca materi kesehatan mental di Edukasi.</p>
+          <p class="mt-1 text-body-lg text-neutral-700">Kirim pesan ke pendamping, atau baca materi kesehatan mental di Edukasi.</p>
         </div>
         <div class="flex shrink-0 flex-wrap gap-3">
           <RouterLink to="/edukasi" class="btn-outline"><RiBookOpenLine aria-hidden="true" />Edukasi mental</RouterLink>
