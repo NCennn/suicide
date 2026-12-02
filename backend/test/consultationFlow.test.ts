@@ -516,7 +516,7 @@ describe("WhatsApp report PDF", () => {
 
   it("summarises name, test date, screening status, stage and professional without scores", () => {
     expect(reportSummary("Budi", "lecturer_only", "with_lecturer", "krisis", new Date("2026-10-22T20:00:00Z"), "Bu Ani")).toEqual([
-      ["Nama pasien", "Budi"],
+      ["Nama mahasiswa", "Budi"],
       ["Tanggal tes", "23 Oktober 2026"],
       ["Status hasil skrining", "Krisis (skrining awal, bukan diagnosis)"],
       ["Tahap pendampingan", "Konsultasi dosen (tahap 2 dari 3)"],
