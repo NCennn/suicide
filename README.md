@@ -56,6 +56,8 @@ Panduan deployment cPanel produksi ada di [`Docs/deployment-cpanel.md`](Docs/dep
 
 Setelah memperbarui kode backend lokal, jalankan kembali `npm run db:migrate --workspace backend`.
 Endpoint profil pasien memerlukan migrasi `20261129000100-add-age-activity-to-patient-profiles.cjs`.
+Halaman Profil dan dialog lengkapi profil mewajibkan umur (bilangan bulat 1–120 tahun) serta aktivitas (maksimal 255 karakter, tidak boleh hanya spasi). Aktivitas ditampilkan di bawah umur. Akun pasien lama wajib melengkapi keduanya saat menyimpan profil atau sebelum memulai tes; profil profesional tidak terpengaruh. Rollback migrasi menghapus kedua kolom beserta isinya.
+Isian Universitas, Fakultas, dan Program studi tidak ditampilkan atau dikirim oleh kedua form profil. Data lama tetap disimpan; notifikasi dekan/kaprodi tetap mengikuti fakultas/prodi yang sudah tersedia. Tanpa data tersebut, penerima pimpinan kampus hanya rektorat.
 
 ## PHQ-9 setelah rekaman
 

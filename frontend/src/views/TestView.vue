@@ -28,13 +28,13 @@ const error = ref<string | null>(null);
 const profile = ref<PatientProfileData | null>(null);
 // Satu tes per periode konsultasi: tes yang alurnya belum ditutup profesional menahan tes baru (server juga menolak).
 const openReport = ref<VideoReportSummary | null>(null);
-// Hasil dikirim ke orang tua dan pimpinan kampus sesuai fakultas/prodi; server juga menolak tes tanpa data ini.
+// Profil wajib sebelum tes; server juga memeriksa nomor WhatsApp orang tua/wali.
 const missing = computed(() =>
   loading.value
     ? []
     : [
         !profile.value?.age && "usia",
-        !profile.value?.activity && "aktivitas",
+        !profile.value?.activity?.trim() && "aktivitas",
         !profile.value?.parentWhatsapp && "nomor WhatsApp orang tua/wali"
       ].filter((item): item is string => Boolean(item))
 );

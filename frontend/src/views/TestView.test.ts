@@ -51,7 +51,7 @@ describe("test stages: video, PHQ-9, analysis", () => {
     vi.clearAllMocks();
     authState.sessionExpired = false;
     vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-    vi.mocked(api.profile).mockResolvedValue({ user: {}, profile: { age: 20, activity: "Mahasiswa", parentWhatsapp: "6281200000000", faculty: "Teknik", studyProgram: "Informatika" } } as never);
+    vi.mocked(api.profile).mockResolvedValue({ user: {}, profile: { age: 20, activity: "Mahasiswa", parentWhatsapp: "6281200000000" } } as never);
     vi.mocked(api.myVideoReports).mockResolvedValue({ videos: [], statusChanges: [] });
     vi.mocked(api.submitVideoPhq9).mockResolvedValue({ phq9: saved });
     vi.mocked(screenVideoWithOnnx).mockResolvedValue({ screening: { results: [], disclaimer: "Bukan diagnosis." } });

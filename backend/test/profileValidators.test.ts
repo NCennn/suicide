@@ -4,6 +4,19 @@ import { validatePasswordChange, validateProfileInput } from "../src/validators/
 import { parseId } from "../src/validators/ids.js";
 
 describe("profile validators", () => {
+  it("validates age and activity and rejects clearing required values", () => {
+    expect(validateProfileInput({ age: 21, activity: "  Kuliah  " })).toEqual({ age: 21, activity: "Kuliah" });
+    for (const age of [null, 0, -1, 121, 20.5, "21", "", true, NaN]) {
+      expect(() => validateProfileInput({ age })).toThrow(HttpError);
+    }
+    expect(() => validateProfileInput({ activity: "a".repeat(256) })).toThrow(HttpError);
+    expect(() => validateProfileInput({ activity: 123 })).toThrow(HttpError);
+    for (const activity of [null, "", "   "]) {
+      expect(() => validateProfileInput({ activity })).toThrow(HttpError);
+    }
+    expect(validateProfileInput({ fullName: "Dosen" })).toEqual({ fullName: "Dosen" });
+  });
+
   it("trims values and turns empty strings into null", () => {
     expect(validateProfileInput({ fullName: "  Sari  ", university: "", sex: "female", phone: "+62 812-3456-7890" })).toEqual({
       fullName: "Sari",

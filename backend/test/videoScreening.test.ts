@@ -274,7 +274,7 @@ describe("PHQ-9 after recording", () => {
 });
 
 describe("integrated test start (video = stage 1)", () => {
-  it("requires the current consent, the parent number, and faculty/study program before recording", async () => {
+  it("requires the current consent, parent number, age, and activity before recording", async () => {
     consentFindOne.mockResolvedValue(null);
     await expect(startVideoSession("patient-a")).rejects.toMatchObject({ status: 403, code: "CONSENT_REQUIRED" });
     expect(consentFindOne).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ policyVersion: "kalbu-video-consent-v0.9" }) }));
@@ -285,6 +285,11 @@ describe("integrated test start (video = stage 1)", () => {
     expect(videoCreate).not.toHaveBeenCalled();
 
     profileFindOne.mockResolvedValue({ parentWhatsapp: "6281200000000" });
+    await expect(startVideoSession("patient-a")).rejects.toMatchObject({ status: 409, code: "PROFILE_INCOMPLETE" });
+    profileFindOne.mockResolvedValue({ parentWhatsapp: "6281200000000", age: 21, activity: "   " });
+    await expect(startVideoSession("patient-a")).rejects.toMatchObject({ status: 409, code: "PROFILE_INCOMPLETE" });
+    expect(videoCreate).not.toHaveBeenCalled();
+    profileFindOne.mockResolvedValue({ parentWhatsapp: "6281200000000", age: 21, activity: "Kuliah" });
     videoCreate.mockResolvedValue({ id: 30 });
     await expect(startVideoSession("patient-a")).resolves.toEqual({ id: 30 });
   });

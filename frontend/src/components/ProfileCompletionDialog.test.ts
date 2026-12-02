@@ -16,7 +16,7 @@ HTMLDialogElement.prototype.close = function () {
   this.removeAttribute("open");
 };
 
-const saved: PatientProfileData = { studentId: null, university: null, sex: null, phone: null, parentWhatsapp: "6281234567890", faculty: "Teknik", studyProgram: "Informatika" };
+const saved: PatientProfileData = { studentId: null, university: null, sex: null, age: 21, activity: "Kuliah", phone: null, parentWhatsapp: "6281234567890", faculty: "Teknik", studyProgram: "Informatika" };
 
 function render(profile: PatientProfileData | null) {
   const pinia = createPinia();
@@ -36,10 +36,9 @@ describe("modal lengkapi profil sebelum tes", () => {
     expect((wrapper.get("#profile-dialog-parentWhatsapp").element as HTMLInputElement).value).toBe("6281234567890");
     // Isian terisi diberi tanda (garis hijau + centang); yang kosong tidak.
     expect(wrapper.get("#profile-dialog-parentWhatsapp").classes()).toContain("bg-successLight/40");
-    expect(wrapper.get("#profile-dialog-faculty").classes()).not.toContain("bg-successLight/40");
-
-    await wrapper.get("#profile-dialog-faculty").setValue("Teknik");
-    await wrapper.get("#profile-dialog-studyProgram").setValue("Informatika");
+    for (const field of ["university", "faculty", "studyProgram"]) {
+      expect(wrapper.find(`#profile-dialog-${field}`).exists()).toBe(false);
+    }
     await wrapper.get("form").trigger("submit");
     await flushPromises();
     // Semua isian Profil ikut tersimpan; jenis kelamin kosong dikirim null seperti halaman Profil.
@@ -47,9 +46,8 @@ describe("modal lengkapi profil sebelum tes", () => {
       fullName: "",
       studentId: "",
       sex: null,
-      university: "",
-      faculty: "Teknik",
-      studyProgram: "Informatika",
+      age: 21,
+      activity: "Kuliah",
       phone: "",
       parentWhatsapp: "6281234567890"
     });
@@ -67,5 +65,30 @@ describe("modal lengkapi profil sebelum tes", () => {
     expect(wrapper.get("dialog").attributes("open")).toBeDefined();
     expect((wrapper.get("#profile-dialog-parentWhatsapp").element as HTMLInputElement).value).toBe("123");
     expect(wrapper.emitted("saved")).toBeUndefined();
+  });
+
+  it("mewajibkan umur dan aktivitas serta menempatkan aktivitas di baris setelah umur", async () => {
+    vi.mocked(api.updateProfile).mockResolvedValue({ user: { fullName: "" } as never, profile: saved });
+    const wrapper = render({ ...saved, age: 20, activity: "Kuliah" });
+    expect((wrapper.get("#profile-dialog-age").element as HTMLInputElement).value).toBe("20");
+    expect((wrapper.get("#profile-dialog-activity").element as HTMLInputElement).value).toBe("Kuliah");
+    await wrapper.get("#profile-dialog-age").setValue("21");
+    await wrapper.get("#profile-dialog-activity").setValue("Kuliah dan organisasi");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(api.updateProfile).toHaveBeenLastCalledWith("token", expect.objectContaining({ age: 21, activity: "Kuliah dan organisasi" }));
+    await wrapper.get("#profile-dialog-age").setValue("");
+    await wrapper.get("#profile-dialog-activity").setValue("");
+    const age = wrapper.get("#profile-dialog-age").element as HTMLInputElement;
+    const activity = wrapper.get("#profile-dialog-activity").element as HTMLInputElement;
+    expect(age.required).toBe(true);
+    expect(activity.required).toBe(true);
+    expect(age.checkValidity()).toBe(false);
+    expect(activity.checkValidity()).toBe(false);
+    await wrapper.get("#profile-dialog-activity").setValue("   ");
+    expect(activity.checkValidity()).toBe(false);
+    expect(age.closest(".field")?.classList.contains("sm:col-span-2")).toBe(true);
+    expect(age.closest(".field")?.nextElementSibling).toBe(activity.closest(".field"));
+    expect(activity.closest(".field")?.classList.contains("sm:col-span-2")).toBe(true);
   });
 });

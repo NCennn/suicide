@@ -11,6 +11,8 @@ export class PatientProfile extends Model<InferAttributes<PatientProfile>, Infer
   declare studyProgram: CreationOptional<string | null>;
   declare sex: CreationOptional<"male" | "female" | null>;
   declare phone: CreationOptional<string | null>;
+  declare age: CreationOptional<number | null>;
+  declare activity: CreationOptional<string | null>;
   declare parentWhatsapp: CreationOptional<string | null>;
   declare createdAt: CreationOptional<Date>;
   declare updatedAt: CreationOptional<Date>;
@@ -54,6 +56,14 @@ PatientProfile.init(
     },
     phone: {
       type: DataTypes.STRING(32),
+      allowNull: true
+    },
+    age: {
+      type: DataTypes.TINYINT.UNSIGNED,
+      allowNull: true
+    },
+    activity: {
+      type: DataTypes.STRING(255),
       allowNull: true
     },
     // Wajib untuk pasien (divalidasi di aplikasi); null hanya untuk akun lama/Google yang belum melengkapi.

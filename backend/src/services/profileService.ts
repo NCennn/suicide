@@ -5,7 +5,7 @@ import { PatientProfile, User, sequelize } from "../models/index.js";
 import type { PasswordChangeInput, ProfileInput } from "../validators/profileValidators.js";
 import { writeAudit } from "./auditService.js";
 
-const patientFields = ["studentId", "university", "faculty", "studyProgram", "sex", "phone", "parentWhatsapp"] as const;
+const patientFields = ["studentId", "university", "faculty", "studyProgram", "sex", "age", "activity", "phone", "parentWhatsapp"] as const;
 
 function present(user: User, profile: PatientProfile | null) {
   return {
@@ -17,6 +17,8 @@ function present(user: User, profile: PatientProfile | null) {
           faculty: profile.faculty ?? null,
           studyProgram: profile.studyProgram ?? null,
           sex: profile.sex ?? null,
+          age: profile.age ?? null,
+          activity: profile.activity ?? null,
           phone: profile.phone ?? null,
           parentWhatsapp: profile.parentWhatsapp ?? null
         }
@@ -52,6 +54,11 @@ export async function updateProfile(userId: string, input: ProfileInput) {
       if (input.whatsapp !== undefined) await user.update({ whatsapp: input.whatsapp }, { transaction });
       if (user.role !== "patient") return null;
       const [record] = await PatientProfile.findOrCreate({ where: { userId }, defaults: { userId, studentId: null }, transaction });
+      const age = input.age === undefined ? record.age : input.age;
+      const activity = input.activity === undefined ? record.activity : input.activity;
+      if (!age || !activity?.trim()) {
+        throw new HttpError(400, "VALIDATION_ERROR", "Umur dan aktivitas wajib diisi.");
+      }
       const changes: Partial<Pick<PatientProfile, (typeof patientFields)[number]>> = {};
       for (const field of patientFields) {
         if (input[field] !== undefined) Object.assign(changes, { [field]: input[field] });

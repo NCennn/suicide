@@ -7,6 +7,8 @@ export type ProfileInput = {
   faculty?: string | null;
   studyProgram?: string | null;
   sex?: "male" | "female" | null;
+  age?: number | null;
+  activity?: string | null;
   phone?: string | null;
   parentWhatsapp?: string;
   // Hanya profesional: nomor notifikasi WhatsApp; null = berhenti menerima.
@@ -68,6 +70,17 @@ export function validateProfileInput(body: unknown): ProfileInput {
   }
 
   const phone = optionalText(record.phone, "phone", 32);
+  if (record.age !== undefined) {
+    if (typeof record.age !== "number" || !Number.isInteger(record.age) || record.age < 1 || record.age > 120) {
+      throw new HttpError(400, "VALIDATION_ERROR", "age must be an integer between 1 and 120");
+    }
+    input.age = record.age;
+  }
+  const activity = optionalText(record.activity, "activity", 255);
+  if (activity !== undefined) {
+    if (!activity) throw new HttpError(400, "VALIDATION_ERROR", "Aktivitas wajib diisi.");
+    input.activity = activity;
+  }
   if (phone !== undefined) {
     if (phone !== null && !phonePattern.test(phone)) throw new HttpError(400, "VALIDATION_ERROR", "phone format is invalid");
     input.phone = phone;
