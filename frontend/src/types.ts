@@ -144,6 +144,7 @@ export type VideoReportSummary = {
   results: Array<Pick<VideoScreening["results"][number], "model" | "prediction" | "probabilities">>;
   disclaimer: string | null;
   consultation: Consultation | null;
+  simulation?: VideoScreening["simulation"];
 };
 
 export type PatientRecord = {
@@ -168,11 +169,18 @@ export type VideoSession = {
 };
 
 export type VideoScreening = {
+  simulation?: {
+    ruleVersion: "phq9-model-simulation-v1";
+    phq9Score: number;
+    modelPrediction: DepressionStatus;
+    prediction: DepressionStatus;
+  };
+  originalModelReport?: Omit<VideoScreening, "simulation" | "originalModelReport">;
   results: {
     model: string;
-    probabilities: Record<string, number>;
+    probabilities?: Record<string, number>;
     prediction: string;
-    model_test_scores: Record<string, number> | null;
+    model_test_scores?: Record<string, number> | null;
   }[];
   disclaimer: string;
   // Transkrip Whisper dari server; lebih lengkap daripada transkrip browser.

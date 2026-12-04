@@ -20,8 +20,6 @@ export type PasswordChangeInput = {
   newPassword: string;
 };
 
-const phonePattern = /^\+?[0-9][0-9 ()-]{5,19}$/;
-
 // Nomor WhatsApp dinormalisasi ke digit berawalan kode negara: "0812-3456-7890" / "+62 812..." -> "6281234567890".
 export function parseWhatsappNumber(value: unknown, field: string): string {
   if (typeof value !== "string" || value.trim() === "") throw new HttpError(400, "VALIDATION_ERROR", `${field} is required`);
@@ -29,7 +27,7 @@ export function parseWhatsappNumber(value: unknown, field: string): string {
   if (!/^\+?[0-9 ()-]+$/.test(trimmed)) throw new HttpError(400, "VALIDATION_ERROR", `${field} format is invalid`);
   let digits = trimmed.replace(/\D/g, "");
   if (!trimmed.startsWith("+") && digits.startsWith("0")) digits = `62${digits.slice(1)}`;
-  if (!/^[1-9][0-9]{9,14}$/.test(digits)) throw new HttpError(400, "VALIDATION_ERROR", `${field} format is invalid`);
+  if (!/^62[1-9][0-9]{7,12}$/.test(digits)) throw new HttpError(400, "VALIDATION_ERROR", `${field} format is invalid`);
   return digits;
 }
 
@@ -85,8 +83,7 @@ export function validateProfileInput(body: unknown): ProfileInput {
 
   const phone = optionalText(record.phone, "phone", 32);
   if (phone !== undefined) {
-    if (phone !== null && !phonePattern.test(phone)) throw new HttpError(400, "VALIDATION_ERROR", "phone format is invalid");
-    input.phone = phone;
+    input.phone = phone === null ? null : parseWhatsappNumber(phone, "phone");
   }
   // Nomor orang tua wajib bagi pasien: boleh diganti, tidak boleh dikosongkan.
   if (record.parentWhatsapp !== undefined) input.parentWhatsapp = parseWhatsappNumber(record.parentWhatsapp, "parentWhatsapp");

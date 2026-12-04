@@ -2,6 +2,8 @@ import type { FollowUpStatus, Role } from "./types";
 
 export function dashboardTitle(role: Role | undefined): string {
   switch (role) {
+    case "parent":
+      return "Dashboard Orang Tua";
     case "admin":
       return "Dashboard Admin";
     case "lecturer":

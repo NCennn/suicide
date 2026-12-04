@@ -28,9 +28,11 @@ export function createApp() {
   app.use("/api/v1/auth/login", authLimiter);
   app.use("/api/v1/auth/register", authLimiter);
   app.use("/api/v1/auth/google", authLimiter);
+  app.use("/api/v1/auth/parent", authLimiter);
   app.use("/api/v1/profile/password", authLimiter);
-  // Worker polling tiap ~30 detik; batas ini tetap mencegah brute force token worker.
-  app.use("/api/v1/whatsapp-outbox", rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false }));
+  // OTP polling tiap 2 detik (~450/15 menit), ditambah acknowledgement; notifikasi tetap memakai batas lama.
+  app.use("/api/v1/whatsapp-outbox/parent-otp", rateLimit({ windowMs: 15 * 60 * 1000, limit: 1200, standardHeaders: true, legacyHeaders: false }));
+  app.use("/api/v1/whatsapp-outbox", rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false, skip: (req) => req.path.startsWith("/parent-otp/") }));
   app.use("/api/v1", apiRoutes);
   app.use(notFound);
   app.use(errorHandler);

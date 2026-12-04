@@ -1,7 +1,9 @@
+import argon2 from "argon2";
 import { PassThrough } from "node:stream";
-import { Op } from "sequelize";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const profileFindOne = vi.fn();
+const userFindOrCreate = vi.fn();
 const userFindByPk = vi.fn();
 const userFindAll = vi.fn();
 const assignmentCount = vi.fn();
@@ -16,23 +18,25 @@ const messageFindAll = vi.fn();
 const transaction = vi.fn();
 
 vi.mock("../src/models/index.js", () => ({
+  PatientProfile: { findOne: profileFindOne },
   Assignment: { count: assignmentCount, findAll: assignmentFindAll },
   ConsultationFlow: { findOne: flowFindOne, findAll: flowFindAll },
   Conversation: { findAll: conversationFindAll },
   ConversationMember: { findAll: memberFindAll, findOne: memberFindOne, count: vi.fn() },
   Message: { findOne: messageFindOne, findAll: messageFindAll },
   Notification: {},
-  User: { findByPk: userFindByPk, findAll: userFindAll },
+  User: { findByPk: userFindByPk, findAll: userFindAll, findOrCreate: userFindOrCreate },
   sequelize: { transaction }
 }));
 vi.mock("../src/services/auditService.js", () => ({ writeAudit: vi.fn() }));
 
-const { getMessageMedia, listContacts, listMessages, listMyConversations, sendMediaMessage, startConversation } = await import(
+const { getMessageMedia, listContacts, listMessages, listMyConversations, sendMediaMessage, sendMessage, startConversation, listCompanions, startParentProfileConversation } = await import(
   "../src/services/collaborationService.js"
 );
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
+  userFindByPk.mockResolvedValue({ id: 1, role: "patient", status: "active" });
   memberFindAll.mockResolvedValue([]);
   transaction.mockResolvedValue({ conversationId: "50", created: true });
 });
@@ -191,5 +195,145 @@ describe("new messages", () => {
     const unread = Object.fromEntries((await listMyConversations("1")).map((conversation) => [conversation.id, conversation.unread]));
     // 50: belum pernah dibuka; 51: dibuka setelah pesan terakhir; 52: pesan terakhir milik sendiri.
     expect(unread).toEqual({ 50: true, 51: false, 52: false });
+  });
+});
+
+
+describe("parent relationship safeguards", () => {
+  const phone = "6281234567890";
+  const parent = { id: 20, role: "parent", status: "active", whatsapp: phone };
+
+  it("limits parent contacts to the authenticated patient's current parent phone", async () => {
+    profileFindOne.mockResolvedValue({ parentWhatsapp: phone });
+    userFindAll.mockResolvedValueOnce([]).mockResolvedValueOnce([{ ...parent, fullName: "Parent" }]);
+    expect((await listCompanions("1")).parents).toHaveLength(1);
+    expect(profileFindOne).toHaveBeenCalledWith({ where: { userId: "1" }, attributes: ["parentWhatsapp"] });
+    expect(userFindAll).toHaveBeenLastCalledWith(expect.objectContaining({ where: { role: "parent", status: "active", whatsapp: phone } }));
+    userFindAll.mockClear().mockResolvedValue([]);
+    profileFindOne.mockResolvedValue(null);
+    expect((await listCompanions("1")).parents).toEqual([]);
+    expect(userFindAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects arbitrary parents, even with an old conversation, and accepts the current contact", async () => {
+    userFindByPk.mockResolvedValue(parent);
+    memberFindAll.mockResolvedValue([{ conversationId: 50 }]);
+    for (const profile of [null, { parentWhatsapp: null }, { parentWhatsapp: "6289999999999" }]) {
+      profileFindOne.mockResolvedValue(profile);
+      await expect(startConversation({ id: "1", role: "patient" }, "20")).rejects.toMatchObject({ status: 404 });
+    }
+    expect(transaction).not.toHaveBeenCalled();
+    profileFindOne.mockResolvedValue({ parentWhatsapp: phone });
+    await expect(startConversation({ id: "1", role: "patient" }, "20")).resolves.toMatchObject({ conversationId: "50" });
+  });
+
+  function parentMembership() {
+    userFindByPk.mockResolvedValue(parent);
+    memberFindOne.mockResolvedValue({ update: vi.fn() });
+    memberFindAll.mockResolvedValue([
+      { userId: 20, conversationId: 50, User: parent },
+      { userId: 1, conversationId: 50, User: { id: 1, role: "patient" } }
+    ]);
+  }
+
+  it("rechecks the current relationship for reading, sending, uploading and media access", async () => {
+    parentMembership();
+    profileFindOne.mockResolvedValue({ parentWhatsapp: phone });
+    messageFindAll.mockResolvedValue([]);
+    await expect(listMessages("20", "50")).resolves.toEqual([]);
+    expect(profileFindOne).toHaveBeenLastCalledWith({ where: { userId: 1 }, attributes: ["parentWhatsapp"] });
+    for (const profile of [null, { parentWhatsapp: null }, { parentWhatsapp: "6289999999999" }]) {
+      profileFindOne.mockResolvedValue(profile);
+      await expect(listMessages("20", "50")).rejects.toMatchObject({ status: 404 });
+      await expect(sendMessage("20", "50", "hidden")).rejects.toMatchObject({ status: 404 });
+      await expect(sendMediaMessage("20", "50", "audio/webm", new PassThrough())).rejects.toMatchObject({ status: 404 });
+      await expect(getMessageMedia("20", "50", "9")).rejects.toMatchObject({ status: 404 });
+    }
+    expect(messageFindAll).toHaveBeenCalledTimes(1);
+    expect(messageFindOne).not.toHaveBeenCalled();
+  });
+
+  it("denies inactive, phone-less, non-patient and group memberships", async () => {
+    parentMembership();
+    profileFindOne.mockResolvedValue({ parentWhatsapp: phone });
+    for (const user of [{ ...parent, status: "inactive" }, { ...parent, whatsapp: null }]) {
+      userFindByPk.mockResolvedValue(user);
+      await expect(listMessages("20", "50")).rejects.toMatchObject({ status: 404 });
+    }
+    userFindByPk.mockResolvedValue(parent);
+    for (const members of [
+      [{ userId: 20, User: parent }, { userId: 2, User: { role: "lecturer" } }],
+      [{ userId: 20, User: parent }, { userId: 1, User: { role: "patient" } }, { userId: 2, User: { role: "patient" } }]
+    ]) {
+      memberFindAll.mockResolvedValue(members);
+      await expect(listMessages("20", "50")).rejects.toMatchObject({ status: 404 });
+    }
+  });
+
+  it("keeps valid conversation previews and revokes access after an admin changes the parent phone", async () => {
+    parentMembership();
+    profileFindOne.mockResolvedValue({ parentWhatsapp: phone });
+    memberFindAll.mockResolvedValueOnce([{ conversationId: 50, joinedAt: new Date(), lastReadAt: null }]);
+    conversationFindAll.mockResolvedValue([{ id: 50, createdAt: new Date(), subject: null }]);
+    messageFindAll.mockResolvedValue([]);
+    expect((await listMyConversations("20")).map((conversation) => conversation.id)).toEqual([50]);
+    userFindByPk.mockResolvedValue({ ...parent, whatsapp: "6289999999999" });
+    await expect(listMessages("20", "50")).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("omits stale conversation previews before querying any messages", async () => {
+    parentMembership();
+    memberFindAll.mockResolvedValueOnce([{ conversationId: 50 }]);
+    profileFindOne.mockResolvedValue({ parentWhatsapp: "6289999999999" });
+    await expect(listMyConversations("20")).resolves.toEqual([]);
+    expect(messageFindAll).not.toHaveBeenCalled();
+    expect(conversationFindAll).not.toHaveBeenCalled();
+  });
+
+  it("rejects missing phones and duplicate parent accounts, including inactive duplicates", async () => {
+    profileFindOne.mockResolvedValue(null);
+    await expect(startParentProfileConversation("1")).rejects.toMatchObject({ code: "PARENT_WHATSAPP_REQUIRED" });
+    profileFindOne.mockResolvedValue({ parentWhatsapp: phone });
+    userFindAll.mockResolvedValue([parent, { ...parent, id: 21, status: "inactive" }]);
+    await expect(startParentProfileConversation("1")).rejects.toMatchObject({ code: "PARENT_PHONE_AMBIGUOUS" });
+    expect(userFindAll).toHaveBeenCalledWith({ where: { role: "parent", whatsapp: phone }, limit: 2 });
+    expect(userFindOrCreate).not.toHaveBeenCalled();
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { role: "admin", status: "active", whatsapp: phone },
+    { role: "parent", status: "inactive", whatsapp: phone },
+    { role: "parent", status: "active", whatsapp: "6289999999999" },
+    { role: "parent", status: "active", whatsapp: null }
+  ])("rejects a synthetic email collision with incompatible account %j", async (account) => {
+    profileFindOne.mockResolvedValue({ parentWhatsapp: phone });
+    userFindAll.mockResolvedValue([]);
+    userFindOrCreate.mockResolvedValue([{ id: 20, ...account }, false]);
+    await expect(startParentProfileConversation("1")).rejects.toMatchObject({ code: "PARENT_ACCOUNT_INVALID" });
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it("does not replace an inactive parent with a synthetic account", async () => {
+    profileFindOne.mockResolvedValue({ parentWhatsapp: phone });
+    userFindAll.mockResolvedValue([{ ...parent, status: "inactive" }]);
+    await expect(startParentProfileConversation("1")).rejects.toMatchObject({ code: "PARENT_ACCOUNT_INVALID" });
+    expect(userFindOrCreate).not.toHaveBeenCalled();
+  });
+
+  it("creates a parent with a valid Argon2id random password and reuses a valid fallback", async () => {
+    profileFindOne.mockResolvedValue({ parentWhatsapp: phone });
+    userFindAll.mockResolvedValue([]);
+    userFindOrCreate.mockResolvedValue([parent, true]);
+    await expect(startParentProfileConversation("1")).resolves.toMatchObject({ conversationId: "50" });
+    const hash = userFindOrCreate.mock.calls[0][0].defaults.passwordHash;
+    expect(hash).toMatch(/^\$argon2id\$/);
+    await expect(argon2.verify(hash, "ChangeMe123!")).resolves.toBe(false);
+    userFindOrCreate.mockResolvedValue([parent, false]);
+    await expect(startParentProfileConversation("1")).resolves.toMatchObject({ conversationId: "50" });
+    userFindAll.mockResolvedValue([parent]);
+    userFindOrCreate.mockClear();
+    await expect(startParentProfileConversation("1")).resolves.toMatchObject({ conversationId: "50" });
+    expect(userFindOrCreate).not.toHaveBeenCalled();
   });
 });

@@ -302,14 +302,19 @@ onBeforeUnmount(() => {
     </aside>
 
     <!-- Pesan; relative = batas overlay rekaman video note di desktop. -->
-    <section class="relative flex min-w-0 flex-1 flex-col" :class="{ 'max-lg:hidden': !selectedId }" aria-label="Pesan">
+    <section class="relative isolate flex min-w-0 flex-1 flex-col" :class="{ 'max-lg:hidden': !selectedId }" aria-label="Pesan">
+      <picture class="pointer-events-none absolute inset-0 -z-20" aria-hidden="true">
+        <source media="(min-width: 1024px)" srcset="/wallpaper-chat-3.webp" />
+        <source media="(min-width: 768px)" srcset="/wallpaper-chat-1.webp" />
+        <img src="/wallpaper-chat-2.webp" alt="" class="h-full w-full object-cover object-center" />
+      </picture>
       <div v-if="!selectedId" class="flex flex-1 flex-col items-center justify-center gap-2 bg-neutral-light/50 p-8 text-center">
         <RiChat3Line class="h-8 w-8 text-neutral-400" aria-hidden="true" />
         <p class="text-body-lg text-neutral-600">Pilih percakapan untuk membaca pesan.</p>
         <p class="max-w-reading text-body-sm text-neutral-500">Kirim pesan ke pendamping atau psikolog. Pesan hanya bisa dibaca oleh kamu dan lawan bicaramu.</p>
       </div>
       <template v-else>
-        <header class="flex h-16 shrink-0 items-center gap-3 border-b border-neutral-100 px-3 sm:px-5">
+        <header class="flex h-16 shrink-0 items-center gap-3 bg-white/95 border-b border-neutral-100 px-3 sm:px-5">
           <button class="icon-btn lg:hidden" type="button" aria-label="Kembali ke daftar" @click="router.replace({ query: {} })">
             <RiArrowLeftLine aria-hidden="true" />
           </button>
@@ -341,7 +346,7 @@ onBeforeUnmount(() => {
         </div>
 
         <AppAlert v-if="error" class="mx-3 mt-3" tone="danger">{{ error }}</AppAlert>
-        <form class="flex items-end gap-2 border-t border-neutral-100 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-4" @submit.prevent="send">
+        <form class="flex items-end gap-2 bg-white/95 border-t border-neutral-100 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-4" @submit.prevent="send">
           <!-- key: pindah percakapan (daftar tetap bisa diklik di desktop) membatalkan rekaman agar tidak terkirim ke lawan bicara lain. -->
           <MediaNoteRecorder :key="selectedId" :disabled="sending" @recorded="sendMedia" @failed="(message) => (error = message)" />
           <label for="message-body" class="sr-only">Tulis pesan</label>

@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import argon2 from "argon2";
 import jwt, { type SignOptions } from "jsonwebtoken";
 import { Op, UniqueConstraintError } from "sequelize";
@@ -20,7 +20,7 @@ export type SafeUser = {
   tutorialSeen: boolean;
 };
 
-function toSafeUser(user: User): SafeUser {
+export function toSafeUser(user: User): SafeUser {
   return {
     id: String(user.id),
     email: user.email,
@@ -32,12 +32,15 @@ function toSafeUser(user: User): SafeUser {
   };
 }
 
-function signToken(user: User): string {
+export function signToken(user: User): string {
   const options: SignOptions = {
     subject: user.id,
     expiresIn: env.jwtExpiresIn as SignOptions["expiresIn"]
   };
-  return jwt.sign({ role: user.role }, env.jwtSecret, { ...options, subject: String(user.id) });
+  const parentPhone = user.role === "parent"
+    ? createHmac("sha256", env.jwtSecret).update(`parent-session:v1:${user.whatsapp}`).digest("hex")
+    : undefined;
+  return jwt.sign({ role: user.role, parentPhone }, env.jwtSecret, { ...options, subject: String(user.id) });
 }
 
 export async function registerPatient(input: RegisterInput): Promise<{ user: SafeUser; token: string }> {
@@ -125,7 +128,7 @@ export async function deleteUserAccount(adminId: string, userId: string): Promis
 
 export async function login(input: LoginInput): Promise<{ user: SafeUser; token: string }> {
   const user = await User.findOne({ where: { email: input.email } });
-  if (!user || !(await argon2.verify(user.passwordHash, input.password))) {
+  if (!user || user.role === "parent" || !(await argon2.verify(user.passwordHash, input.password))) {
     throw new HttpError(401, "INVALID_CREDENTIALS", "Email or password is incorrect");
   }
   if (user.status !== "active") {
@@ -149,6 +152,7 @@ export async function loginWithGoogle(credential: string): Promise<{ user: SafeU
     if (!user) throw new HttpError(500, "REGISTRATION_FAILED", "Registration failed");
   }
   if (user.status !== "active") throw new HttpError(403, "ACCOUNT_INACTIVE", "Account is inactive");
+  if (user.role === "parent") throw new HttpError(403, "PARENT_OTP_REQUIRED", "Orang tua harus masuk menggunakan OTP WhatsApp");
 
   await writeAudit({ actorUserId: user.id, action: "auth.login.google", targetType: "user", targetId: user.id });
   return { user: toSafeUser(user), token: signToken(user), created };
@@ -168,7 +172,7 @@ const maxResetAttempts = 5;
 
 export async function requestPasswordReset(email: string): Promise<{ sent: boolean; message: string }> {
   const user = await User.findOne({ where: { email } });
-  if (user && user.status === "active") {
+  if (user && user.role !== "parent" && user.status === "active") {
     const code = String(randomInt(100000, 1000000));
     const expiresAt = new Date(Date.now() + resetTtlMs);
     await sequelize.transaction(async (transaction) => {
@@ -188,7 +192,7 @@ export async function requestPasswordReset(email: string): Promise<{ sent: boole
 
 export async function resetPassword(input: { email: string; code: string; newPassword: string }): Promise<{ success: boolean }> {
   const user = await User.findOne({ where: { email: input.email } });
-  if (!user || user.status !== "active") {
+  if (!user || user.role === "parent" || user.status !== "active") {
     throw new HttpError(400, "INVALID_RESET_CODE", "Kode verifikasi tidak valid atau sudah kedaluwarsa");
   }
   const token = await PasswordResetToken.findOne({

@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import { createHmac } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 import { env } from "../config/env.js";
 import { HttpError } from "../errors/httpError.js";
@@ -10,6 +11,7 @@ const passwordChangeRoutes = ["/api/v1/auth/me", "/api/v1/auth/logout", "/api/v1
 type JwtPayload = {
   sub: string;
   role: Role;
+  parentPhone?: string;
 };
 
 declare global {
@@ -32,9 +34,13 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
     }
 
     const payload = jwt.verify(token, env.jwtSecret) as JwtPayload;
-    const user = await User.findByPk(payload.sub, { attributes: ["id", "role", "status", "mustChangePassword"] });
+    const user = await User.findByPk(payload.sub, { attributes: ["id", "role", "status", "mustChangePassword", "whatsapp"] });
     if (!user || user.status !== "active") {
       throw new HttpError(401, "UNAUTHENTICATED", "Authentication is required");
+    }
+    // Mengganti nomor login membatalkan sesi orang tua lama, termasuk sesi password sebelum OTP diterapkan.
+    if (user.role === "parent" && (!user.whatsapp || payload.parentPhone !== createHmac("sha256", env.jwtSecret).update(`parent-session:v1:${user.whatsapp}`).digest("hex"))) {
+      throw new HttpError(401, "UNAUTHENTICATED", "Silakan masuk kembali menggunakan OTP WhatsApp");
     }
     if (user.mustChangePassword && !passwordChangeRoutes.includes(req.baseUrl + req.path)) {
       throw new HttpError(403, "PASSWORD_CHANGE_REQUIRED", "Password must be changed before using the platform");

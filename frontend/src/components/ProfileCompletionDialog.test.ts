@@ -41,6 +41,7 @@ describe("modal lengkapi profil sebelum tes", () => {
     await wrapper.get("#profile-dialog-age").setValue("22");
     await wrapper.get("#profile-dialog-activity").setValue("Bekerja");
     await wrapper.get("#profile-dialog-phone").setValue("08123456789");
+    await wrapper.get("#profile-dialog-phone").trigger("blur");
     await wrapper.get("form").trigger("submit");
     await flushPromises();
     // Semua isian Profil ikut tersimpan; jenis kelamin kosong dikirim null seperti halaman Profil.
@@ -49,7 +50,7 @@ describe("modal lengkapi profil sebelum tes", () => {
       age: 22,
       sex: null,
       activity: "Bekerja",
-      phone: "08123456789",
+      phone: "628123456789",
       parentWhatsapp: "6281234567890"
     });
     expect(wrapper.get("dialog").attributes("open")).toBeUndefined();
@@ -60,6 +61,7 @@ describe("modal lengkapi profil sebelum tes", () => {
     vi.mocked(api.updateProfile).mockRejectedValue(new Error("parentWhatsapp format is invalid"));
     const wrapper = render(null);
     await wrapper.get("#profile-dialog-parentWhatsapp").setValue("123");
+    await wrapper.get("#profile-dialog-parentWhatsapp").trigger("blur");
     await wrapper.get("form").trigger("submit");
     await flushPromises();
     expect(wrapper.get("[role=alert]").text()).toContain("parentWhatsapp format is invalid");

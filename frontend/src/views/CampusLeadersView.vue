@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { normalizePhoneOnBlur } from "../phone";
 import { onMounted, reactive, ref } from "vue";
 import { RiDeleteBinLine, RiUserAddLine } from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
@@ -97,7 +98,7 @@ onMounted(load);
         </div>
         <div class="field">
           <label for="leader-wa" class="field-label">No. WhatsApp</label>
-          <input id="leader-wa" v-model="form.whatsapp" class="input" type="tel" inputmode="tel" maxlength="20" placeholder="08xxxxxxxxxx" required />
+          <input id="leader-wa" v-model="form.whatsapp" class="input" type="tel" @blur="normalizePhoneOnBlur" inputmode="tel" maxlength="20" placeholder="08xxxxxxxxxx" required />
         </div>
       </div>
       <button class="btn-primary" type="submit" :disabled="saving"><RiUserAddLine aria-hidden="true" />{{ saving ? "Menyimpan…" : "Tambah kontak" }}</button>

@@ -15,6 +15,7 @@ import { createFlow, currentProfessional, listFlowsBySource, listStatusChanges, 
 import { uploadLimiter, writePrivateMedia } from "./mediaStorage.js";
 import type { BrowserScreeningResult, Phq9Input, RecordedVideoInput } from "../validators/videoValidators.js";
 import type { Phq9Result } from "../models/videoSession.js";
+import { isSimulatedScreening, simulateScreening } from "./screeningSimulation.js";
 
 // v0.2: persetujuan mencakup transkrip suara (on-device, atau layanan cloud browser bila tidak tersedia).
 // v0.3: rekaman dapat diputar oleh profesional yang ditugaskan kepada pasien.
@@ -242,7 +243,7 @@ export async function prepareScreening(userId: string, sessionId: string) {
   const session = await findMyRecordedSession(userId, sessionId);
   if (!session.storageKey) throw new HttpError(404, "VIDEO_SESSION_NOT_FOUND", "Video session not found");
   requirePhq9(session);
-  if (session.screeningReport && (await ConsultationFlow.count({ where: { videoSessionId: session.id } })) > 0) {
+  if (session.screeningReport && (env.screeningSimulation || isSimulatedScreening(session.screeningReport) || (await ConsultationFlow.count({ where: { videoSessionId: session.id } })) > 0)) {
     return { screening: session.screeningReport };
   }
   const video = path.join(path.resolve(process.cwd(), env.mediaStoragePath), session.storageKey);
@@ -266,7 +267,7 @@ export async function runScreening(userId: string, sessionId: string, browserRes
   }
   requirePhq9(session);
   // Coba ulang setelah respons hilang: tes sudah punya hasil dan alur, jangan diproses ulang.
-  if (session.screeningReport && (await ConsultationFlow.count({ where: { videoSessionId: session.id } })) > 0) {
+  if (session.screeningReport && (env.screeningSimulation || isSimulatedScreening(session.screeningReport) || (await ConsultationFlow.count({ where: { videoSessionId: session.id } })) > 0)) {
     return session.screeningReport;
   }
 
@@ -293,12 +294,14 @@ export async function runScreening(userId: string, sessionId: string, browserRes
     }
   }
 
+  const finalReport = env.screeningSimulation ? simulateScreening(report, session.phq9, status) : report;
   await sequelize.transaction(async (transaction) => {
-    await session.update({ screeningReport: report }, { transaction });
-    await createFlow(Number(session.id), Number(userId), status, transaction);
+    await session.update({ screeningReport: finalReport }, { transaction });
+    // Simulasi tidak memicu penugasan, alur konsultasi, atau notifikasi WhatsApp.
+    if (!env.screeningSimulation) await createFlow(Number(session.id), Number(userId), status, transaction);
   });
   await writeAudit({ actorUserId: userId, action: "video.screening.run", targetType: "video_session", targetId: session.id });
-  return report;
+  return finalReport;
 }
 
 async function findMyRecordedSession(userId: string, sessionId: string) {
@@ -348,13 +351,14 @@ export async function listVideoReportsForPatient(patientId: string) {
   });
   const flows = await listFlowsBySource("videoSessionId", sessions.map((session) => session.id));
   return sessions.map((session) => {
-    const { results = [], disclaimer = null } = session.screeningReport as { results?: ScreeningResult[]; disclaimer?: string };
+    const { results = [], disclaimer = null, simulation } = session.screeningReport as { results?: ScreeningResult[]; disclaimer?: string; simulation?: unknown };
     const flow = flows.get(String(session.id));
     return {
       id: session.id,
       recordedAt: session.recordedAt,
       results: results.map(({ model, prediction, probabilities }) => ({ model, prediction, probabilities })),
       disclaimer,
+      ...(simulation ? { simulation } : {}),
       consultation: flow ? presentConsultation(flow) : null
     };
   });

@@ -44,7 +44,7 @@ export async function updateProfile(userId: string, input: ProfileInput) {
   if (touchesPatientFields && user.role !== "patient") {
     throw new HttpError(403, "FORBIDDEN", "Only patients have a profile");
   }
-  if (input.whatsapp !== undefined && (user.role === "patient" || user.role === "admin")) {
+  if (input.whatsapp !== undefined && (user.role === "patient" || user.role === "admin" || user.role === "parent")) {
     throw new HttpError(403, "FORBIDDEN", "Only professionals receive WhatsApp notifications");
   }
 

@@ -47,10 +47,10 @@ onMounted(async () => {
 <template>
   <section class="relative isolate overflow-hidden border-b border-primary-200" aria-labelledby="hero-title">
     <picture class="pointer-events-none absolute inset-0 -z-20" aria-hidden="true">
-      <source media="(min-width: 1024px)" srcset="/Comforting%20Garden%20Companions.webp" />
-      <source media="(min-width: 768px)" srcset="/Sunlit%20Garden%20of%20Gentle%20Support.webp" />
+      <source media="(min-width: 1024px)" srcset="/Hero-ilustration%202.webp" />
+      <source media="(min-width: 768px)" srcset="/Hero-ilustration%203.webp" />
       <img
-        src="/A%20Gentle%20Garden%20Companion.webp"
+        src="/Hero-ilustration%201.webp"
         alt=""
         fetchpriority="high"
         class="h-full w-full object-cover object-center"
@@ -60,7 +60,7 @@ onMounted(async () => {
     <div class="mx-auto grid w-full max-w-page items-center gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-2 lg:gap-16 lg:px-8 lg:py-24">
       <div class="max-w-xl">
         <span class="badge bg-secondary px-3 py-1 text-primary-dark">Ruang untuk memahami dirimu</span>
-        <h1 id="hero-title" class="mt-5 text-display-sm text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)] sm:text-display-md">Kenali kondisimu,<br />temukan langkahmu.</h1>
+        <h1 id="hero-title" class="mt-5 font-bold text-display-sm text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)] sm:text-display-md">Kenali kondisimu,<br />temukan langkahmu.</h1>
         <p class="mt-5 max-w-md text-body-lg text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.6)]">
           Bersama Lenntera, ambil langkah kecil untuk merawat dirimu.
           Ruang skrining awal kesehatan mental, lengkap dengan edukasi dan pendampingan dari tenaga profesional.
@@ -96,18 +96,11 @@ onMounted(async () => {
     </div>
   </section>
 
-  <section id="tentang" class="relative isolate overflow-hidden" aria-labelledby="about-title">
-    <img
-      src="/Tentang.webp"
-      alt=""
-      class="pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-center"
-      aria-hidden="true"
-    />
-    <div class="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-black/60 via-black/35 to-transparent" aria-hidden="true" />
+  <section id="tentang" class="relative isolate overflow-hidden bg-white" aria-labelledby="about-title">
     <div class="mx-auto grid max-w-page gap-10 px-4 py-16 sm:px-6 md:py-24 lg:grid-cols-[5fr_7fr] lg:items-center lg:px-8">
       <div>
-        <h2 id="about-title" class="text-headline-md text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)] md:text-headline-lg">Apa itu Lenntera?</h2>
-        <p class="mt-4 max-w-reading text-body-lg text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.6)]">
+        <h2 id="about-title" class="text-headline-md text-primary-950 md:text-headline-lg">Apa itu Lenntera?</h2>
+        <p class="mt-4 max-w-reading text-body-lg text-neutral-700">
           Lenntera menyediakan skrining awal, edukasi, dan tindak lanjut dengan batasan yang jelas. Hasilnya membantu memahami kondisi, bukan menetapkan diagnosis.
         </p>
       </div>
@@ -136,20 +129,13 @@ onMounted(async () => {
     </div>
   </section>
 
-  <section class="relative isolate overflow-hidden" aria-labelledby="education-title">
-    <img
-      src="/EdukasiMental.webp"
-      alt=""
-      class="pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-center"
-      aria-hidden="true"
-    />
-    <div class="pointer-events-none absolute inset-0 -z-10 bg-black/40" aria-hidden="true" />
+  <section class="relative isolate overflow-hidden bg-white" aria-labelledby="education-title">
     <div class="mx-auto max-w-page px-4 py-16 sm:px-6 md:py-20 lg:px-8">
       <div class="flex flex-wrap items-end justify-between gap-4">
-        <h2 id="education-title" class="text-headline-md text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)] md:text-headline-lg">Edukasi mental</h2>
-        <RouterLink to="/edukasi" class="text-label-md text-white underline underline-offset-4 drop-shadow-[0_1px_4px_rgba(0,0,0,0.6)] hover:text-white/80">Lihat semua artikel</RouterLink>
+        <h2 id="education-title" class="text-headline-md text-primary-950 md:text-headline-lg">Edukasi mental</h2>
+        <RouterLink to="/edukasi" class="text-label-md text-primary-800 underline underline-offset-4 hover:text-primary-950">Lihat semua artikel</RouterLink>
       </div>
-      <AppLoading v-if="articlesLoading" class="mt-8 text-body-lg text-white drop-shadow-sm">Memuat artikel…</AppLoading>
+      <AppLoading v-if="articlesLoading" class="mt-8 text-body-lg text-neutral-600">Memuat artikel…</AppLoading>
       <ul v-else-if="articles.length" class="mt-8 grid gap-6 md:grid-cols-3">
         <li v-for="article in articles" :key="article.id">
           <RouterLink :to="`/edukasi/${article.slug}`" class="card group flex h-full flex-col p-6 transition-colors hover:border-primary-200">

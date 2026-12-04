@@ -14,6 +14,7 @@ export type AppEnv = {
   whatsappWorkerToken: string | null;
   screeningDir: string | null;
   screeningModelDir: string | null;
+  screeningSimulation: boolean;
   smtpHost: string | null;
   smtpPort: number;
   smtpSecure: boolean;
@@ -66,6 +67,7 @@ export const env: AppEnv = {
   // Skrining menentukan status hasil tes, jadi tanpa ini tes tidak bisa diselesaikan.
   screeningDir: process.env.SCREENING_DIR || null,
   screeningModelDir: process.env.SCREENING_MODEL_DIR || null,
+  screeningSimulation: parseBoolean(process.env.SCREENING_SIMULATION),
   smtpHost: process.env.SMTP_HOST || (process.env.SMTP_USER ? "smtp.gmail.com" : null),
   smtpPort: Number(process.env.SMTP_PORT ?? 465),
   smtpSecure: process.env.SMTP_SECURE ? parseBoolean(process.env.SMTP_SECURE) : Number(process.env.SMTP_PORT ?? 465) === 465,
@@ -73,6 +75,10 @@ export const env: AppEnv = {
   smtpPass: process.env.SMTP_PASS || null,
   smtpFrom: process.env.SMTP_FROM || process.env.SMTP_USER || null
 };
+
+if (env.screeningSimulation && !["development", "test"].includes(env.nodeEnv)) {
+  throw new Error("SCREENING_SIMULATION is only allowed in development/test");
+}
 
 if (env.jwtSecret.length < 32) {
   throw new Error("JWT_SECRET must be at least 32 characters");

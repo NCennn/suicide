@@ -41,10 +41,13 @@ const justSaved = computed(() => route.query.baru === "1");
 
 // Kelas model = hasil tes awal (status alur sebelum peninjauan profesional); probabilitasnya tidak ditampilkan.
 const main = computed(() => mainResult(session.value?.screeningReport?.results ?? []));
+const simulation = computed(() => session.value?.screeningReport?.simulation);
+const simulationExplanation = "Hasil ini berasal dari aturan PHQ-9 dan prediksi model untuk pengujian aplikasi. Silahkan konsultasi ke ahli untuk hasil yang lebih akurat";
 // Laporan peninjauan (Docs/06 keputusan P dan Q): setelah psikolog internal/psikolog/psikiater mengubah status, laporan tes dibuka sebagai
 // laporan perubahan terbaru (yang lain lewat ?perubahan=id dari Riwayat tes): dengan alasan, tanpa indikator video,
 // rekaman, dan transkrip. ?perubahan=awal: laporan hasil tes sebelum perubahan pertama.
 const change = computed(() => {
+  if (simulation.value) return null;
   if (props.shared) return sharedReport?.statusChange ?? null;
   if (route.query.perubahan === "awal") return null;
   const changes = session.value?.statusChanges ?? [];
@@ -59,6 +62,7 @@ const reviewer = computed(() => {
 });
 // Catatan penutup satu paragraf; disclaimer model tidak dipakai di laporan peninjauan.
 const closingNote = computed(() => {
+  if (simulation.value) return simulationExplanation;
   const disclaimer = "Bukan diagnosis. Untuk penanganan lebih lanjut, konsultasikan dengan psikolog atau psikiater profesional.";
   return change.value ? `Dokumen ini disusun berdasarkan analisis yang dilakukan oleh ${reviewer.value}. ${disclaimer}` : session.value?.screeningReport?.disclaimer || disclaimer;
 });
@@ -94,7 +98,7 @@ const expressionList = computed(() =>
     .join(", ")
 );
 // Kontak darurat juga muncul bila hasil awal model berisiko meski profesional sudah menurunkan statusnya, atau ada kata krisis.
-const urgent = computed(() => Boolean(template.value?.urgent || reportTemplate(main.value?.prediction)?.urgent || hasCrisisWords.value));
+const urgent = computed(() => !simulation.value && Boolean(template.value?.urgent || reportTemplate(main.value?.prediction)?.urgent || hasCrisisWords.value));
 
 function hitList(crisis: boolean) {
   return keywords.value
@@ -190,15 +194,21 @@ onBeforeUnmount(() => {
         :class="{ 'lg:mx-0 lg:min-w-0': $slots.default }"
         title-id="video-result-title"
         :title="title"
-        :subtitle="change ? 'Status risiko setelah peninjauan rekaman video dan transkrip oleh profesional' : 'Skrining risiko dari rekaman video'"
+        :subtitle="simulation ? 'Laporan untuk pengujian aplikasi' : change ? 'Status risiko setelah peninjauan rekaman video dan transkrip oleh profesional' : 'Skrining risiko dari rekaman video'"
         :meta="meta"
         :shared="shared"
       >
+        <AppAlert v-if="simulation" class="mt-8 break-inside-avoid" tone="warning" title="bukan hasil klinis">
+          <p>{{ simulationExplanation }}</p>
+        </AppAlert>
         <PatientBio class="mt-8" :patient-id="patientId" :patient="sharedReport?.patient" />
 
         <section class="mt-8 break-inside-avoid" aria-labelledby="test-result-title">
-          <h2 id="test-result-title" class="report-heading">{{ change ? "Hasil peninjauan" : "Hasil skrining" }}</h2>
-          <AppAlert v-if="change" class="mt-4" :tone="template?.tone ?? 'info'">
+          <h2 id="test-result-title" class="report-heading">{{ simulation ? "Hasil simulasi" : change ? "Hasil peninjauan" : "Hasil skrining" }}</h2>
+          <AppAlert v-if="simulation" class="mt-4" tone="info">
+            <p class="text-headline-sm text-neutral-950">{{ template?.label ?? main?.prediction }}</p>
+          </AppAlert>
+          <AppAlert v-else-if="change" class="mt-4" :tone="template?.tone ?? 'info'">
             <p class="text-headline-sm text-neutral-950">{{ template?.label ?? change.to }}</p>
             <p v-if="template" class="max-w-reading">{{ template.overview }}</p>
             <p class="text-neutral-600">Diperbarui dari {{ reportTemplate(change.from)?.label ?? change.from }} oleh {{ reviewer }} setelah meninjau rekaman video dan transkrip.</p>
@@ -297,7 +307,7 @@ onBeforeUnmount(() => {
           </details>
         </section>
 
-        <div v-if="template" class="mt-8 grid gap-8 sm:grid-cols-2">
+        <div v-if="template && !simulation" class="mt-8 grid gap-8 sm:grid-cols-2">
           <section class="break-inside-avoid" aria-labelledby="attention-title">
             <h2 id="attention-title" class="report-heading">Perlu diperhatikan</h2>
             <ul class="mt-3 list-disc space-y-1.5 pl-5 text-body-md text-neutral-800 marker:text-primary-dark">
@@ -312,7 +322,7 @@ onBeforeUnmount(() => {
           </section>
         </div>
 
-        <section class="mt-8 break-inside-avoid" aria-labelledby="tips-title">
+        <section v-if="!simulation" class="mt-8 break-inside-avoid" aria-labelledby="tips-title">
           <h2 id="tips-title" class="report-heading">Tips kesehatan mental</h2>
           <div class="mt-4 grid gap-6 sm:grid-cols-3">
             <div v-for="tip in wellbeingTips" :key="tip.title">

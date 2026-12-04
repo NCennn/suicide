@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { normalizePhoneOnBlur } from "../phone";
 import { ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import AppAlert from "../components/AppAlert.vue";
@@ -46,7 +47,7 @@ async function submit() {
           id="register-parent-wa"
           v-model="parentWhatsapp"
           class="input"
-          type="tel"
+          type="tel" @blur="normalizePhoneOnBlur"
           inputmode="tel"
           maxlength="20"
           placeholder="08xxxxxxxxxx"

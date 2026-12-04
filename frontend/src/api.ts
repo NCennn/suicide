@@ -1,3 +1,4 @@
+import { normalizeIndonesianPhone } from "./phone";
 import type { TranscriptEngine } from "./speech";
 import type {
   AdminUser,
@@ -136,13 +137,23 @@ export const api = {
       body: JSON.stringify({ email, password })
     });
   },
+  requestParentOtp(phone: string) {
+    return request<{ message: string; retryAfterSeconds: number; expiresInSeconds: number }>("/auth/parent/request-otp", {
+      method: "POST", body: JSON.stringify({ phone: normalizeIndonesianPhone(phone) })
+    });
+  },
+  verifyParentOtp(phone: string, code: string) {
+    return request<AuthResponse>("/auth/parent/verify-otp", {
+      method: "POST", body: JSON.stringify({ phone: normalizeIndonesianPhone(phone), code })
+    });
+  },
   googleLogin(credential: string) {
     return request<AuthResponse>("/auth/google", { method: "POST", body: JSON.stringify({ credential }) });
   },
   register(payload: { email: string; password: string; fullName: string; studentId?: string; parentWhatsapp: string }) {
     return request<AuthResponse>("/auth/register", {
       method: "POST",
-      body: JSON.stringify(payload)
+      body: JSON.stringify({ ...payload, parentWhatsapp: normalizeIndonesianPhone(payload.parentWhatsapp) })
     });
   },
   me(token: string) {
@@ -168,7 +179,15 @@ export const api = {
     return request<{ user: SafeUser; profile: PatientProfileData | null }>("/profile", {}, token);
   },
   updateProfile(token: string, payload: Partial<PatientProfileData> & { fullName?: string; whatsapp?: string | null }) {
-    return request<{ user: SafeUser; profile: PatientProfileData | null }>("/profile", { method: "PATCH", body: JSON.stringify(payload) }, token);
+    return request<{ user: SafeUser; profile: PatientProfileData | null }>("/profile", {
+      method: "PATCH",
+      body: JSON.stringify({
+        ...payload,
+        phone: normalizeIndonesianPhone(payload.phone),
+        parentWhatsapp: normalizeIndonesianPhone(payload.parentWhatsapp),
+        whatsapp: normalizeIndonesianPhone(payload.whatsapp)
+      })
+    }, token);
   },
   changePassword(token: string, payload: { currentPassword: string; newPassword: string }) {
     return request<{ success: boolean }>("/profile/password", { method: "PUT", body: JSON.stringify(payload) }, token);
@@ -257,7 +276,7 @@ export const api = {
   },
   // Pasien: nomor HP dosen pendamping -> percakapan dengan dosen itu; ditolak bila tidak cocok dengan dosen aktif.
   assignLecturer(token: string, phone: string) {
-    return request<{ conversationId: string }>("/collaboration/lecturer", { method: "POST", body: JSON.stringify({ phone }) }, token);
+    return request<{ conversationId: string }>("/collaboration/lecturer", { method: "POST", body: JSON.stringify({ phone: normalizeIndonesianPhone(phone) }) }, token);
   },
   companions(token: string) {
     return request<{
@@ -340,12 +359,12 @@ export const api = {
     token: string,
     payload: { fullName: string; email: string; password: string; role: "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse" | "parent"; whatsapp?: string }
   ) {
-    return request<{ user: AdminUser }>("/admin/users", { method: "POST", body: JSON.stringify(payload) }, token);
+    return request<{ user: AdminUser }>("/admin/users", { method: "POST", body: JSON.stringify({ ...payload, whatsapp: normalizeIndonesianPhone(payload.whatsapp) }) }, token);
   },
   updateStaffWhatsapp(token: string, userId: string, whatsapp: string | null) {
     return request<{ user: { id: string; whatsapp: string | null } }>(`/admin/users/${userId}/whatsapp`, {
       method: "PATCH",
-      body: JSON.stringify({ whatsapp })
+      body: JSON.stringify({ whatsapp: normalizeIndonesianPhone(whatsapp) })
     }, token);
   },
   deleteAdminUser(token: string, userId: string) {
@@ -355,7 +374,7 @@ export const api = {
     return request<{ contacts: CampusLeaderContact[] }>("/admin/campus-leaders", {}, token);
   },
   createCampusLeader(token: string, payload: Omit<CampusLeaderContact, "id">) {
-    return request<{ contact: CampusLeaderContact }>("/admin/campus-leaders", { method: "POST", body: JSON.stringify(payload) }, token);
+    return request<{ contact: CampusLeaderContact }>("/admin/campus-leaders", { method: "POST", body: JSON.stringify({ ...payload, whatsapp: normalizeIndonesianPhone(payload.whatsapp) }) }, token);
   },
   deleteCampusLeader(token: string, contactId: string) {
     return request<{ deleted: boolean }>(`/admin/campus-leaders/${contactId}`, { method: "DELETE" }, token);
