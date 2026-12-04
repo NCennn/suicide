@@ -3,7 +3,6 @@
 import qrcode from "qrcode-terminal";
 import whatsapp from "whatsapp-web.js";
 import { renderReport } from "./renderReport.mjs";
-import { initializeClient } from "./initializeClient.mjs";
 import { sendParentOtps } from "./parentOtp.mjs";
 import { pollingInterval, serialSender, startPollingLoop } from "./polling.mjs";
 
@@ -65,6 +64,17 @@ async function send(client, message) {
     if (report) await client.sendMessage(chatId._serialized, report, { caption: message.body, sendMediaAsDocument: true });
     else await client.sendMessage(chatId._serialized, message.body);
   });
+}
+
+async function pollParentOtps(client) {
+  if (dryRun) return; // OTP tidak boleh dianggap terkirim dalam mode MOCK.
+  const { messages } = await api("/whatsapp-outbox/parent-otp/pending");
+  for (const message of messages) {
+    let sent = false;
+    try { await send(client, message); sent = true; }
+    catch { console.error("Parent login OTP delivery failed"); }
+    await api(`/whatsapp-outbox/parent-otp/${message.id}/result`, { method: "POST", body: JSON.stringify({ sent }) });
+  }
 }
 
 async function poll(client) {

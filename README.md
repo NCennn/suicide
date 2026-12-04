@@ -36,11 +36,11 @@ Identitas antarmuka mengikuti `Docs/DESIGN.md`: logo Lenntera, palet sage, kunin
    DATABASE_URL=mysql://cpanel_user:cpanel_password@localhost:3306/cpanel_kalbu
    ```
 
-5. Jalankan migration dan seed demo:
+5. Jalankan migration dan seeder gabungan setelah mengisi `backend/.env.care-team` (lihat bagian Seeder gabungan akun):
 
    ```bash
    npm run db:migrate --workspace backend
-   npm run db:seed --workspace backend
+   npm run db:seed:accounts --workspace backend
    ```
 
 Migration `20261010000500-convert-ids-to-auto-increment` mengubah seluruh PK/FK menjadi `INT UNSIGNED AUTO_INCREMENT` dan memetakan data UUID lama secara berurutan. Buat backup sebelum menjalankannya pada database yang sudah berisi data; migration ini forward-only.
@@ -107,7 +107,7 @@ Seeder membuat akun demo non-pribadi dengan password `ChangeMe123!`:
 - `parent@kalbu.test` — Orang Tua
 - `patient@kalbu.test`
 
-Seeder ini hanya menambah akun yang belum ada; untuk database lama jalankan `npx sequelize-cli db:seed --options-path .sequelizerc.cjs --seed 20261009000100-demo-users.cjs` di folder `backend`.
+Seeder gabungan hanya menambah akun yang belum ada. Jalankan `npm run db:seed:accounts --workspace backend` untuk membuat akun uji dan tiga akun profesional sekaligus. Data akun profesional wajib tersedia di `.env.care-team`.
 
 Konfigurasi CLI memakai `.sequelizerc.cjs` agar tetap CommonJS di paket backend ESM,
 termasuk pada Node.js 26. Script `npm run db:*` sudah memilih file tersebut.
@@ -143,18 +143,55 @@ Skema lama dari migration `20261202000100-parent-login-otps.cjs` memakai `challe
 
 Login OTP tidak memberi akses laporan klinis. Chat dibatasi ke hubungan nomor WhatsApp orang tua pada profil pasien yang masih berlaku; perubahan nomor profil mencabut akses percakapan terkait. Orang tua tidak dapat mengganti sendiri nomor login. Mengganti nomor akun melalui admin membatalkan sesi orang tua lama. Kepemilikan nomor bukan bukti hubungan wali secara hukum; administrator/pasien tetap bertanggung jawab memastikan nomor profil tepat dan memperbaruinya bila berpindah pemilik.
 
-## Seeder tim pendamping
+## Seeder gabungan akun
 
-Seeder `20261204000100-care-team.cjs` membaca `CARE_TEAM_ACCOUNTS` berupa JSON array tiga objek dengan field `email`, `fullName`, `whatsapp` (format `628…`), dan `role`: masing-masing satu `psychiatrist`, `external_psychologist`, dan `psychiatric_nurse`. Identitas pribadi disimpan dalam environment privat, bukan source. Tanpa variabel ini seeder dilewati.
+Satu seeder `20261204000100-care-team.cjs` membuat tiga akun profesional dari
+`CARE_TEAM_ACCOUNTS` sekaligus delapan akun uji (satu per role). File seeder demo
+lama sudah digabung. Password awal seluruh akun baru adalah `ChangeMe123!`,
+dihash memakai Argon2id. Akun profesional wajib mengganti password saat login
+pertama. Akun orang tua tetap masuk melalui OTP WhatsApp, bukan password.
+`PROFESSIONAL_INITIAL_PASSWORD` tidak lagi dipakai oleh seeder gabungan ini.
 
-File lokal `backend/.env.care-team` (diabaikan Git, tidak disertakan saat clone) berisi akun yang diminta. Isi `PROFESSIONAL_INITIAL_PASSWORD` dengan password awal privat minimal delapan karakter, pastikan `backend/.env` mengarah ke database tujuan, lalu dari folder `backend` jalankan dengan Node.js 20.6+:
+`CARE_TEAM_ACCOUNTS` berisi JSON array tiga objek: `email`, `fullName`, `whatsapp`,
+dan `role`; masing-masing satu `psychiatrist`, `external_psychologist`, dan
+`psychiatric_nurse`. Nomor `08…` atau `+62…` dinormalisasi ke `62…`.
+Identitas pribadi tetap di file/environment privat, bukan repository.
+
+### Lokal dan VPS
+
+Untuk menjalankan manual, siapkan `backend/.env` dengan `DATABASE_URL` tujuan dan
+`backend/.env.care-team` berisi identitas profesional. File privat lokal tersebut
+sudah disiapkan, tetapi tidak ikut Git. Pada instalasi baru, salin
+`backend/care-team.env.example` menjadi `backend/.env.care-team`, isi tiga akun,
+dan beri permission 600. Dependency `sequelize-cli` harus terpasang.
+
+Dari root proyek:
 
 ```bash
-npm run db:migrate
-node --env-file=.env.care-team ../node_modules/sequelize-cli/lib/sequelize db:seed --seed 20261204000100-care-team.cjs
+npm run db:seed:accounts --workspace backend
 ```
 
-Pada cPanel, variabel yang sama dapat diisi melalui konfigurasi environment. Seeder hanya menambah email yang belum ada, memakai transaksi dan Argon2id, serta mewajibkan ganti password pertama kali. Akun lama tidak diperbarui. Undo otomatis ditolak untuk menjaga riwayat; nonaktifkan akun melalui admin bila diperlukan. Email dummy `@kalbu.test` tidak menerima email reset password. Akun profesional memakai nomor WhatsApp nyata; notifikasi dapat dikirim ketika worker aktif.
+### CI/CD
+
+Deployment menjalankan migration, lalu `db:seed:accounts:deploy`, sebelum restart.
+Atas permintaan pemilik aplikasi, seeder otomatis kini memasukkan akun uji serta
+profesional sekaligus, termasuk saat deployment produksi. Isi `CARE_TEAM_ACCOUNTS`
+pada environment privat VPS yang dipakai backend saat deployment. File lokal
+`.env.care-team` tidak diperlukan dalam artefak build karena environment sudah
+disuntikkan. Konfigurasi hilang/tidak valid menggagalkan deployment sebelum restart.
+
+Seeder dapat dijalankan ulang: akun/email yang sudah ada tidak diubah, termasuk
+password yang pernah dibuat atau diganti. Perubahan password awal ini hanya
+berlaku untuk akun yang baru dibuat; tidak mereset akun profesional di VPS yang
+sudah ada. User dan profil pasien demo dibuat dalam satu transaksi. Seeder tidak
+mengirim WhatsApp dan tidak menjalankan seeder dosen lama. Undo otomatis ditolak
+untuk menjaga riwayat; nonaktifkan akun melalui admin bila perlu.
+
+Password awal ini diketahui publik. Lindungi akses instalasi pengujian; jangan
+membiarkan akun uji berpassword default dapat diakses publik. Email `@kalbu.test`
+tidak menerima email. Untuk menguji OTP orang tua, admin perlu mengisi nomor
+WhatsApp uji yang dikuasai penguji. Backup database sebelum menerapkan migration
+atau seed pada VPS. Produksi tetap menggunakan MySQL/MariaDB.
 
 ## API Awal
 
@@ -214,19 +251,6 @@ npm run lint
 npm run test
 npm run build
 ```
-
-## Pemulihan startup worker WhatsApp
-
-Jika worker gagal saat startup dengan `Execution context was destroyed`, worker
-menutup browser yang gagal dan mencoba klien baru maksimal dua kali lagi dengan
-jeda dua detik. Sesi LocalAuth dipertahankan; jangan hapus folder sesi untuk
-menangani error navigasi ini. Polling baru dimulai setelah `initialize()` berhasil
-dan event `ready` diterima (batas tunggu startup dua menit). Error lain atau
-kegagalan menutup browser tetap menghentikan startup. Jalankan hanya satu worker
-per folder sesi. Perilaku ini menangani pola kegagalan navigasi yang juga
-[dilaporkan upstream](https://github.com/wwebjs/whatsapp-web.js/issues/127082);
-tidak menjamin pemulihan sesi rusak atau kegagalan autentikasi.
-Uji unit worker: `npm test --prefix whatsapp-worker`.
 
 ## Simulasi kelas PHQ-9 dan model
 

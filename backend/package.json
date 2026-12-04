@@ -12,7 +12,9 @@
     "db:migrate": "sequelize-cli db:migrate --options-path .sequelizerc.cjs",
     "db:migrate:undo": "sequelize-cli db:migrate:undo --options-path .sequelizerc.cjs",
     "db:seed": "sequelize-cli db:seed:all --options-path .sequelizerc.cjs",
-    "db:seed:undo": "sequelize-cli db:seed:undo:all --options-path .sequelizerc.cjs"
+    "db:seed:undo": "sequelize-cli db:seed:undo:all --options-path .sequelizerc.cjs",
+    "db:seed:accounts": "node --env-file=.env.care-team ../node_modules/sequelize-cli/lib/sequelize db:seed --seed 20261204000100-care-team.cjs --options-path .sequelizerc.cjs",
+    "db:seed:accounts:deploy": "sequelize-cli db:seed --seed 20261204000100-care-team.cjs --env production --options-path .sequelizerc.cjs"
   },
   "dependencies": {
     "argon2": "^0.41.1",

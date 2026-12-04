@@ -2,10 +2,10 @@ import { HttpError } from "../errors/httpError.js";
 import type { Phq9Result } from "../models/videoSession.js";
 import type { DepressionStatus } from "../models/consultationFlow.js";
 
-// Aturan simulasi pengguna, belum tervalidasi untuk penilaian klinis.
+// Aturan pengguna, belum tervalidasi untuk penilaian klinis.
 export function simulateScreening(report: object, phq9: Phq9Result | null | undefined, modelPrediction: DepressionStatus) {
   if (!phq9 || phq9.answers.length !== 9 || !phq9.answers.every((answer) => Number.isInteger(answer) && answer >= 0 && answer <= 3)) {
-    throw new HttpError(409, "PHQ9_REQUIRED", "Simulasi memerlukan sembilan jawaban PHQ-9 yang valid.");
+    throw new HttpError(409, "PHQ9_REQUIRED", "memerlukan sembilan jawaban PHQ-9 yang valid.");
   }
   const score = phq9.answers.reduce((sum, answer) => sum + answer, 0);
   if (score !== phq9.totalScore) throw new HttpError(409, "PHQ9_SCORE_MISMATCH", "Skor kuesioner tidak sesuai dengan jawaban.");

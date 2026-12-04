@@ -55,7 +55,7 @@ export async function startVideoSession(userId: string) {
     throw new HttpError(409, "PARENT_WHATSAPP_REQUIRED", "Parent WhatsApp number is required before the test");
   }
   if (!profile.age || !profile.activity?.trim()) {
-    throw new HttpError(409, "PROFILE_INCOMPLETE", "Umur dan aktivitas wajib diisi sebelum tes.");
+    throw new HttpError(409, "PROFILE_INCOMPLETE", "Lengkapi umur dan aktivitas di profil sebelum mengikuti tes.");
   }
 
   const session = await VideoSession.create({ userId, consentPolicyVersion: consent.policyVersion });
@@ -300,7 +300,7 @@ export async function runScreening(userId: string, sessionId: string, browserRes
   const finalReport = env.screeningSimulation ? simulateScreening(report, session.phq9, status) : report;
   await sequelize.transaction(async (transaction) => {
     await session.update({ screeningReport: finalReport }, { transaction });
-    // Simulasi tidak memicu penugasan, alur konsultasi, atau notifikasi WhatsApp.
+    //  tidak memicu penugasan, alur konsultasi, atau notifikasi WhatsApp.
     if (!env.screeningSimulation) await createFlow(Number(session.id), Number(userId), status, transaction);
   });
   await writeAudit({ actorUserId: userId, action: "video.screening.run", targetType: "video_session", targetId: session.id });

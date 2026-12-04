@@ -5,5 +5,6 @@ cd "$(dirname "$0")"
 
 docker compose build
 docker compose run --rm api npm run db:migrate
+docker compose run --rm api npm run db:seed:accounts:deploy
 docker compose up -d --wait
 docker image prune -f

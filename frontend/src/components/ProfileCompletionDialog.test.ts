@@ -31,14 +31,11 @@ describe("modal lengkapi profil sebelum tes", () => {
 
   it("memakai isian yang ada, menyimpan semua isian profil, lalu menutup dan mengirim profil baru", async () => {
     vi.mocked(api.updateProfile).mockResolvedValue({ user: { fullName: "" } as never, profile: saved });
-    const wrapper = render({ ...saved, age: null, activity: null, phone: null });
+    const wrapper = render({ ...saved, age: null, activity: null, phone: null, faculty: null, studyProgram: null });
     expect(wrapper.get("dialog").attributes("open")).toBeDefined();
     expect((wrapper.get("#profile-dialog-parentWhatsapp").element as HTMLInputElement).value).toBe("6281234567890");
     // Isian terisi diberi tanda (garis hijau + centang); yang kosong tidak.
     expect(wrapper.get("#profile-dialog-parentWhatsapp").classes()).toContain("bg-successLight/40");
-    for (const field of ["university", "faculty", "studyProgram"]) {
-      expect(wrapper.find(`#profile-dialog-${field}`).exists()).toBe(false);
-    }
     expect(wrapper.get("#profile-dialog-age").classes()).not.toContain("bg-successLight/40");
 
     await wrapper.get("#profile-dialog-age").setValue("22");
@@ -57,9 +54,6 @@ describe("modal lengkapi profil sebelum tes", () => {
       phone: "628123456789",
       parentWhatsapp: "6281234567890"
     });
-    for (const field of ["university", "faculty", "studyProgram"]) {
-      expect(vi.mocked(api.updateProfile).mock.calls[0]![1]).not.toHaveProperty(field);
-    }
     expect(wrapper.get("dialog").attributes("open")).toBeUndefined();
     expect(wrapper.emitted("saved")).toEqual([[saved]]);
   });

@@ -32,7 +32,7 @@ jobs:
     concurrency: production
 
     steps:
-      - name: Deploy ke VPS
+      - name: Deploy, migration, dan seeder akun ke VPS
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}

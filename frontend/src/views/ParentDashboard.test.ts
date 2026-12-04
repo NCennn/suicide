@@ -14,7 +14,7 @@ it("shows a parent dashboard and mobile navigation without patient or staff acti
   auth.user = { id: "10", email: "parent@example.test", fullName: "Wali Demo", role: "parent", status: "active", tutorialSeen: false };
   const dashboard = mount(DashboardView, { global: { stubs: { TutorialVideoDialog: true } } });
   expect(dashboard.text()).toContain("Dashboard Orang Tua");
-  expect(dashboard.findAll("a").map((a) => a.attributes("href"))).toEqual(["/profil"]);
+  expect(dashboard.findAll("a").map((a) => a.attributes("href"))).toEqual(["/chat", "/profil"]);
   expect(dashboard.text()).not.toContain("Video panduan");
   expect(dashboard.find("tutorial-video-dialog-stub").exists()).toBe(false);
   const nav = mount(AppBottomNav);

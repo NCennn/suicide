@@ -49,9 +49,9 @@ const actions = computed(() =>
     { to: "/pasien", icon: RiUserHeartLine, title: "Pasien saya", body: "Lihat hasil pasien yang ditugaskan dan catat pendampingan.", visible: canViewCarePatients.value },
     { to: "/pasien", icon: RiUserHeartLine, title: "Semua pasien", body: "Lihat hasil tes dan laporan lengkap semua pasien (hanya baca).", visible: role.value === "admin" },
     { to: "/pengguna", icon: RiUserStarLine, title: "Pengguna", body: "Buat akun pendamping dan psikolog, lihat semua pengguna.", visible: role.value === "admin" },
-    { to: role.value === "patient" ? "/pilih-pendamping" : "/chat", icon: RiChat3Line, title: "Chat", body: role.value === "patient" ? "Pilih pendamping dan mulai konsultasi lewat chat." : "Balas pesan dari pasien.", visible: role.value !== "admin" && role.value !== "parent" },
+    { to: role.value === "patient" ? "/pilih-pendamping" : "/chat", icon: RiChat3Line, title: "Chat", body: role.value === "patient" ? "Pilih pendamping dan mulai konsultasi lewat chat." : "Balas pesan dari pasien.", visible: role.value !== "admin" },
     { to: "/kelola-artikel", icon: RiEdit2Line, title: "Kelola artikel edukasi", body: "Tulis, perbarui, dan terbitkan artikel.", visible: role.value !== "patient" && role.value !== "parent" },
-    { to: "/profil", icon: RiUserSettingsLine, title: "Profil", body: role.value === "parent" ? "Perbarui data diri dan lihat nomor WhatsApp terdaftar." : "Perbarui data diri dan ganti password.", visible: true }
+    { to: "/profil", icon: RiUserSettingsLine, title: "Profil", body: auth.user?.role === "parent" ? "Perbarui data diri dan lihat nomor WhatsApp terdaftar." : "Perbarui data diri dan ganti password.", visible: true }
   ].filter((action) => action.visible)
 );
 

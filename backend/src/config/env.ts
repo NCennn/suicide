@@ -15,6 +15,12 @@ export type AppEnv = {
   screeningDir: string | null;
   screeningModelDir: string | null;
   screeningSimulation: boolean;
+  smtpHost: string | null;
+  smtpPort: number;
+  smtpSecure: boolean;
+  smtpUser: string | null;
+  smtpPass: string | null;
+  smtpFrom: string | null;
 };
 
 function requireEnv(name: string): string {
@@ -61,7 +67,13 @@ export const env: AppEnv = {
   // Skrining menentukan status hasil tes, jadi tanpa ini tes tidak bisa diselesaikan.
   screeningDir: process.env.SCREENING_DIR || null,
   screeningModelDir: process.env.SCREENING_MODEL_DIR || null,
-  screeningSimulation: parseBoolean(process.env.SCREENING_SIMULATION)
+  screeningSimulation: parseBoolean(process.env.SCREENING_SIMULATION),
+  smtpHost: process.env.SMTP_HOST || (process.env.SMTP_USER ? "smtp.gmail.com" : null),
+  smtpPort: Number(process.env.SMTP_PORT ?? 465),
+  smtpSecure: process.env.SMTP_SECURE ? parseBoolean(process.env.SMTP_SECURE) : Number(process.env.SMTP_PORT ?? 465) === 465,
+  smtpUser: process.env.SMTP_USER || null,
+  smtpPass: process.env.SMTP_PASS || null,
+  smtpFrom: process.env.SMTP_FROM || process.env.SMTP_USER || null
 };
 
 if (env.screeningSimulation && !["development", "test"].includes(env.nodeEnv)) {
