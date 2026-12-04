@@ -32,7 +32,7 @@ const rows = computed(() => record.value?.videos ?? []);
 
 // Status terkini: perubahan terbaru oleh profesional, atau hasil awal model.
 function currentLabel(video: VideoReportSummary) {
-  const status = changesFor(video.id)[0]?.to ?? mainResult(video.results)?.prediction;
+  const status = (video.simulation ? null : changesFor(video.id)[0]?.to) ?? mainResult(video.results)?.prediction;
   return reportTemplate(status)?.label ?? null;
 }
 
@@ -123,6 +123,7 @@ onMounted(load);
           <!-- Panah selalu di kanan wadah, juga saat tanggal dan hasil turun menjadi dua baris di ponsel. -->
           <summary class="relative flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 pr-8 [&::-webkit-details-marker]:hidden">
             <h3 :id="`test-${row.id}`" class="text-title-lg text-neutral-950">{{ row.recordedAt ? formatDateTime(row.recordedAt) : "–" }}</h3>
+            <span v-if="row.simulation" class="block text-label-sm text-neutral-800">Simulasi — bukan hasil klinis</span>
             <span v-if="currentLabel(row)" class="badge bg-primary-light text-primary-900">Hasil: {{ currentLabel(row) }}</span>
             <RiArrowDownSLine class="absolute right-0 top-1/2 h-5 w-5 -translate-y-1/2 text-neutral-500 transition-transform group-open:rotate-180" aria-hidden="true" />
           </summary>

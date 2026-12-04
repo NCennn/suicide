@@ -54,10 +54,10 @@ export async function enqueueUnreadReminders(now = new Date()) {
   if (now.getTime() - lastSweepAt < sweepIntervalMs) return 0;
   lastSweepAt = now.getTime();
   const cutoff = new Date(now.getTime() - unreadReminderMs);
-  // Hanya profesional yang dapat mengisi nomor WhatsApp akun (validasi profil), jadi pasien tidak ikut.
+  // Nomor WhatsApp akun orang tua hanya untuk login, bukan pengingat profesional.
   const members = await ConversationMember.findAll({
     attributes: ["userId", "conversationId", "joinedAt", "lastReadAt"],
-    include: [{ model: User, attributes: ["whatsapp"], where: { status: "active", whatsapp: { [Op.ne]: null } } }]
+    include: [{ model: User, attributes: ["whatsapp"], where: { role: { [Op.in]: ["lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] }, status: "active", whatsapp: { [Op.ne]: null } } }]
   });
   let queued = 0;
   for (const member of members) {

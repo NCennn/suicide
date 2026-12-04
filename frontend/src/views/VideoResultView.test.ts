@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { api } from "../api";
 import VideoResultView from "./VideoResultView.vue";
+import type { VideoScreening } from "../types";
+import { reportTemplates } from "../videoReportTemplates";
 
 vi.mock("../api", () => ({
   api: { myVideoSession: vi.fn(), profile: vi.fn() },
@@ -111,6 +113,46 @@ describe("laporan untuk orang tua dan pimpinan kampus (WhatsApp)", () => {
 describe("laporan tes di aplikasi", () => {
   beforeEach(() => {
     vi.mocked(api.myVideoSession).mockResolvedValue({ session: session() } as never);
+  });
+
+  it.each([
+    ["tidak_krisis", "Tidak krisis"],
+    ["krisis", "Krisis"],
+    ["percobaan_bunuh_diri", "Percobaan bunuh diri"]
+  ] as const)("menandai %s dalam lembar cetak tanpa kesimpulan klinis, tetap memperingatkan item 9", async (prediction, label) => {
+    const report: VideoScreening = {
+      results: [{ model: "Simulasi", prediction }],
+      simulation: { ruleVersion: "phq9-model-simulation-v1", phq9Score: 1, modelPrediction: "krisis", prediction },
+      originalModelReport: screened("krisis"),
+      disclaimer: reportTemplates.krisis.overview,
+      transcript: "Kadang aku ingin mati."
+    };
+    Object.assign(report, { confidence: 0.9876, threshold: 0.5432 });
+    vi.mocked(api.myVideoSession).mockResolvedValue({ session: session({
+      screeningReport: report, statusChanges: [],
+      phq9: { version: "phq9-id-v1", answers: [0, 0, 0, 0, 0, 0, 0, 0, 1], totalScore: 1, submittedAt: "2026-11-16T12:00:00.000Z" }
+    }) } as never);
+    const wrapper = await render("/hasil/video/7");
+    const sheet = wrapper.get("article[aria-labelledby='video-result-title']");
+    const marker = sheet.findAll("p").find((p) => p.text() === "Simulasi — bukan hasil klinis")!;
+    expect(marker).toBeDefined();
+    expect(marker.element.closest(".print\\:hidden")).toBeNull();
+    expect(sheet.get("[aria-labelledby='test-result-title'] .text-headline-sm").text()).toBe(label);
+    expect(sheet.text()).toContain("Hasil ini berasal dari aturan PHQ-9 dan prediksi model untuk pengujian aplikasi.");
+    expect(sheet.text()).toContain("Pertanyaan 9 perlu ditinjau");
+    expect(sheet.text()).toContain("Skor 1 dari 27");
+    expect(sheet.text()).not.toContain(emergency);
+    expect(sheet.text()).not.toContain("0.81");
+    expect(sheet.text()).not.toMatch(/0\.9876|98[.,]76|0\.5432|54[.,]32|confidence|threshold/i);
+    expect(sheet.find("#attention-title, #recommendation-title, #tips-title").exists()).toBe(false);
+    for (const template of Object.values(reportTemplates)) expect(sheet.text()).not.toContain(template.overview);
+    expect(report.originalModelReport).toEqual(screened("krisis"));
+    const print = vi.spyOn(window, "print").mockImplementation(() => {});
+    await wrapper.findAll("button").find((button) => button.text().includes("Unduh PDF"))!.trigger("click");
+    expect(print).toHaveBeenCalledOnce();
+    window.dispatchEvent(new Event("afterprint"));
+    print.mockRestore();
+    wrapper.unmount();
   });
 
   it("membuka laporan peninjauan terbaru tanpa indikator video, rekaman dan transkrip", async () => {

@@ -16,7 +16,8 @@ import {
   markNotificationsRead,
   sendMediaMessage,
   sendMessage,
-  startConversation
+  startConversation,
+  startParentProfileConversation
 } from "../services/collaborationService.js";
 
 function user(req: Request) {
@@ -42,6 +43,13 @@ export async function listCompanionsController(req: Request, res: Response) {
   const current = user(req);
   if (current.role !== "patient") throw new HttpError(403, "FORBIDDEN", "Only patients can view companions");
   res.json(ok(await listCompanions(current.id)));
+}
+
+export async function startParentChatController(req: Request, res: Response) {
+  const current = user(req);
+  if (current.role !== "patient") throw new HttpError(403, "FORBIDDEN", "Only patients can start parent chat");
+  const result = await startParentProfileConversation(current.id);
+  res.status(result.created ? 201 : 200).json(ok(result));
 }
 
 export async function listAssignmentsController(req: Request, res: Response) {

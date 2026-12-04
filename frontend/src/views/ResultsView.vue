@@ -21,7 +21,7 @@ const error = ref<string | null>(null);
 
 // Status terkini: perubahan terbaru oleh profesional, atau hasil awal model.
 function currentLabel(video: VideoReportSummary) {
-  const status = changesFor(video.id)[0]?.to ?? mainResult(video.results)?.prediction;
+  const status = (video.simulation ? null : changesFor(video.id)[0]?.to) ?? mainResult(video.results)?.prediction;
   return reportTemplate(status)?.label ?? null;
 }
 
@@ -69,6 +69,7 @@ onMounted(async () => {
             >
               <span class="min-w-0 flex-1">
                 <span class="block text-title-md text-neutral-950">{{ video.recordedAt ? formatDateTime(video.recordedAt) : "–" }}</span>
+                <span v-if="video.simulation" class="block text-label-sm text-neutral-800">Simulasi — bukan hasil klinis</span>
                 <span v-if="currentLabel(video)" class="block text-body-md text-neutral-600">{{ currentLabel(video) }}</span>
               </span>
               <RiArrowRightSLine class="h-5 w-5 shrink-0 text-neutral-400 group-hover:text-primary-dark" aria-hidden="true" />

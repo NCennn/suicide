@@ -14,6 +14,7 @@ export type AppEnv = {
   whatsappWorkerToken: string | null;
   screeningDir: string | null;
   screeningModelDir: string | null;
+  screeningSimulation: boolean;
 };
 
 function requireEnv(name: string): string {
@@ -59,8 +60,13 @@ export const env: AppEnv = {
   // Folder worker (screening/, berisi .venv) dan model riset (model.joblib + modul asli + assets/).
   // Skrining menentukan status hasil tes, jadi tanpa ini tes tidak bisa diselesaikan.
   screeningDir: process.env.SCREENING_DIR || null,
-  screeningModelDir: process.env.SCREENING_MODEL_DIR || null
+  screeningModelDir: process.env.SCREENING_MODEL_DIR || null,
+  screeningSimulation: parseBoolean(process.env.SCREENING_SIMULATION)
 };
+
+if (env.screeningSimulation && !["development", "test"].includes(env.nodeEnv)) {
+  throw new Error("SCREENING_SIMULATION is only allowed in development/test");
+}
 
 if (env.jwtSecret.length < 32) {
   throw new Error("JWT_SECRET must be at least 32 characters");

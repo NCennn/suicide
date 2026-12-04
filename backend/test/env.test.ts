@@ -17,4 +17,16 @@ describe("environment parsing", () => {
     expect(() => parsePort("0")).toThrow();
     expect(() => parsePort("not-a-port")).toThrow();
   });
+
+  it("refuses simulation in production", async () => {
+    vi.resetModules();
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("SCREENING_SIMULATION", "true");
+    try {
+      await expect(import("../src/config/env.js")).rejects.toThrow("only allowed in development/test");
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
 });

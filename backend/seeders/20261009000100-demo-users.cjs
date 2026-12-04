@@ -7,6 +7,8 @@ const users = [
   ["psychologist@kalbu.test", "Psikolog Internal Demo", "psychologist"],
   ["external-psychologist@kalbu.test", "Psikolog Demo", "external_psychologist"],
   ["psychiatrist@kalbu.test", "Psikiater Demo", "psychiatrist"],
+  ["psychiatric-nurse@kalbu.test", "Perawat Spesialis Jiwa Demo", "psychiatric_nurse"],
+  ["parent@kalbu.test", "Orang Tua Demo", "parent"],
   ["patient@kalbu.test", "Pasien Demo", "patient"]
 ];
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { normalizePhoneOnBlur } from "../phone";
 import { onMounted, reactive, ref } from "vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
@@ -9,6 +10,7 @@ import { useAuthStore } from "../stores/auth";
 
 const auth = useAuthStore();
 const isPatient = ref(false);
+const isParent = ref(false);
 // Profesional (bukan pasien/admin) dapat menerima notifikasi WhatsApp.
 const isProfessional = ref(false);
 // Nomor dosen juga dipakai mahasiswa untuk terhubung sebagai dosen pendamping (/dosen).
@@ -32,7 +34,8 @@ onMounted(async () => {
   try {
     const result = await api.profile(auth.token);
     isPatient.value = result.user.role === "patient";
-    isProfessional.value = !isPatient.value && result.user.role !== "admin" && result.user.role !== "parent";
+    isParent.value = result.user.role === "parent";
+    isProfessional.value = !isPatient.value && !isParent.value && result.user.role !== "admin";
     isLecturer.value = result.user.role === "lecturer";
     Object.assign(form, {
       fullName: result.user.fullName,
@@ -140,7 +143,7 @@ async function changePassword() {
           </div>
           <div class="field">
             <label for="profile-phone" class="field-label">No. handphone</label>
-            <input id="profile-phone" v-model="form.phone" class="input" type="tel" maxlength="32" autocomplete="tel" aria-describedby="profile-phone-hint" />
+            <input id="profile-phone" v-model="form.phone" class="input" type="tel" @blur="normalizePhoneOnBlur" maxlength="32" autocomplete="tel" aria-describedby="profile-phone-hint" />
             <p id="profile-phone-hint" class="field-hint">Hanya terlihat olehmu, profesional yang ditugaskan kepadamu, dan admin.</p>
           </div>
           <div class="field">
@@ -149,7 +152,7 @@ async function changePassword() {
               id="profile-parent-wa"
               v-model="form.parentWhatsapp"
               class="input"
-              type="tel"
+              type="tel" @blur="normalizePhoneOnBlur"
               inputmode="tel"
               maxlength="20"
               placeholder="08xxxxxxxxxx"
@@ -161,13 +164,18 @@ async function changePassword() {
             </p>
           </div>
         </template>
+        <div v-if="isParent" class="field">
+          <label for="profile-parent-login-wa" class="field-label">No. WhatsApp</label>
+          <input id="profile-parent-login-wa" :value="form.whatsapp" class="input" type="tel" readonly aria-describedby="profile-parent-login-wa-hint" />
+          <p id="profile-parent-login-wa-hint" class="field-hint">Nomor ini digunakan untuk masuk dengan OTP WhatsApp. Hubungi admin untuk mengubah nomor yang terdaftar.</p>
+        </div>
         <div v-if="isProfessional" class="field">
           <label for="profile-wa" class="field-label">No. WhatsApp</label>
           <input
             id="profile-wa"
             v-model="form.whatsapp"
             class="input"
-            type="tel"
+            type="tel" @blur="normalizePhoneOnBlur"
             inputmode="tel"
             maxlength="20"
             placeholder="08xxxxxxxxxx"
@@ -183,7 +191,7 @@ async function changePassword() {
         <button class="btn-primary" type="submit" :disabled="saving">{{ saving ? "Menyimpan…" : "Simpan profil" }}</button>
       </form>
 
-      <AppAlert v-if="auth.user?.role === 'parent'" class="mt-6" tone="info">Masuk menggunakan kode OTP WhatsApp. Hubungi admin untuk mengubah nomor login.</AppAlert>
+      <AppAlert v-if="isParent" class="mt-6" tone="info">Masuk menggunakan kode OTP WhatsApp. Hubungi admin untuk mengubah nomor login.</AppAlert>
       <form v-else class="card mt-6 space-y-5 p-6 sm:p-8" aria-labelledby="password-title" @submit.prevent="changePassword">
         <h2 id="password-title" class="section-title">Ganti password</h2>
         <div class="field">

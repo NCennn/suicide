@@ -44,6 +44,18 @@ export const useAuthStore = defineStore("auth", {
         this.loading = false;
       }
     },
+    async loginParent(phone: string, code: string) {
+      this.loading = true;
+      this.error = null;
+      try {
+        this.setSession(await api.verifyParentOtp(phone, code));
+      } catch {
+        this.error = "Kode tidak dapat diverifikasi. Periksa kode atau minta kode baru.";
+        throw new Error(this.error);
+      } finally {
+        this.loading = false;
+      }
+    },
     async loginWithGoogle(credential: string) {
       this.loading = true;
       this.error = null;

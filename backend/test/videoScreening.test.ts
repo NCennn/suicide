@@ -35,7 +35,7 @@ const spawn = vi.fn((..._args: unknown[]) => {
   });
   return child;
 });
-const env = vi.hoisted(() => ({ screeningDir: null as string | null, screeningModelDir: "/model", mediaStoragePath: "/media" }));
+const env = vi.hoisted(() => ({ screeningDir: null as string | null, screeningModelDir: "/model", mediaStoragePath: "/media", screeningSimulation: false }));
 
 vi.mock("../src/config/env.js", () => ({ env }));
 vi.mock("node:child_process", () => ({ spawn }));
@@ -319,5 +319,41 @@ describe("video report access", () => {
   it("returns 404 for media of another patient's session", async () => {
     findOne.mockResolvedValue(null);
     await expect(getMyVideoMediaPath("patient-b", "4")).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+
+describe("simulation isolation", () => {
+  it("does not rewrite an old model report when simulation is enabled", async () => {
+    env.screeningDir = "/screening";
+    env.screeningSimulation = true;
+    const session = recorded(69, { screeningReport: workerReport });
+    findOne.mockResolvedValue(session);
+    const count = sent.length;
+    try {
+      await expect(runScreening("5", "69")).resolves.toEqual(workerReport);
+      expect(session.update).not.toHaveBeenCalled();
+      expect(sent).toHaveLength(count);
+    } finally { env.screeningSimulation = false; }
+  });
+
+  it("stores an explicitly simulated class without opening a consultation or altering model probabilities", async () => {
+    env.screeningDir = "/screening";
+    env.screeningSimulation = true;
+    createFlow.mockClear();
+    const session = recorded(70, { phq9: { version: "phq9-id-v1", answers: [3, 3, 3, 3, 2, 0, 0, 0, 0], totalScore: 14, submittedAt: "2026-12-04T00:00:00Z" } });
+    findOne.mockResolvedValue(session);
+    try {
+      const result = await runScreening("5", "70") as { simulation: { prediction: string }; originalModelReport: object };
+      expect(result.simulation.prediction).toBe("tidak_krisis");
+      expect(result.originalModelReport).toEqual(workerReport);
+      expect(createFlow).not.toHaveBeenCalled();
+      expect(session.update).toHaveBeenCalledWith({ screeningReport: result }, { transaction: "tx" });
+      findOne.mockResolvedValue({ ...session, screeningReport: result });
+      const count = sent.length;
+      await expect(runScreening("5", "70")).resolves.toEqual(result);
+      await expect(prepareScreening("5", "70")).resolves.toEqual({ screening: result });
+      expect(sent).toHaveLength(count);
+    } finally { env.screeningSimulation = false; }
   });
 });

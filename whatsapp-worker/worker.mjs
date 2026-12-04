@@ -4,6 +4,8 @@ import qrcode from "qrcode-terminal";
 import whatsapp from "whatsapp-web.js";
 import { renderReport } from "./renderReport.mjs";
 import { initializeClient } from "./initializeClient.mjs";
+import { sendParentOtps } from "./parentOtp.mjs";
+import { pollingInterval, serialSender, startPollingLoop } from "./polling.mjs";
 
 const { Client, LocalAuth, MessageMedia } = whatsapp;
 
@@ -18,7 +20,9 @@ const apiUrl = requireEnv("KALBU_API_URL").replace(/\/$/, "");
 const appUrl = requireEnv("KALBU_APP_URL").replace(/\/$/, "");
 const reportFileName = "laporan-hasil-tes-lenntera.pdf";
 const token = requireEnv("WHATSAPP_WORKER_TOKEN");
-const pollIntervalMs = Number(process.env.POLL_INTERVAL_MS ?? 30000);
+const pollIntervalMs = pollingInterval(process.env.POLL_INTERVAL_MS, 30000);
+const otpPollIntervalMs = pollingInterval(process.env.OTP_POLL_INTERVAL_MS, 2000);
+const sendInOrder = serialSender();
 // MOCK (development): pesan tidak dikirim, hanya ditandai terkirim.
 const dryRun = process.env.WHATSAPP_DRY_RUN === "true";
 
@@ -53,22 +57,14 @@ async function send(client, message) {
   // PDF diambil juga saat MOCK agar endpoint laporan ikut teruji.
   const report = await attachment(client, message);
   if (dryRun) return;
-  const chatId = await client.getNumberId(message.to);
-  if (!chatId) throw new Error("number is not registered on WhatsApp");
-  // Satu pesan (PDF + teks sebagai keterangan) agar percobaan ulang tidak menggandakan teks.
-  if (report) await client.sendMessage(chatId._serialized, report, { caption: message.body, sendMediaAsDocument: true });
-  else await client.sendMessage(chatId._serialized, message.body);
-}
-
-async function pollParentOtps(client) {
-  if (dryRun) return; // OTP tidak boleh dianggap terkirim dalam mode MOCK.
-  const { messages } = await api("/whatsapp-outbox/parent-otp/pending");
-  for (const message of messages) {
-    let sent = false;
-    try { await send(client, message); sent = true; }
-    catch { console.error("Parent login OTP delivery failed"); }
-    await api(`/whatsapp-outbox/parent-otp/${message.id}/result`, { method: "POST", body: JSON.stringify({ sent }) });
-  }
+  await sendInOrder(async () => {
+    if (message.expiresAt && Date.parse(message.expiresAt) <= Date.now()) return;
+    const chatId = await client.getNumberId(message.to);
+    if (!chatId) throw new Error("number is not registered on WhatsApp");
+    // Satu pesan (PDF + teks sebagai keterangan) agar percobaan ulang tidak menggandakan teks.
+    if (report) await client.sendMessage(chatId._serialized, report, { caption: message.body, sendMediaAsDocument: true });
+    else await client.sendMessage(chatId._serialized, message.body);
+  });
 }
 
 async function poll(client) {
@@ -89,17 +85,14 @@ async function poll(client) {
   }
 }
 
+let pollingStarted = false;
 function startPolling(client) {
-  const loop = async () => {
-    try {
-      await pollParentOtps(client);
-      await poll(client);
-    } catch (error) {
-      console.error(`poll failed: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    setTimeout(loop, pollIntervalMs);
-  };
-  loop();
+  if (pollingStarted) return;
+  pollingStarted = true;
+  if (!dryRun) startPollingLoop(() => sendParentOtps(api, send, client, false), otpPollIntervalMs,
+    () => console.error("OTP polling failed; check backend and WhatsApp connection"));
+  startPollingLoop(() => poll(client), pollIntervalMs,
+    () => console.error("Notification polling failed; check backend and WhatsApp connection"));
 }
 
 if (dryRun) {

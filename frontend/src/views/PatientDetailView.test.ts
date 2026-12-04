@@ -4,14 +4,18 @@ import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { api } from "../api";
+import { noteDialog } from "../dialog";
 import { useAuthStore } from "../stores/auth";
+import type { PatientRecord } from "../types";
 import PatientDetailView from "./PatientDetailView.vue";
 
 vi.mock("../api", () => ({
-  api: { patientRecord: vi.fn(), startConversation: vi.fn() },
+  api: { patientRecord: vi.fn(), startConversation: vi.fn(), completeConsultation: vi.fn() },
   readStoredToken: () => "token",
   storeToken: vi.fn()
 }));
+
+vi.mock("../dialog", () => ({ alertDialog: vi.fn(), choiceNoteDialog: vi.fn(), noteDialog: vi.fn() }));
 
 // Laporan tersemat memuat datanya sendiri; di sini cukup merender slot halaman pasien (status dan catatan profesional).
 vi.mock("./VideoResultView.vue", async () => {
@@ -39,8 +43,8 @@ const note = (id: string, videoSessionId: string, text: string, author: { id: st
 const lecturer = { id: "20", fullName: "Pak Budi", role: "lecturer" };
 const me = { id: "30", fullName: "Sari, M.Psi.", role: "psychologist" };
 
-async function render(status: string, user = me) {
-  vi.mocked(api.patientRecord).mockResolvedValue({
+async function render(status: string, user = me, newerSimulation = false) {
+  const record = {
     patient: { id: "5", fullName: "Rina", email: "rina@kampus.ac.id" },
     videos: [
       {
@@ -57,7 +61,15 @@ async function render(status: string, user = me) {
       note("3", "11", "Catatan tes sebelumnya.", lecturer)
     ],
     statusChanges: []
-  } as never);
+  } as unknown as PatientRecord;
+  if (newerSimulation) {
+    record.videos.unshift({
+      id: "13", recordedAt: "2026-12-04T03:00:00.000Z",
+      results: [{ model: "Simulasi", prediction: "krisis" }], consultation: null, disclaimer: null,
+      simulation: { ruleVersion: "phq9-model-simulation-v1", phq9Score: 1, modelPrediction: "tidak_krisis", prediction: "krisis" }
+    });
+  }
+  vi.mocked(api.patientRecord).mockResolvedValue(record);
   vi.mocked(api.startConversation).mockResolvedValue({ conversationId: "77", created: false });
 
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/:path(.*)*", component: { render: () => null } }] });
@@ -126,4 +138,19 @@ describe("admin di halaman pasien", () => {
     expect(chatButtons(wrapper)).toHaveLength(0);
     expect(wrapper.text()).not.toContain("Selesai tanpa rujukan");
   });
+});
+
+
+it("keeps the latest simulation visible while completing the latest real consultation", async () => {
+  vi.clearAllMocks();
+  vi.mocked(noteDialog).mockResolvedValue("Catatan uji");
+  const { wrapper } = await render("with_psychologist", me, true);
+  expect(wrapper.text()).toContain("Simulasi — bukan hasil klinis");
+  expect(wrapper.find('[id="13"]').exists()).toBe(true);
+  expect(wrapper.text()).toContain("Rujuk ke psikolog");
+  expect(wrapper.text()).toContain("Ubah status risiko");
+  await wrapper.findAll("button").find((button) => button.text().includes("Selesai tanpa rujukan"))!.trigger("click");
+  await flushPromises();
+  expect(api.completeConsultation).toHaveBeenCalledWith("token", "50", "Catatan uji");
+  wrapper.unmount();
 });

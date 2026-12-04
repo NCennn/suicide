@@ -1,11 +1,17 @@
 // @vitest-environment jsdom
 import Swal from "sweetalert2";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { choiceNoteDialog, confirmDialog, noteDialog } from "./dialog";
 
 // Stub test: jsdom tidak punya matchMedia (ikon) dan scrollTo (saat menutup) yang dipakai SweetAlert.
 vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {} }));
 vi.stubGlobal("scrollTo", () => {});
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(async () => {
+  await vi.runOnlyPendingTimersAsync();
+  vi.useRealTimers();
+});
 
 describe("confirmDialog", () => {
   it("bernilai true hanya bila dikonfirmasi", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HttpError } from "../src/errors/httpError.js";
-import { validatePasswordChange, validateProfileInput } from "../src/validators/profileValidators.js";
+import { parseWhatsappNumber, validatePasswordChange, validateProfileInput } from "../src/validators/profileValidators.js";
 import { parseId } from "../src/validators/ids.js";
 
 describe("profile validators", () => {
@@ -22,8 +22,16 @@ describe("profile validators", () => {
       fullName: "Sari",
       university: null,
       sex: "female",
-      phone: "+62 812-3456-7890"
+      phone: "6281234567890"
     });
+  });
+
+  it.each(["0812-3456-7890", "+62 812-3456-7890", "6281234567890"])("normalizes every phone field from %s", (phone) => {
+    expect(validateProfileInput({ phone, whatsapp: phone, parentWhatsapp: phone })).toEqual({ phone: "6281234567890", whatsapp: "6281234567890", parentWhatsapp: "6281234567890" });
+  });
+
+  it.each(["+14155552671", "81234567890", "+081234567890", "62081234567890", "0812abc34567890"])("rejects invalid or non-Indonesian number %s", (phone) => {
+    expect(() => parseWhatsappNumber(phone, "phone")).toThrow(HttpError);
   });
 
   it("rejects an empty name, unknown sex, and malformed phone", () => {

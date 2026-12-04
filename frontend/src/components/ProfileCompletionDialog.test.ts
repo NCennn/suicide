@@ -31,7 +31,7 @@ describe("modal lengkapi profil sebelum tes", () => {
 
   it("memakai isian yang ada, menyimpan semua isian profil, lalu menutup dan mengirim profil baru", async () => {
     vi.mocked(api.updateProfile).mockResolvedValue({ user: { fullName: "" } as never, profile: saved });
-    const wrapper = render({ ...saved, faculty: null, studyProgram: null });
+    const wrapper = render({ ...saved, age: null, activity: null, phone: null });
     expect(wrapper.get("dialog").attributes("open")).toBeDefined();
     expect((wrapper.get("#profile-dialog-parentWhatsapp").element as HTMLInputElement).value).toBe("6281234567890");
     // Isian terisi diberi tanda (garis hijau + centang); yang kosong tidak.
@@ -39,6 +39,12 @@ describe("modal lengkapi profil sebelum tes", () => {
     for (const field of ["university", "faculty", "studyProgram"]) {
       expect(wrapper.find(`#profile-dialog-${field}`).exists()).toBe(false);
     }
+    expect(wrapper.get("#profile-dialog-age").classes()).not.toContain("bg-successLight/40");
+
+    await wrapper.get("#profile-dialog-age").setValue("22");
+    await wrapper.get("#profile-dialog-activity").setValue("Bekerja");
+    await wrapper.get("#profile-dialog-phone").setValue("08123456789");
+    await wrapper.get("#profile-dialog-phone").trigger("blur");
     await wrapper.get("form").trigger("submit");
     await flushPromises();
     // Semua isian Profil ikut tersimpan; jenis kelamin kosong dikirim null seperti halaman Profil.
@@ -46,11 +52,14 @@ describe("modal lengkapi profil sebelum tes", () => {
       fullName: "",
       studentId: "",
       sex: null,
-      age: 21,
-      activity: "Kuliah",
-      phone: "",
+      age: 22,
+      activity: "Bekerja",
+      phone: "628123456789",
       parentWhatsapp: "6281234567890"
     });
+    for (const field of ["university", "faculty", "studyProgram"]) {
+      expect(vi.mocked(api.updateProfile).mock.calls[0]![1]).not.toHaveProperty(field);
+    }
     expect(wrapper.get("dialog").attributes("open")).toBeUndefined();
     expect(wrapper.emitted("saved")).toEqual([[saved]]);
   });
@@ -59,6 +68,7 @@ describe("modal lengkapi profil sebelum tes", () => {
     vi.mocked(api.updateProfile).mockRejectedValue(new Error("parentWhatsapp format is invalid"));
     const wrapper = render(null);
     await wrapper.get("#profile-dialog-parentWhatsapp").setValue("123");
+    await wrapper.get("#profile-dialog-parentWhatsapp").trigger("blur");
     await wrapper.get("form").trigger("submit");
     await flushPromises();
     expect(wrapper.get("[role=alert]").text()).toContain("parentWhatsapp format is invalid");

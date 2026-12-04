@@ -4,8 +4,7 @@ import { env } from "../config/env.js";
 import { HttpError } from "../errors/httpError.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
 import { deliveryResultController, pendingMessagesController, reportDataController, reportPdfController } from "../controllers/whatsappOutboxController.js";
-
-import { pendingOtps, otpDelivery } from "../controllers/parentLoginController.js";
+import { parentOtpDeliveryController, pendingParentOtpsController } from "../controllers/parentOtpController.js";
 
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
@@ -22,8 +21,8 @@ function requireWorkerToken(req: Request, _res: Response, next: NextFunction) {
 
 export const whatsappOutboxRoutes = Router();
 whatsappOutboxRoutes.use(requireWorkerToken);
-whatsappOutboxRoutes.get("/parent-otp/pending", asyncHandler(pendingOtps));
-whatsappOutboxRoutes.post("/parent-otp/:challengeId/result", asyncHandler(otpDelivery));
+whatsappOutboxRoutes.get("/parent-otp/pending", asyncHandler(pendingParentOtpsController));
+whatsappOutboxRoutes.post("/parent-otp/:messageId/result", asyncHandler(parentOtpDeliveryController));
 whatsappOutboxRoutes.get("/pending", asyncHandler(pendingMessagesController));
 whatsappOutboxRoutes.get("/:messageId/report", asyncHandler(reportDataController));
 whatsappOutboxRoutes.get("/:messageId/report.pdf", asyncHandler(reportPdfController));

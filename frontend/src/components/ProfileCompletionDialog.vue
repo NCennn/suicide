@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { normalizePhoneOnBlur } from "../phone";
 import { reactive, ref, watch } from "vue";
 import { RiCheckLine, RiCloseLine } from "@remixicon/vue";
 import AppAlert from "./AppAlert.vue";
@@ -140,6 +141,7 @@ defineExpose({ open: () => dialog.value?.showModal() });
             </select>
             <input
               v-else
+              @blur="normalizePhoneOnBlur"
               :id="`profile-dialog-${field.key}`"
               v-model="form[field.key]"
               class="input pr-11"

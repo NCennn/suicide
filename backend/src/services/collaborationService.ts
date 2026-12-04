@@ -1,4 +1,5 @@
-import { randomUUID } from "node:crypto";
+import argon2 from "argon2";
+import { randomBytes, randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import type { Readable } from "node:stream";
 import { Op, fn, col, type Transaction } from "sequelize";
@@ -11,9 +12,26 @@ const professionalRoles = ["lecturer", "psychologist", "external_psychologist", 
 
 type CurrentUser = { id: string; role: string };
 
-async function requireMember(userId: string, conversationId: string) {  
+// shortcut: only direct patient-parent chats are verifiable; add relationship ownership before supporting parent groups.
+async function parentCanAccess(user: User, conversationId: string) {
+  if (user.status !== "active" || !user.whatsapp) return false;
+  const members = await ConversationMember.findAll({
+    where: { conversationId },
+    include: [{ model: User, attributes: ["id", "role"] }]
+  });
+  const patient = members.find((member) => (member as ConversationMember & { User?: User }).User?.role === "patient");
+  if (members.length !== 2 || !patient || !members.some((member) => String(member.userId) === String(user.id))) return false;
+  const profile = await PatientProfile.findOne({ where: { userId: patient.userId }, attributes: ["parentWhatsapp"] });
+  return profile?.parentWhatsapp === user.whatsapp;
+}
+
+async function requireMember(userId: string, conversationId: string) {
   const member = await ConversationMember.findOne({ where: { userId, conversationId } });
   if (!member) throw new HttpError(404, "CONVERSATION_NOT_FOUND", "Conversation not found");
+  const user = await User.findByPk(userId);
+  if (!user || (user.role === "parent" && !(await parentCanAccess(user, conversationId)))) {
+    throw new HttpError(404, "CONVERSATION_NOT_FOUND", "Conversation not found");
+  }
   return member;
 }
 
@@ -281,15 +299,18 @@ export async function listContacts(user: CurrentUser, search?: string) {
 
 export async function startConversation(user: CurrentUser, participantId: string) {
   if (String(participantId) === String(user.id)) throw new HttpError(400, "INVALID_PARTICIPANT", "Cannot start a conversation with yourself");
-  const participant = await User.findByPk(participantId, { attributes: ["id", "role", "status"] });
+  const participant = await User.findByPk(participantId, { attributes: ["id", "role", "status", "whatsapp"] });
   if (!participant || participant.status !== "active") throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
 
   if (user.role === "patient") {
-    const allowedDirectRoles = ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"];
-    if (!professionalRoles.includes(participant.role)) {
-      throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
+    if (participant.role === "parent") {
+      const profile = await PatientProfile.findOne({ where: { userId: user.id }, attributes: ["parentWhatsapp"] });
+      if (!profile?.parentWhatsapp || participant.whatsapp !== profile.parentWhatsapp) {
+        throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
+      }
     }
-    if (!allowedDirectRoles.includes(participant.role) && !(await hasActiveAssignment(user.id, participantId))) {
+    const allowedDirectRoles = ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse", "parent"];
+    if (!allowedDirectRoles.includes(participant.role) && (!professionalRoles.includes(participant.role) || !(await hasActiveAssignment(user.id, participantId)))) {
       throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
     }
   } else if (professionalRoles.includes(user.role)) {
@@ -309,7 +330,13 @@ export async function startConversation(user: CurrentUser, participantId: string
 }
 
 export async function listMyConversations(userId: string, search?: string) {
-  const memberships = await ConversationMember.findAll({ where: { userId }, attributes: ["conversationId", "joinedAt", "lastReadAt"] });
+  let memberships = await ConversationMember.findAll({ where: { userId }, attributes: ["conversationId", "joinedAt", "lastReadAt"] });
+  const user = await User.findByPk(userId);
+  if (!user) return [];
+  if (user.role === "parent") {
+    const allowed = await Promise.all(memberships.map((member) => parentCanAccess(user, String(member.conversationId))));
+    memberships = memberships.filter((_, index) => allowed[index]);
+  }
   const ids = memberships.map((member) => member.conversationId);
   if (ids.length === 0) return [];
   // Batas sudah dibaca: terakhir dibuka, atau sejak bergabung bila belum pernah (sama dengan pengingat WhatsApp).
@@ -454,12 +481,63 @@ export async function listCompanions(patientId: string) {
       order: [["role", "ASC"], ["fullName", "ASC"]]
     })
   ]);
+  const parents = profile?.parentWhatsapp
+    ? await User.findAll({
+        where: { role: "parent", status: "active", whatsapp: profile.parentWhatsapp },
+        attributes: ["id", "fullName", "role"],
+        order: [["fullName", "ASC"]]
+      })
+    : [];
   return {
     parentWhatsapp: profile?.parentWhatsapp ?? null,
+    parents: parents.map((u) => ({
+      id: String(u.id),
+      fullName: u.fullName,
+      role: u.role
+    })),
     professionals: professionals.map((u) => ({
       id: String(u.id),
       fullName: u.fullName,
       role: u.role
     }))
   };
+}
+
+export async function startParentProfileConversation(patientId: string) {
+  const profile = await PatientProfile.findOne({ where: { userId: patientId }, attributes: ["parentWhatsapp"] });
+  if (!profile?.parentWhatsapp) {
+    throw new HttpError(409, "PARENT_WHATSAPP_REQUIRED", "Parent WhatsApp number is required");
+  }
+  const whatsapp = profile.parentWhatsapp;
+  const parents = await User.findAll({ where: { role: "parent", whatsapp }, limit: 2 });
+  if (parents.length > 1) throw new HttpError(409, "PARENT_PHONE_AMBIGUOUS", "More than one parent uses this phone number");
+  let parentUser = parents[0];
+  if (!parentUser) {
+    const digits = whatsapp.replace(/\D/g, "");
+    const fallbackEmail = `parent.${digits}@lenntera.local`;
+    const [foundOrCreated] = await User.findOrCreate({
+      where: { email: fallbackEmail },
+      defaults: {
+        email: fallbackEmail,
+        passwordHash: await argon2.hash(randomBytes(32).toString("base64url"), { type: argon2.argon2id }),
+        fullName: "Orang Tua / Wali",
+        role: "parent",
+        whatsapp,
+        status: "active",
+        mustChangePassword: false
+      }
+    });
+    parentUser = foundOrCreated;
+  }
+  if (parentUser.role !== "parent" || parentUser.status !== "active" || parentUser.whatsapp !== whatsapp) {
+    throw new HttpError(409, "PARENT_ACCOUNT_INVALID", "Parent account does not match the current contact");
+  }
+
+  const result = await sequelize.transaction((transaction) =>
+    findOrCreateDirectConversation(patientId, patientId, String(parentUser!.id), transaction)
+  );
+  if (result.created) {
+    await writeAudit({ actorUserId: patientId, action: "conversation.created", targetType: "conversation", targetId: result.conversationId });
+  }
+  return result;
 }

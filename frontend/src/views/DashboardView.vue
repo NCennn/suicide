@@ -51,7 +51,7 @@ const actions = computed(() =>
     { to: "/pengguna", icon: RiUserStarLine, title: "Pengguna", body: "Buat akun pendamping dan psikolog, lihat semua pengguna.", visible: role.value === "admin" },
     { to: role.value === "patient" ? "/pilih-pendamping" : "/chat", icon: RiChat3Line, title: "Chat", body: role.value === "patient" ? "Pilih pendamping dan mulai konsultasi lewat chat." : "Balas pesan dari pasien.", visible: role.value !== "admin" && role.value !== "parent" },
     { to: "/kelola-artikel", icon: RiEdit2Line, title: "Kelola artikel edukasi", body: "Tulis, perbarui, dan terbitkan artikel.", visible: role.value !== "patient" && role.value !== "parent" },
-    { to: "/profil", icon: RiUserSettingsLine, title: "Profil", body: role.value === "parent" ? "Lihat data akun dan perbarui nama." : "Perbarui data diri dan ganti password.", visible: true }
+    { to: "/profil", icon: RiUserSettingsLine, title: "Profil", body: role.value === "parent" ? "Perbarui data diri dan lihat nomor WhatsApp terdaftar." : "Perbarui data diri dan ganti password.", visible: true }
   ].filter((action) => action.visible)
 );
 
@@ -104,7 +104,13 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="page" aria-labelledby="dashboard-title">
+  <div class="relative isolate min-h-[calc(100dvh-4rem)] overflow-hidden">
+    <picture class="pointer-events-none absolute inset-0 -z-20" aria-hidden="true">
+      <source media="(min-width: 1024px)" srcset="/dashboard-illustration-1.webp" />
+      <source media="(min-width: 768px)" srcset="/dashboard-illustration-2.webp" />
+      <img src="/dashboard-illustration-3.webp" alt="" class="h-full w-full object-cover object-center" />
+    </picture>
+    <section class="page" aria-labelledby="dashboard-title">
     <h1 id="dashboard-title" class="page-title">{{ title }}</h1>
     <p v-if="auth.user" class="page-lead">Halo, {{ auth.user.fullName }}.</p>
 
@@ -179,4 +185,5 @@ onMounted(async () => {
     </ul>
     <TutorialVideoDialog v-if="showTutorial" @close="closeTutorial" />
   </section>
+  </div>
 </template>

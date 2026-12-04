@@ -88,3 +88,87 @@ it("mengakhiri sesi sekali saat API rekaman menolak token", async () => {
     vi.unstubAllGlobals();
   }
 });
+
+// Mock HTTP mengikuti envelope data API frontend.
+describe("parent WhatsApp OTP API", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("posts only phone for requests and phone/code for verification, returning existing AuthResponse", async () => {
+    const queued = { message: "Queued", retryAfterSeconds: 60, expiresInSeconds: 300 };
+    const session = { token: "parent-token", user: { id: "1", role: "parent", mustChangePassword: false } };
+    const fetch = vi.fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ data: queued }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ data: session }) });
+    vi.stubGlobal("fetch", fetch);
+    await expect(api.requestParentOtp("6281234567890")).resolves.toEqual(queued);
+    await expect(api.verifyParentOtp("6281234567890", "012345")).resolves.toEqual(session);
+    expect(fetch).toHaveBeenNthCalledWith(1, expect.stringMatching(/\/auth\/parent\/request-otp$/), {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: "6281234567890" })
+    });
+    expect(fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(/\/auth\/parent\/verify-otp$/), {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: "6281234567890", code: "012345" })
+    });
+  });
+
+  it("rejects an invalid OTP without expiring an existing session", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: false, status: 401, json: async () => ({ error: { code: "INVALID_OTP", message: "Invalid code" } })
+    }));
+    await expect(api.verifyParentOtp("6281234567890", "012345")).rejects.toThrow("Invalid code");
+  });
+});
+
+// Pemanggilan API langsung juga menormalisasi nomor saat formulir dikirim tanpa blur.
+describe("phone payload normalization without blur", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ["0812-3456-7890", "6281234567890"],
+    ["+62 812-3456-7890", "6281234567890"],
+    ["6281234567890", "6281234567890"],
+    ["0812junk34567890", "0812junk34567890"],
+    ["+1 812-345-6789", "+1 812-345-6789"],
+    ["+081234567890", "+081234567890"],
+    ["08", "08"],
+    ["", ""],
+    ["  ", "  "]
+  ])("normalizes only valid Indonesian numbers: %s", async (input, expected) => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: {} }) });
+    vi.stubGlobal("fetch", fetch);
+    const registration = Object.freeze({ email: "demo@example.test", fullName: "Demo", password: "test-password", parentWhatsapp: input });
+    const profile = Object.freeze({ fullName: "Demo", phone: input, parentWhatsapp: input, whatsapp: input });
+    const staff = Object.freeze({ fullName: "Demo", email: "staff@example.test", password: "test-password", role: "lecturer" as const, whatsapp: input });
+    const leader = Object.freeze({ name: "Demo", level: "rector" as const, faculty: null, studyProgram: null, whatsapp: input });
+    const cases = [
+      { send: () => api.requestParentOtp(input), body: { phone: expected } },
+      { send: () => api.verifyParentOtp(input, "012345"), body: { phone: expected, code: "012345" } },
+      { send: () => api.register(registration), body: { ...registration, parentWhatsapp: expected } },
+      { send: () => api.updateProfile("token", profile), body: { ...profile, phone: expected, parentWhatsapp: expected, whatsapp: expected } },
+      { send: () => api.assignLecturer("token", input), body: { phone: expected } },
+      { send: () => api.createStaffUser("token", staff), body: { ...staff, whatsapp: expected } },
+      { send: () => api.updateStaffWhatsapp("token", "1", input), body: { whatsapp: expected } },
+      { send: () => api.createCampusLeader("token", leader), body: { ...leader, whatsapp: expected } }
+    ];
+    for (const testCase of cases) {
+      await testCase.send();
+      expect(JSON.parse(fetch.mock.lastCall![1].body)).toEqual(testCase.body);
+    }
+    expect(registration.parentWhatsapp).toBe(input);
+    expect(profile.phone).toBe(input);
+    expect(staff.whatsapp).toBe(input);
+    expect(leader.whatsapp).toBe(input);
+  });
+
+  it("keeps clearing with null and omits absent optional fields", async () => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: {} }) });
+    vi.stubGlobal("fetch", fetch);
+    await api.updateProfile("token", { phone: null, parentWhatsapp: null, whatsapp: null });
+    expect(JSON.parse(fetch.mock.lastCall![1].body)).toEqual({ phone: null, parentWhatsapp: null, whatsapp: null });
+    await api.updateProfile("token", { fullName: "Name only" });
+    expect(JSON.parse(fetch.mock.lastCall![1].body)).toEqual({ fullName: "Name only" });
+    await api.updateStaffWhatsapp("token", "1", null);
+    expect(JSON.parse(fetch.mock.lastCall![1].body)).toEqual({ whatsapp: null });
+    await api.createStaffUser("token", { fullName: "Demo", email: "staff@example.test", password: "test-password", role: "lecturer" });
+    expect(JSON.parse(fetch.mock.lastCall![1].body)).not.toHaveProperty("whatsapp");
+  });
+});

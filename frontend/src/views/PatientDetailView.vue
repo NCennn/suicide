@@ -36,8 +36,8 @@ const reportKey = ref(0);
 
 // Halaman pasien = laporan tes terakhir (baris teratas Riwayat tes; server mengurutkan terbaru dulu).
 const latest = computed(() => record.value?.videos[0] ?? null);
-// Alur konsultasi (berisi status risiko) dari tes terbaru.
-const latestStatus = computed(() => latest.value && { consultation: latest.value.consultation, date: latest.value.recordedAt });
+// Simulasi tidak menggantikan alur konsultasi nyata terakhir.
+const latestStatus = computed(() => record.value?.videos.find((video) => !video.simulation && video.consultation) ?? null);
 
 // Catatan pendampingan profesional lain untuk tes yang ditampilkan; catatan sendiri tetap di Riwayat tes.
 const otherNotes = computed(() =>
@@ -201,7 +201,9 @@ onMounted(load);
     </AppAlert>
   </div>
 
-  <VideoResultView v-else :id="latest.id" :key="reportKey" :patient-id="patientId" embedded>
+  <AppAlert v-if="latest?.simulation" class="mx-auto mt-4 max-w-page" tone="warning" title="Simulasi — bukan hasil klinis" />
+
+  <VideoResultView v-if="latest" :id="latest.id" :key="reportKey" :patient-id="patientId" embedded>
     <!-- Catatan profesional lain di kanan laporan pada desktop (w-72 + gap-8 laporan: lembar dan catatan selebar isi header);
          di ponsel/tablet dibuka dari tombol catatan di header. Tidak ikut dicetak. -->
     <section
