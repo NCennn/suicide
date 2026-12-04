@@ -259,6 +259,7 @@ export const api = {
   companions(token: string) {
     return request<{
       parentWhatsapp: string | null;
+      parents: Array<{ id: string; fullName: string; role: string }>;
       professionals: Array<{ id: string; fullName: string; role: string }>;
     }>("/collaboration/companions", {}, token);
   },

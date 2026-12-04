@@ -46,18 +46,13 @@ onMounted(async () => {
 
 <template>
   <section class="relative isolate overflow-hidden border-b border-primary-200 bg-primary-light" aria-labelledby="hero-title">
-    <picture class="pointer-events-none absolute inset-0 -z-20" aria-hidden="true">
-      <source media="(min-width: 1024px)" srcset="/LennTera_Akrilik_2560x1440_300dpi.png" />
-      <source media="(min-width: 768px)" srcset="/LennTera_Akrilik_768x908_300dpi.png" />
-      <img
-        src="/LennTera_Akrilik_425x908_300dpi.png"
-        alt=""
-        width="425"
-        height="908"
-        fetchpriority="high"
-        class="h-full w-full object-cover"
-      />
-    </picture>
+    <img
+      src="/BackgroundBeranda.webp"
+      alt=""
+      fetchpriority="high"
+      class="pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover"
+      aria-hidden="true"
+    />
     <div class="pointer-events-none absolute inset-0 -z-10 bg-primary-light/90 lg:bg-gradient-to-r lg:from-primary-light/95 lg:via-primary-light/85 lg:to-primary-light/30 lg:bg-transparent" aria-hidden="true" />
     <div class="mx-auto grid w-full max-w-page items-center gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-2 lg:gap-16 lg:px-8 lg:py-24">
       <div class="max-w-xl">
@@ -98,18 +93,27 @@ onMounted(async () => {
     </div>
   </section>
 
-  <section id="tentang" class="mx-auto grid max-w-page gap-10 px-4 py-16 sm:px-6 md:py-24 lg:grid-cols-[5fr_7fr] lg:items-center lg:px-8" aria-labelledby="about-title">
-    <div>
-      <h2 id="about-title" class="text-headline-md md:text-headline-lg">Apa itu Lenntera?</h2>
-      <p class="mt-4 max-w-reading text-body-lg text-neutral-600">
-        Lenntera menyediakan skrining awal, edukasi, dan tindak lanjut dengan batasan yang jelas. Hasilnya membantu memahami kondisi, bukan menetapkan diagnosis.
-      </p>
-    </div>
-    <div class="flex aspect-video flex-col items-center justify-center gap-3 rounded-surface border border-neutral-100 bg-neutral-light text-center" role="img" aria-label="Video pengenalan belum tersedia">
-      <span class="grid h-14 w-14 place-items-center rounded-full bg-white text-primary-dark">
-        <RiPlayLargeFill class="h-6 w-6" aria-hidden="true" />
-      </span>
-      <p class="px-6 text-body-md text-neutral-600">Video pengenalan akan tersedia di sini.</p>
+  <section id="tentang" class="relative isolate overflow-hidden" aria-labelledby="about-title">
+    <img
+      src="/Tentang.webp"
+      alt=""
+      class="pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-center"
+      aria-hidden="true"
+    />
+    <div class="pointer-events-none absolute inset-0 -z-10 bg-white/85" aria-hidden="true" />
+    <div class="mx-auto grid max-w-page gap-10 px-4 py-16 sm:px-6 md:py-24 lg:grid-cols-[5fr_7fr] lg:items-center lg:px-8">
+      <div>
+        <h2 id="about-title" class="text-headline-md md:text-headline-lg">Apa itu Lenntera?</h2>
+        <p class="mt-4 max-w-reading text-body-lg text-neutral-600">
+          Lenntera menyediakan skrining awal, edukasi, dan tindak lanjut dengan batasan yang jelas. Hasilnya membantu memahami kondisi, bukan menetapkan diagnosis.
+        </p>
+      </div>
+      <div class="flex aspect-video flex-col items-center justify-center gap-3 rounded-surface border border-neutral-100 bg-neutral-light text-center" role="img" aria-label="Video pengenalan belum tersedia">
+        <span class="grid h-14 w-14 place-items-center rounded-full bg-white text-primary-dark">
+          <RiPlayLargeFill class="h-6 w-6" aria-hidden="true" />
+        </span>
+        <p class="px-6 text-body-md text-neutral-600">Video pengenalan akan tersedia di sini.</p>
+      </div>
     </div>
   </section>
 
@@ -129,24 +133,33 @@ onMounted(async () => {
     </div>
   </section>
 
-  <section class="mx-auto max-w-page px-4 py-16 sm:px-6 md:py-20 lg:px-8" aria-labelledby="education-title">
-    <div class="flex flex-wrap items-end justify-between gap-4">
-      <h2 id="education-title" class="text-headline-md md:text-headline-lg">Edukasi mental</h2>
-      <RouterLink to="/edukasi" class="text-link">Lihat semua artikel</RouterLink>
+  <section class="relative isolate overflow-hidden" aria-labelledby="education-title">
+    <img
+      src="/EdukasiMental.webp"
+      alt=""
+      class="pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-center"
+      aria-hidden="true"
+    />
+    <div class="pointer-events-none absolute inset-0 -z-10 bg-white/85" aria-hidden="true" />
+    <div class="mx-auto max-w-page px-4 py-16 sm:px-6 md:py-20 lg:px-8">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <h2 id="education-title" class="text-headline-md md:text-headline-lg">Edukasi mental</h2>
+        <RouterLink to="/edukasi" class="text-link">Lihat semua artikel</RouterLink>
+      </div>
+      <AppLoading v-if="articlesLoading" class="mt-8 text-body-lg">Memuat artikel…</AppLoading>
+      <ul v-else-if="articles.length" class="mt-8 grid gap-6 md:grid-cols-3">
+        <li v-for="article in articles" :key="article.id">
+          <RouterLink :to="`/edukasi/${article.slug}`" class="card group flex h-full flex-col p-6 transition-colors hover:border-primary-200">
+            <p class="text-body-md text-neutral-500">{{ formatDate(article.publishedAt) }}</p>
+            <h3 class="mt-2 text-title-lg text-neutral-950 group-hover:text-primary-800">{{ article.title }}</h3>
+            <p class="mt-2 line-clamp-3 text-body-md text-neutral-600">{{ article.excerpt }}</p>
+          </RouterLink>
+        </li>
+      </ul>
+      <p v-else class="mt-8 rounded-surface border border-dashed border-neutral-200 p-8 text-center text-body-lg text-neutral-600">
+        Artikel edukasi akan segera hadir.
+      </p>
     </div>
-    <AppLoading v-if="articlesLoading" class="mt-8 text-body-lg">Memuat artikel…</AppLoading>
-    <ul v-else-if="articles.length" class="mt-8 grid gap-6 md:grid-cols-3">
-      <li v-for="article in articles" :key="article.id">
-        <RouterLink :to="`/edukasi/${article.slug}`" class="card group flex h-full flex-col p-6 transition-colors hover:border-primary-200">
-          <p class="text-body-md text-neutral-500">{{ formatDate(article.publishedAt) }}</p>
-          <h3 class="mt-2 text-title-lg text-neutral-950 group-hover:text-primary-800">{{ article.title }}</h3>
-          <p class="mt-2 line-clamp-3 text-body-md text-neutral-600">{{ article.excerpt }}</p>
-        </RouterLink>
-      </li>
-    </ul>
-    <p v-else class="mt-8 rounded-surface border border-dashed border-neutral-200 p-8 text-center text-body-lg text-neutral-600">
-      Artikel edukasi akan segera hadir.
-    </p>
   </section>
 
   <section class="bg-primary-light" aria-labelledby="cta-title">
