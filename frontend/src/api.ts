@@ -245,6 +245,9 @@ export const api = {
   startConversation(token: string, participantId: string) {
     return request<{ conversationId: string; created: boolean }>("/collaboration/conversations", { method: "POST", body: JSON.stringify({ participantId }) }, token);
   },
+  startParentChat(token: string) {
+    return request<{ conversationId: string; created: boolean }>("/collaboration/parent-chat", { method: "POST" }, token);
+  },
   // Pasien: nomor HP dosen pendamping -> percakapan dengan dosen itu; ditolak bila tidak cocok dengan dosen aktif.
   assignLecturer(token: string, phone: string) {
     return request<{ conversationId: string }>("/collaboration/lecturer", { method: "POST", body: JSON.stringify({ phone }) }, token);

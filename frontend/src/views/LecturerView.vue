@@ -53,6 +53,19 @@ async function openChat(participantId: string) {
   }
 }
 
+async function openParentProfileChat() {
+  if (!auth.token || startingId.value) return;
+  startingId.value = "parent-profile";
+  try {
+    const { conversationId } = await api.startParentChat(auth.token);
+    await router.push({ path: "/chat", query: { c: conversationId } });
+  } catch (caught) {
+    alertDialog("error", caught instanceof Error ? caught.message : "Percakapan gagal dibuka.");
+  } finally {
+    startingId.value = null;
+  }
+}
+
 onMounted(async () => {
   if (!auth.token) {
     loadingCompanions.value = false;
@@ -179,13 +192,15 @@ onMounted(async () => {
                   </p>
                 </div>
               </div>
-              <RouterLink
+              <button
                 v-if="parentWhatsapp"
-                to="/chat"
+                type="button"
                 class="btn-primary h-8 shrink-0 px-3 text-label-sm"
+                :disabled="startingId === 'parent-profile'"
+                @click="openParentProfileChat"
               >
-                Chat
-              </RouterLink>
+                {{ startingId === "parent-profile" ? "Membuka…" : "Chat" }}
+              </button>
               <RouterLink v-else to="/profil" class="btn-outline h-8 shrink-0 px-3 text-label-sm">
                 Isi di Profil
               </RouterLink>

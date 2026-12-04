@@ -16,7 +16,8 @@ import {
   listNotificationsController,
   markNotificationsReadController,
   messageMediaController,
-  startConversationController
+  startConversationController,
+  startParentChatController
 } from "../controllers/collaborationController.js";
 
 export const collaborationRoutes = Router();
@@ -28,6 +29,7 @@ collaborationRoutes.patch("/assignments/:assignmentId/close", asyncHandler(close
 const lecturerLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false, keyGenerator: (req) => String(req.user?.id) });
 collaborationRoutes.post("/lecturer", lecturerLimiter, asyncHandler(assignLecturerController));
 collaborationRoutes.get("/companions", asyncHandler(listCompanionsController));
+collaborationRoutes.post("/parent-chat", asyncHandler(startParentChatController));
 collaborationRoutes.get("/contacts", asyncHandler(listContactsController));
 collaborationRoutes.get("/conversations", asyncHandler(listConversationsController));
 collaborationRoutes.post("/conversations", asyncHandler(startConversationController));
