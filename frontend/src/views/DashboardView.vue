@@ -104,7 +104,15 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="page" aria-labelledby="dashboard-title">
+  <div class="relative isolate min-h-full overflow-hidden">
+    <img
+      src="/Dashboard.webp"
+      alt=""
+      class="pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-center"
+      aria-hidden="true"
+    />
+    <div class="pointer-events-none absolute inset-0 -z-10 bg-white/85" aria-hidden="true" />
+    <section class="page" aria-labelledby="dashboard-title">
     <h1 id="dashboard-title" class="page-title">{{ title }}</h1>
     <p v-if="auth.user" class="page-lead">Halo, {{ auth.user.fullName }}.</p>
 
@@ -179,4 +187,5 @@ onMounted(async () => {
     </ul>
     <TutorialVideoDialog v-if="showTutorial" @close="closeTutorial" />
   </section>
+  </div>
 </template>

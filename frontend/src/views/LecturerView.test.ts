@@ -28,6 +28,7 @@ describe("pilihan pendamping", () => {
   it("menampilkan daftar profesional dan orang tua terpisah, mendukung pencarian, serta membuka chat internal", async () => {
     vi.mocked(api.companions).mockResolvedValue({
       parentWhatsapp: "081234567890",
+      parents: [{ id: "20", fullName: "Ibu Ani", role: "parent" }],
       professionals: [
         { id: "10", fullName: "Ns. Rina", role: "psychiatric_nurse" },
         { id: "11", fullName: "Dr. Budi", role: "psychiatrist" }
@@ -38,7 +39,7 @@ describe("pilihan pendamping", () => {
     const { wrapper, router } = await render("/pilih-pendamping?hasil=7");
     expect(wrapper.text()).toContain("Ns. Rina");
     expect(wrapper.text()).toContain("Dr. Budi");
-    expect(wrapper.text()).toContain("Orang Tua");
+    expect(wrapper.text()).toContain("Ibu Ani");
     expect(wrapper.find("a[href='/hasil/video/7?baru=1']").exists()).toBe(true);
 
     await wrapper.get("input[type='search']").setValue("budi");
@@ -49,14 +50,5 @@ describe("pilihan pendamping", () => {
     await flushPromises();
     expect(api.startConversation).toHaveBeenCalledWith("token", "11");
     expect(router.currentRoute.value.fullPath).toBe("/chat?c=77");
-  });
-
-  it("mengarahkan ke profil jika nomor orang tua belum diisi", async () => {
-    vi.mocked(api.companions).mockResolvedValue({
-      parentWhatsapp: null,
-      professionals: []
-    });
-    const { wrapper } = await render("/pilih-pendamping");
-    expect(wrapper.find("a[href='/profil']").exists()).toBe(true);
   });
 });

@@ -93,18 +93,27 @@ onMounted(async () => {
     </div>
   </section>
 
-  <section id="tentang" class="mx-auto grid max-w-page gap-10 px-4 py-16 sm:px-6 md:py-24 lg:grid-cols-[5fr_7fr] lg:items-center lg:px-8" aria-labelledby="about-title">
-    <div>
-      <h2 id="about-title" class="text-headline-md md:text-headline-lg">Apa itu Lenntera?</h2>
-      <p class="mt-4 max-w-reading text-body-lg text-neutral-600">
-        Lenntera menyediakan skrining awal, edukasi, dan tindak lanjut dengan batasan yang jelas. Hasilnya membantu memahami kondisi, bukan menetapkan diagnosis.
-      </p>
-    </div>
-    <div class="flex aspect-video flex-col items-center justify-center gap-3 rounded-surface border border-neutral-100 bg-neutral-light text-center" role="img" aria-label="Video pengenalan belum tersedia">
-      <span class="grid h-14 w-14 place-items-center rounded-full bg-white text-primary-dark">
-        <RiPlayLargeFill class="h-6 w-6" aria-hidden="true" />
-      </span>
-      <p class="px-6 text-body-md text-neutral-600">Video pengenalan akan tersedia di sini.</p>
+  <section id="tentang" class="relative isolate overflow-hidden" aria-labelledby="about-title">
+    <img
+      src="/Tentang.webp"
+      alt=""
+      class="pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-center"
+      aria-hidden="true"
+    />
+    <div class="pointer-events-none absolute inset-0 -z-10 bg-white/85" aria-hidden="true" />
+    <div class="mx-auto grid max-w-page gap-10 px-4 py-16 sm:px-6 md:py-24 lg:grid-cols-[5fr_7fr] lg:items-center lg:px-8">
+      <div>
+        <h2 id="about-title" class="text-headline-md md:text-headline-lg">Apa itu Lenntera?</h2>
+        <p class="mt-4 max-w-reading text-body-lg text-neutral-600">
+          Lenntera menyediakan skrining awal, edukasi, dan tindak lanjut dengan batasan yang jelas. Hasilnya membantu memahami kondisi, bukan menetapkan diagnosis.
+        </p>
+      </div>
+      <div class="flex aspect-video flex-col items-center justify-center gap-3 rounded-surface border border-neutral-100 bg-neutral-light text-center" role="img" aria-label="Video pengenalan belum tersedia">
+        <span class="grid h-14 w-14 place-items-center rounded-full bg-white text-primary-dark">
+          <RiPlayLargeFill class="h-6 w-6" aria-hidden="true" />
+        </span>
+        <p class="px-6 text-body-md text-neutral-600">Video pengenalan akan tersedia di sini.</p>
+      </div>
     </div>
   </section>
 

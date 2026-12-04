@@ -18,6 +18,7 @@ const startingId = ref<string | null>(null);
 const searchQuery = ref("");
 const selectedCategory = ref<"all" | "nurse" | "psychologist" | "psychiatrist">("all");
 const parentWhatsapp = ref<string | null>(null);
+const parents = ref<Array<{ id: string; fullName: string; role: string }>>([]);
 const professionals = ref<Array<{ id: string; fullName: string; role: string }>>([]);
 const resultId = computed(() => (typeof route.query.hasil === "string" ? route.query.hasil : null));
 
@@ -39,17 +40,11 @@ const filteredProfessionals = computed(() => {
   });
 });
 
-function waLink(number: string) {
-  const digits = number.replace(/\D/g, "");
-  const normalized = digits.startsWith("0") ? `62${digits.slice(1)}` : digits;
-  return `https://wa.me/${normalized}`;
-}
-
-async function openChat(professionalId: string) {
+async function openChat(participantId: string) {
   if (!auth.token || startingId.value) return;
-  startingId.value = professionalId;
+  startingId.value = participantId;
   try {
-    const { conversationId } = await api.startConversation(auth.token, professionalId);
+    const { conversationId } = await api.startConversation(auth.token, participantId);
     await router.push({ path: "/chat", query: { c: conversationId } });
   } catch (caught) {
     alertDialog("error", caught instanceof Error ? caught.message : "Percakapan gagal dibuka.");
@@ -66,6 +61,7 @@ onMounted(async () => {
   try {
     const res = await api.companions(auth.token);
     parentWhatsapp.value = res.parentWhatsapp;
+    parents.value = res.parents;
     professionals.value = res.professionals;
   } catch {
     // Biarkan state kosong jika gagal memuat.
@@ -78,7 +74,7 @@ onMounted(async () => {
 <template>
   <PageHeader title-id="lecturer-title" title="Pendamping" />
   <section class="page [&>:first-child]:mt-0" aria-labelledby="lecturer-title">
-    <div class="mx-auto max-w-xl space-y-8">
+    <div class="mx-auto max-w-xl space-y-6">
       <AppAlert v-if="resultId" tone="success" title="Tes selesai">
         <p>Jawabanmu tersimpan. Pilih pendamping untuk mulai konsultasi lewat chat.</p>
       </AppAlert>
@@ -118,20 +114,20 @@ onMounted(async () => {
             <li
               v-for="pro in filteredProfessionals"
               :key="pro.id"
-              class="flex items-center justify-between gap-4 p-4 sm:px-5"
+              class="flex items-center justify-between gap-3 p-3.5 sm:px-4"
             >
-              <div class="flex min-w-0 items-center gap-3.5">
-                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-control bg-primary-light text-primary-dark">
-                  <RiChat3Line class="h-5 w-5" aria-hidden="true" />
+              <div class="flex min-w-0 items-center gap-3">
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-control bg-primary-light text-primary-dark">
+                  <RiChat3Line class="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div class="min-w-0">
-                  <p class="truncate text-title-md text-neutral-950">{{ pro.fullName }}</p>
-                  <p class="truncate text-body-sm text-neutral-600">{{ (roleNames as Record<string, string>)[pro.role] ?? pro.role }}</p>
+                  <p class="truncate text-label-md text-neutral-950">{{ pro.fullName }}</p>
+                  <p class="truncate text-body-xs text-neutral-600">{{ (roleNames as Record<string, string>)[pro.role] ?? pro.role }}</p>
                 </div>
               </div>
               <button
                 type="button"
-                class="btn-primary h-9 shrink-0 px-3.5 text-label-sm"
+                class="btn-primary h-8 shrink-0 px-3 text-label-sm"
                 :disabled="startingId === pro.id"
                 @click="openChat(pro.id)"
               >
@@ -146,32 +142,55 @@ onMounted(async () => {
 
         <section aria-labelledby="parent-title">
           <h2 id="parent-title" class="section-title">Orang Tua / Wali</h2>
-          <p class="mt-1 text-body-md text-neutral-600">Kontak keluarga yang tersimpan di profilmu.</p>
-          <div class="card mt-4 flex items-center justify-between gap-4 p-4 sm:px-5">
-            <div class="flex min-w-0 items-center gap-3.5">
-              <span class="grid h-10 w-10 shrink-0 place-items-center rounded-control bg-primary-light text-primary-dark">
-                <RiUserHeartLine class="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div class="min-w-0">
-                <p class="text-title-md text-neutral-950">Orang Tua</p>
-                <p class="truncate text-body-sm text-neutral-600">
-                  {{ parentWhatsapp ? parentWhatsapp : "Belum diisi di profil" }}
-                </p>
-              </div>
-            </div>
-            <a
-              v-if="parentWhatsapp"
-              :href="waLink(parentWhatsapp)"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="btn-outline h-9 shrink-0 px-3.5 text-label-sm"
+          <p class="mt-1 text-body-sm text-neutral-600">Hubungi Orang Tua di dalam chat aplikasi.</p>
+          <ul class="card mt-3 divide-y divide-neutral-100 overflow-hidden">
+            <li
+              v-for="parent in parents"
+              :key="parent.id"
+              class="flex items-center justify-between gap-3 p-3.5 sm:px-4"
             >
-              Hubungi
-            </a>
-            <RouterLink v-else to="/profil" class="btn-outline h-9 shrink-0 px-3.5 text-label-sm">
-              Isi di Profil
-            </RouterLink>
-          </div>
+              <div class="flex min-w-0 items-center gap-3">
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-control bg-primary-light text-primary-dark">
+                  <RiUserHeartLine class="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div class="min-w-0">
+                  <p class="truncate text-label-md text-neutral-950">{{ parent.fullName }}</p>
+                  <p class="truncate text-body-xs text-neutral-600">Orang Tua</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="btn-primary h-8 shrink-0 px-3 text-label-sm"
+                :disabled="startingId === parent.id"
+                @click="openChat(parent.id)"
+              >
+                {{ startingId === parent.id ? "Membuka…" : "Chat" }}
+              </button>
+            </li>
+            <li class="flex items-center justify-between gap-3 p-3.5 sm:px-4">
+              <div class="flex min-w-0 items-center gap-3">
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-control bg-primary-light text-primary-dark">
+                  <RiUserHeartLine class="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div class="min-w-0">
+                  <p class="text-label-md text-neutral-950">Orang Tua (Profil)</p>
+                  <p class="truncate text-body-xs text-neutral-600">
+                    {{ parentWhatsapp ? parentWhatsapp : "Belum diisi di profil" }}
+                  </p>
+                </div>
+              </div>
+              <RouterLink
+                v-if="parentWhatsapp"
+                to="/chat"
+                class="btn-primary h-8 shrink-0 px-3 text-label-sm"
+              >
+                Chat
+              </RouterLink>
+              <RouterLink v-else to="/profil" class="btn-outline h-8 shrink-0 px-3 text-label-sm">
+                Isi di Profil
+              </RouterLink>
+            </li>
+          </ul>
         </section>
       </template>
 
