@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import type { Readable } from "node:stream";
 import { Op, fn, col, type Transaction } from "sequelize";
@@ -469,4 +469,38 @@ export async function listCompanions(patientId: string) {
       role: u.role
     }))
   };
+}
+
+export async function startParentProfileConversation(patientId: string) {
+  const profile = await PatientProfile.findOne({ where: { userId: patientId }, attributes: ["parentWhatsapp"] });
+  if (!profile?.parentWhatsapp) {
+    throw new HttpError(409, "PARENT_WHATSAPP_REQUIRED", "Parent WhatsApp number is required");
+  }
+  const whatsapp = profile.parentWhatsapp;
+  let parentUser = await User.findOne({ where: { role: "parent", whatsapp, status: "active" } });
+  if (!parentUser) {
+    const digits = whatsapp.replace(/\D/g, "");
+    const fallbackEmail = `parent.${digits}@lenntera.local`;
+    const [foundOrCreated] = await User.findOrCreate({
+      where: { email: fallbackEmail },
+      defaults: {
+        email: fallbackEmail,
+        passwordHash: randomBytes(32).toString("base64url"),
+        fullName: "Orang Tua / Wali",
+        role: "parent",
+        whatsapp,
+        status: "active",
+        mustChangePassword: false
+      }
+    });
+    parentUser = foundOrCreated;
+  }
+
+  const result = await sequelize.transaction((transaction) =>
+    findOrCreateDirectConversation(patientId, patientId, String(parentUser!.id), transaction)
+  );
+  if (result.created) {
+    await writeAudit({ actorUserId: patientId, action: "conversation.created", targetType: "conversation", targetId: result.conversationId });
+  }
+  return result;
 }

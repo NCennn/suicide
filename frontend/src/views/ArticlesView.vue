@@ -32,13 +32,13 @@ onMounted(async () => {
       class="pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-center"
       aria-hidden="true"
     />
-    <div class="pointer-events-none absolute inset-0 -z-10 bg-white/85" aria-hidden="true" />
+    <div class="pointer-events-none absolute inset-0 -z-10 bg-black/40" aria-hidden="true" />
     <section class="page" aria-labelledby="articles-title">
       <div class="text-center">
-        <h1 id="articles-title" class="text-headline-lg text-primary-dark md:text-display-sm">
+        <h1 id="articles-title" class="text-headline-lg text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)] md:text-display-sm">
           Artikel Kesehatan Mental
         </h1>
-        <p class="mx-auto mt-3 max-w-reading text-title-lg font-normal text-neutral-600">Temukan wawasan dan tips untuk meningkatkan kesejahteraan mentalmu</p>
+        <p class="mx-auto mt-3 max-w-reading text-title-lg font-normal text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.6)]">Temukan wawasan dan tips untuk meningkatkan kesejahteraan mentalmu</p>
       </div>
 
       <AppAlert v-if="error" class="mt-6" tone="danger">{{ error }}</AppAlert>
@@ -58,7 +58,7 @@ onMounted(async () => {
           </article>
         </li>
       </ul>
-      <div v-else-if="!error" class="mx-auto mt-8 flex max-w-3xl flex-col items-center gap-2 rounded-surface border border-dashed border-neutral-200 p-10 text-center">
+      <div v-else-if="!error" class="mx-auto mt-8 flex max-w-3xl flex-col items-center gap-2 rounded-surface border border-dashed border-neutral-200 bg-white/90 p-10 text-center">
         <RiBookOpenLine class="h-6 w-6 text-neutral-400" aria-hidden="true" />
         <p class="text-body-lg text-neutral-600">Belum ada artikel yang diterbitkan.</p>
       </div>
