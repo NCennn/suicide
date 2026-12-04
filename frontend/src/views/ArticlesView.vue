@@ -25,7 +25,14 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div>
+  <div class="relative isolate overflow-hidden">
+    <img
+      src="/EdukasiMental.webp"
+      alt=""
+      class="pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-center"
+      aria-hidden="true"
+    />
+    <div class="pointer-events-none absolute inset-0 -z-10 bg-white/85" aria-hidden="true" />
     <section class="page" aria-labelledby="articles-title">
       <div class="text-center">
         <h1 id="articles-title" class="text-headline-lg text-primary-dark md:text-display-sm">
