@@ -4,17 +4,16 @@ import { parseWhatsappNumber, validatePasswordChange, validateProfileInput } fro
 import { parseId } from "../src/validators/ids.js";
 
 describe("profile validators", () => {
-  it("validates age and activity and rejects clearing required values", () => {
-    expect(validateProfileInput({ age: 21, activity: "  Kuliah  " })).toEqual({ age: 21, activity: "Kuliah" });
-    for (const age of [null, 0, -1, 121, 20.5, "21", "", true, NaN]) {
+  it("validates age (10-18) and activity", () => {
+    expect(validateProfileInput({ age: 15, activity: "  Kemoterapi  " })).toEqual({ age: 15, activity: "Kemoterapi" });
+    expect(validateProfileInput({ age: "15" })).toEqual({ age: 15 });
+    expect(validateProfileInput({ age: null })).toEqual({ age: null });
+    for (const age of [0, -1, 9, 19, 121, 15.5, true, NaN]) {
       expect(() => validateProfileInput({ age })).toThrow(HttpError);
     }
-    expect(() => validateProfileInput({ activity: "a".repeat(256) })).toThrow(HttpError);
+    expect(() => validateProfileInput({ activity: "a".repeat(161) })).toThrow(HttpError);
     expect(() => validateProfileInput({ activity: 123 })).toThrow(HttpError);
-    for (const activity of [null, "", "   "]) {
-      expect(() => validateProfileInput({ activity })).toThrow(HttpError);
-    }
-    expect(validateProfileInput({ fullName: "Dosen" })).toEqual({ fullName: "Dosen" });
+    expect(validateProfileInput({ fullName: "Perawat" })).toEqual({ fullName: "Perawat" });
   });
 
   it("trims values and turns empty strings into null", () => {

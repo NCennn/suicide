@@ -197,6 +197,9 @@ onBeforeUnmount(() => {
         :meta="meta"
         :shared="shared"
       >
+        <AppAlert v-if="simulation" class="mt-8 break-inside-avoid" tone="warning" title="Simulasi — bukan hasil klinis">
+          <p>{{ simulationExplanation }}</p>
+        </AppAlert>
         <PatientBio class="mt-8" :patient-id="patientId" :patient="sharedReport?.patient" />
 
         <section class="mt-8 break-inside-avoid" aria-labelledby="test-result-title">

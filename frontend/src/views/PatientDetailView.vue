@@ -139,20 +139,25 @@ onMounted(load);
     </AppAlert>
   </div>
 
-  <VideoResultView v-else :id="latest.id" :key="reportKey" :patient-id="patientId" embedded>
-    <section
-      v-if="otherNotes.length"
-      class="hidden w-72 shrink-0 space-y-4 rounded-surface border border-neutral-100 bg-white p-5 shadow-sm lg:block print:hidden"
-      aria-labelledby="professional-notes-title"
-    >
-      <h2 id="professional-notes-title" class="text-title-md text-neutral-950">Catatan profesional lain</h2>
-      <FollowUpNoteCard v-for="note in otherNotes" :key="note.id" :note="note">
-        <button v-if="note.author && canChatAuthors" class="btn-outline btn-sm mt-3" type="button" :aria-label="`Chat ${note.author.fullName}`" @click="openChat(note.author.id)">
-          <RiChat3Line aria-hidden="true" />Chat
-        </button>
-      </FollowUpNoteCard>
-    </section>
-  </VideoResultView>
+  <template v-else>
+    <AppAlert v-if="latest.simulation" class="mx-auto mt-6 max-w-3xl print:hidden" tone="warning" title="Simulasi — bukan hasil klinis">
+      <p>Laporan ini berasal dari aturan simulasi pengujian aplikasi.</p>
+    </AppAlert>
+    <VideoResultView :id="latest.id" :key="reportKey" :patient-id="patientId" embedded>
+      <section
+        v-if="otherNotes.length"
+        class="hidden w-72 shrink-0 space-y-4 rounded-surface border border-neutral-100 bg-white p-5 shadow-sm lg:block print:hidden"
+        aria-labelledby="professional-notes-title"
+      >
+        <h2 id="professional-notes-title" class="text-title-md text-neutral-950">Catatan profesional lain</h2>
+        <FollowUpNoteCard v-for="note in otherNotes" :key="note.id" :note="note">
+          <button v-if="note.author && canChatAuthors" class="btn-outline btn-sm mt-3" type="button" :aria-label="`Chat ${note.author.fullName}`" @click="openChat(note.author.id)">
+            <RiChat3Line aria-hidden="true" />Chat
+          </button>
+        </FollowUpNoteCard>
+      </section>
+    </VideoResultView>
+  </template>
 
   <div
     v-if="latest && canChangeStatus(latest)"

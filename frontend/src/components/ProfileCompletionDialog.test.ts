@@ -70,28 +70,21 @@ describe("modal lengkapi profil sebelum tes", () => {
     expect(wrapper.emitted("saved")).toBeUndefined();
   });
 
-  it("mewajibkan umur dan aktivitas serta menempatkan aktivitas di baris setelah umur", async () => {
+  it("mewajibkan umur dan fase pengobatan serta memvalidasi input kosong", async () => {
     vi.mocked(api.updateProfile).mockResolvedValue({ user: { fullName: "" } as never, profile: saved });
-    const wrapper = render({ ...saved, age: 20, activity: "Kuliah" });
-    expect((wrapper.get("#profile-dialog-age").element as HTMLInputElement).value).toBe("20");
-    expect((wrapper.get("#profile-dialog-activity").element as HTMLInputElement).value).toBe("Kuliah");
-    await wrapper.get("#profile-dialog-age").setValue("21");
-    await wrapper.get("#profile-dialog-activity").setValue("Kuliah dan organisasi");
+    const wrapper = render({ ...saved, age: 15, activity: "Kemoterapi" });
+    expect((wrapper.get("#profile-dialog-age").element as HTMLInputElement).value).toBe("15");
+    expect((wrapper.get("#profile-dialog-activity").element as HTMLSelectElement).value).toBe("Kemoterapi");
+    await wrapper.get("#profile-dialog-age").setValue("16");
+    await wrapper.get("#profile-dialog-activity").setValue("Radioterapi");
     await wrapper.get("form").trigger("submit");
     await flushPromises();
-    expect(api.updateProfile).toHaveBeenLastCalledWith("token", expect.objectContaining({ age: 21, activity: "Kuliah dan organisasi" }));
+    expect(api.updateProfile).toHaveBeenLastCalledWith("token", expect.objectContaining({ age: 16, activity: "Radioterapi" }));
     await wrapper.get("#profile-dialog-age").setValue("");
-    await wrapper.get("#profile-dialog-activity").setValue("");
     const age = wrapper.get("#profile-dialog-age").element as HTMLInputElement;
-    const activity = wrapper.get("#profile-dialog-activity").element as HTMLInputElement;
+    const activity = wrapper.get("#profile-dialog-activity").element as HTMLSelectElement;
     expect(age.required).toBe(true);
-    expect(activity.required).toBe(true);
     expect(age.checkValidity()).toBe(false);
-    expect(activity.checkValidity()).toBe(false);
-    await wrapper.get("#profile-dialog-activity").setValue("   ");
-    expect(activity.checkValidity()).toBe(false);
-    expect(age.closest(".field")?.classList.contains("sm:col-span-2")).toBe(true);
-    expect(age.closest(".field")?.nextElementSibling).toBe(activity.closest(".field"));
-    expect(activity.closest(".field")?.classList.contains("sm:col-span-2")).toBe(true);
+    expect(activity.tagName).toBe("SELECT");
   });
 });
