@@ -41,6 +41,7 @@ const justSaved = computed(() => route.query.baru === "1");
 // Kelas model = hasil tes awal (status alur sebelum peninjauan profesional); probabilitasnya tidak ditampilkan.
 const main = computed(() => mainResult(session.value?.screeningReport?.results ?? []));
 const simulation = computed(() => session.value?.screeningReport?.simulation);
+const simulationExplanation = "Hasil ini berasal dari aturan PHQ-9 dan prediksi model untuk pengujian aplikasi. Silahkan konsultasi ke ahli untuk hasil yang lebih akurat";
 // Laporan peninjauan (Docs/06 keputusan P dan Q): setelah psikolog internal/psikolog/psikiater mengubah status, laporan tes dibuka sebagai
 // laporan perubahan terbaru (yang lain lewat ?perubahan=id dari Riwayat tes): dengan alasan, tanpa indikator video,
 // rekaman, dan transkrip. ?perubahan=awal: laporan hasil tes sebelum perubahan pertama.
