@@ -15,7 +15,6 @@ const auth = useAuthStore();
 const dialog = ref<HTMLDialogElement | null>(null);
 const form = reactive({
   fullName: "",
-  studentId: "",
   sex: "" as "" | "male" | "female",
   age: "" as number | string,
   activity: "",
@@ -82,7 +81,6 @@ watch(
   (profile) =>
     Object.assign(form, {
       fullName: auth.user?.fullName ?? "",
-      studentId: profile?.studentId ?? "",
       sex: profile?.sex ?? "",
       age: profile?.age ?? "",
       activity: profile?.activity ?? "",

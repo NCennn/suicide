@@ -31,7 +31,7 @@ describe("modal lengkapi profil sebelum tes", () => {
 
   it("memakai isian yang ada, menyimpan semua isian profil, lalu menutup dan mengirim profil baru", async () => {
     vi.mocked(api.updateProfile).mockResolvedValue({ user: { fullName: "" } as never, profile: saved });
-    const wrapper = render({ ...saved, age: null, activity: null, phone: null, faculty: null, studyProgram: null });
+    const wrapper = render({ ...saved, age: null, activity: null, phone: null });
     expect(wrapper.get("dialog").attributes("open")).toBeDefined();
     expect((wrapper.get("#profile-dialog-parentWhatsapp").element as HTMLInputElement).value).toBe("6281234567890");
     // Isian terisi diberi tanda (garis hijau + centang); yang kosong tidak.

@@ -3,7 +3,6 @@
 const argon2 = require("argon2");
 const demoUsers = [
   ["admin@kalbu.test", "Admin Demo", "admin"],
-  ["lecturer@kalbu.test", "Dosen Demo", "lecturer"],
   ["psychologist@kalbu.test", "Psikolog Internal Demo", "psychologist"],
   ["external-psychologist@kalbu.test", "Psikolog Demo", "external_psychologist"],
   ["psychiatrist@kalbu.test", "Psikiater Demo", "psychiatrist"],
@@ -68,7 +67,7 @@ module.exports = {
         });
         if (!patients[0]) throw new Error("Akun pasien uji tidak ditemukan setelah insert");
         await queryInterface.bulkInsert("patient_profiles", [{
-          user_id: patients[0].id, student_id: "DEMO-PATIENT-001", created_at: now, updated_at: now
+          user_id: patients[0].id, created_at: now, updated_at: now
         }], { transaction, logging: false });
       }
     });

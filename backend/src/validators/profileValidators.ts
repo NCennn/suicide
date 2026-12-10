@@ -69,17 +69,6 @@ export function validateProfileInput(body: unknown): ProfileInput {
   if (activity !== undefined) input.activity = activity;
 
   const phone = optionalText(record.phone, "phone", 32);
-  if (record.age !== undefined) {
-    if (typeof record.age !== "number" || !Number.isInteger(record.age) || record.age < 1 || record.age > 120) {
-      throw new HttpError(400, "VALIDATION_ERROR", "age must be an integer between 1 and 120");
-    }
-    input.age = record.age;
-  }
-  const activity = optionalText(record.activity, "activity", 255);
-  if (activity !== undefined) {
-    if (!activity) throw new HttpError(400, "VALIDATION_ERROR", "Aktivitas wajib diisi.");
-    input.activity = activity;
-  }
   if (phone !== undefined) {
     input.phone = phone === null ? null : parseWhatsappNumber(phone, "phone");
   }

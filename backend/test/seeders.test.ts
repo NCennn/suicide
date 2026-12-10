@@ -38,27 +38,27 @@ describe("combined account seeder (mock database)", () => {
     expect(db.bulkInsert).not.toHaveBeenCalled();
   });
 
-  it("creates three professionals and eight role demos with the same Argon2id password and a patient profile atomically", async () => {
+  it("creates three professionals and seven role demos with the same Argon2id password and a patient profile atomically", async () => {
     vi.stubEnv("CARE_TEAM_ACCOUNTS", JSON.stringify(accounts));
     vi.stubEnv("PROFESSIONAL_INITIAL_PASSWORD", "ignored-legacy-value");
     const db = database();
     await seed.up(db);
     const [table, rows, options] = db.bulkInsert.mock.calls[0];
     expect(table).toBe("users");
-    expect(rows).toHaveLength(11);
+    expect(rows).toHaveLength(10);
     const professionals = rows.filter((row: { email: string }) => row.email.endsWith("@example.test"));
     const demos = rows.filter((row: { email: string }) => row.email.endsWith("@kalbu.test"));
     expect(professionals).toHaveLength(3);
     expect(professionals.every((row: { must_change_password: boolean; whatsapp: string }) => row.must_change_password && row.whatsapp === "6281234567890")).toBe(true);
     expect(demos.map((row: { role: string }) => row.role).sort()).toEqual([
-      "admin", "external_psychologist", "lecturer", "parent", "patient", "psychiatric_nurse", "psychiatrist", "psychologist"
+      "admin", "external_psychologist", "parent", "patient", "psychiatric_nurse", "psychiatrist", "psychologist"
     ]);
     expect(demos.every((row: { whatsapp: string | null }) => row.whatsapp === null)).toBe(true);
     expect(new Set(rows.map((row: { password_hash: string }) => row.password_hash)).size).toBe(1);
     expect(rows[0].password_hash).toMatch(/^\$argon2id\$/);
     expect(await argon2.verify(rows[0].password_hash, "ChangeMe123!")).toBe(true);
     expect(options).toEqual({ transaction: {}, logging: false });
-    expect(db.bulkInsert.mock.calls[1]).toEqual(["patient_profiles", [expect.objectContaining({ user_id: 42, student_id: "DEMO-PATIENT-001" })], options]);
+    expect(db.bulkInsert.mock.calls[1]).toEqual(["patient_profiles", [expect.objectContaining({ user_id: 42 })], options]);
     expect(db.sequelize.query.mock.calls.every((call) => call[1].transaction === options.transaction && call[1].logging === false)).toBe(true);
     const rerun = database(rows);
     await seed.up(rerun);
@@ -85,11 +85,7 @@ describe("combined account seeder (mock database)", () => {
   it("fails within the transaction if the new patient cannot be read back", async () => {
     vi.stubEnv("CARE_TEAM_ACCOUNTS", JSON.stringify(accounts));
     const db = database();
-    await demo.up(db);
-    const rows = db.bulkInsert.mock.calls[0][1];
-    expect(rows.map((row: { role: string }) => row.role).sort()).toEqual([
-      "admin", "external_psychologist", "parent", "patient", "psychiatric_nurse", "psychiatrist", "psychologist"
-    ]);
-    expect(rows.every((row: { email: string; whatsapp?: string }) => row.email.endsWith("@kalbu.test") && !row.whatsapp)).toBe(true);
+    db.sequelize.query = vi.fn(async (sql: string) => sql.startsWith("SELECT id") ? [[]] : [[]]);
+    await expect(seed.up(db)).rejects.toThrow("Akun pasien uji tidak ditemukan");
   });
 });

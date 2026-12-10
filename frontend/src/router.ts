@@ -67,8 +67,7 @@ export const router = createRouter({
     { path: "/pasien/:id/riwayat", component: PatientHistoryView, meta: { requiresAuth: true, roles: ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] } },
     { path: "/pasien/:patientId/hasil/video/:id", component: VideoResultView, meta: { requiresAuth: true, report: true, roles: ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] } },
     { path: "/penugasan", component: AssignmentsView, meta: { requiresAuth: true, roles: ["admin"] } },
-    { path: "/pengguna", component: AdminUsersView, meta: { requiresAuth: true, roles: ["admin"] } },
-    { path: "/pimpinan-kampus", component: CampusLeadersView, meta: { requiresAuth: true, roles: ["admin"] } }
+    { path: "/pengguna", component: AdminUsersView, meta: { requiresAuth: true, roles: ["admin"] } }
   ]
 });
 

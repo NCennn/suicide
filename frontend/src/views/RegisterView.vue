@@ -10,7 +10,6 @@ const router = useRouter();
 const auth = useAuthStore();
 const fullName = ref("");
 const email = ref("");
-const studentId = ref("");
 const parentWhatsapp = ref("");
 const password = ref("");
 
@@ -19,7 +18,6 @@ async function submit() {
     await auth.register({
       fullName: fullName.value,
       email: email.value,
-      studentId: studentId.value || undefined,
       parentWhatsapp: parentWhatsapp.value,
       password: password.value
     });
@@ -42,10 +40,6 @@ async function submit() {
       <div class="field">
         <label for="register-email" class="field-label">Email</label>
         <input id="register-email" v-model="email" class="input" type="email" autocomplete="email" required />
-      </div>
-      <div class="field">
-        <label for="register-student-id" class="field-label">Nomor mahasiswa <span class="text-neutral-500">(opsional)</span></label>
-        <input id="register-student-id" v-model="studentId" class="input" type="text" autocomplete="off" />
       </div>
       <div class="field">
         <label for="register-parent-wa" class="field-label">No. WhatsApp orang tua/wali</label>

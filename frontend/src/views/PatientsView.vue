@@ -59,7 +59,7 @@ onMounted(async () => {
       <div class="relative mt-8 max-w-sm">
         <label for="patient-search" class="sr-only">Cari pasien</label>
         <RiSearchLine class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
-        <input id="patient-search" v-model="search" class="input pl-10" type="search" placeholder="Cari nama, NIM, atau universitas" />
+        <input id="patient-search" v-model="search" class="input pl-10" type="search" placeholder="Cari nama pasien" />
       </div>
       <ul class="card mt-4 divide-y divide-neutral-100 overflow-hidden">
         <li v-for="item in filtered" :key="item.patient.id">
@@ -68,9 +68,6 @@ onMounted(async () => {
               <span class="flex flex-wrap items-center gap-2 text-title-md text-neutral-950">
                 {{ item.patient.fullName }}
                 <span v-if="newAssignments.has(String(item.assignmentId))" class="badge bg-primary-light text-primary-900">Baru</span>
-              </span>
-              <span class="block text-body-md text-neutral-600">
-                {{ [item.patient.studentId, item.patient.university].filter(Boolean).join(", ") || "Data mahasiswa belum diisi" }}
               </span>
               <span class="mt-1 block text-body-sm text-neutral-500">
                 {{ item.reportCount ? `${item.reportCount} hasil, terakhir ${formatDate(item.lastReportAt)}` : "Belum mengikuti tes" }}

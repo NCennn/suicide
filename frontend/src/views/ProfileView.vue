@@ -16,7 +16,7 @@ const isProfessional = ref(false);
 const loading = ref(true);
 const loadError = ref<string | null>(null);
 
-const form = reactive({ fullName: "", studentId: "", sex: "" as "" | "male" | "female", age: "" as number | string, activity: "", phone: "", parentWhatsapp: "", whatsapp: "" });
+const form = reactive({ fullName: "", sex: "" as "" | "male" | "female", age: "" as number | string, activity: "", phone: "", parentWhatsapp: "", whatsapp: "" });
 const saving = ref(false);
 
 const passwords = reactive({ currentPassword: "", newPassword: "", confirm: "" });
@@ -37,7 +37,6 @@ onMounted(async () => {
     Object.assign(form, {
       fullName: result.user.fullName,
       whatsapp: result.user.whatsapp ?? "",
-      studentId: result.profile?.studentId ?? "",
       sex: result.profile?.sex ?? "",
       age: result.profile?.age ?? "",
       activity: result.profile?.activity ?? "",
@@ -58,7 +57,6 @@ async function saveProfile() {
     const payload = isPatient.value
       ? {
           fullName: form.fullName,
-          studentId: form.studentId,
           sex: form.sex || null,
           age: form.age === "" ? null : Number(form.age),
           activity: form.activity,
