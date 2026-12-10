@@ -14,7 +14,7 @@ defineProps<{ titleId: string; title: string; subtitle: string; meta: Array<{ la
       <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <BrandLogo />
-          <p class="mt-2 text-body-sm text-neutral-600">Skrining awal kesehatan mental</p>
+          <p class="mt-2 text-body-sm text-neutral-600">Laporan sesi deteksi · hanya untuk tim klinis</p>
         </div>
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body-sm sm:text-right">
           <template v-for="item in meta" :key="item.label">
@@ -35,7 +35,7 @@ defineProps<{ titleId: string; title: string; subtitle: string; meta: Array<{ la
     <footer class="mt-10 space-y-1 border-t border-neutral-200 pt-4 text-body-sm text-neutral-500">
       <p>
         Dokumen ini dibuat otomatis oleh Lenntera dan bersifat rahasia:
-        {{ shared ? "dikirim kepada orang tua/wali atas persetujuan pasien." : "hanya untuk pasien, tenaga pendamping yang ditugaskan, dan admin." }}
+        {{ shared ? "dikirim kepada orang tua/wali atas persetujuan remaja." : "hanya untuk psikolog, perawat jiwa, dan psikiater yang ditugaskan." }}
       </p>
       <slot name="footer" />
     </footer>

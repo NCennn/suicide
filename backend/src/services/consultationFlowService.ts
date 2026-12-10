@@ -27,11 +27,11 @@ export type StepState = "done" | "current" | "upcoming" | "skipped";
 
 // Tahapan alur konsultasi; dipakai stepper dan pesan WhatsApp ke orang tua.
 export const consultationSteps: Record<ConsultationTrack, string[]> = {
-  lecturer_only: ["Hasil skrining", "Konsultasi dosen", "Selesai"],
+  lecturer_only: ["Hasil skrining", "Konsultasi pendamping", "Selesai"],
   lecturer_then_psychologist: [
     "Hasil skrining",
-    "Konsultasi dosen",
-    "Rekomendasi dosen",
+    "Konsultasi pendamping",
+    "Rekomendasi pendamping",
     "Konsultasi psikolog internal",
     "Rekomendasi psikolog internal",
     "Konsultasi psikolog",
@@ -42,7 +42,7 @@ export const consultationSteps: Record<ConsultationTrack, string[]> = {
 };
 
 const stageSteps: Record<Exclude<ConsultationStatus, "completed">, string> = {
-  with_lecturer: "Konsultasi dosen",
+  with_lecturer: "Konsultasi pendamping",
   with_psychologist: "Konsultasi psikolog internal",
   with_external_psychologist: "Konsultasi psikolog",
   with_psychiatrist: "Konsultasi psikiater"
@@ -77,7 +77,7 @@ export function stepStates(flow: StepFlow): Array<{ label: string; state: StepSt
       ? "Konsultasi psikolog"
       : flow.recommendedAt
         ? "Konsultasi psikolog internal"
-        : "Konsultasi dosen";
+        : "Konsultasi pendamping";
   const lastReached = steps.indexOf(lastConsultation);
   return steps.map((label, index) => {
     if (flow.status === "completed") return { label, state: index > lastReached && index < steps.length - 1 ? "skipped" : "done" };
@@ -103,7 +103,7 @@ export function whatsappMessage(
     depressionStatus ? `Status hasil skrining: ${depressionClasses[depressionStatus].label} (skrining awal, bukan diagnosis)` : null
   ];
   return [
-    "Yth. Bapak/Ibu, kami informasikan bahwa pendampingan mahasiswa di aplikasi Lenntera atas nama:",
+    "Yth. Bapak/Ibu, kami informasikan bahwa pendampingan remaja di aplikasi Lenntera atas nama:",
     rows.filter(Boolean).join("\n"),
     "Pesan ini bersifat rahasia dan dikirim otomatis, mohon tidak dibalas."
   ].join("\n\n");
@@ -141,13 +141,9 @@ export async function currentProfessional(patientId: number | string, status: Co
 // withReport: pesan setelah tes membawa laporan hasil tes, pesan perubahan status depresi membawa laporan peninjauan perubahan itu
 // (statusChangeId); perubahan tahap cukup teks.
 async function enqueueWhatsapp(flow: ConsultationFlow, transaction: Transaction, withReport = false, statusChangeId?: number) {
-  const profile = await PatientProfile.findOne({ where: { userId: flow.patientId }, attributes: ["parentWhatsapp", "faculty", "studyProgram"], transaction });
+  const profile = await PatientProfile.findOne({ where: { userId: flow.patientId }, attributes: ["parentWhatsapp"], transaction });
   // Akun lama tanpa nomor orang tua: alur tetap berjalan, hanya WhatsApp ke orang tua yang tidak dikirim.
   const targets: Array<{ toNumber: string; recipient: WhatsappRecipient }> = profile?.parentWhatsapp ? [{ toNumber: profile.parentWhatsapp, recipient: "parent" }] : [];
-  if (profile && flow.depressionStatus) {
-    const leaders = await CampusLeaderContact.findAll({ where: leaderScope(profile), attributes: ["whatsapp"], transaction });
-    targets.push(...leaders.map((leader) => ({ toNumber: leader.whatsapp, recipient: "campus_leader" as const })));
-  }
 
   // Notifikasi langsung ke psikolog yang ditugaskan (bila ada) setelah tes selesai.
   const assignedPsychologists = await Assignment.findAll({

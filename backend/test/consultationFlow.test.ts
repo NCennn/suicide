@@ -145,10 +145,10 @@ describe("consultation steps", () => {
     expect(stepStates({ track: "lecturer_only", status: "completed", recommendedAt: null }).map((step) => step.state)).toEqual(["done", "done", "done"]);
   });
 
-  it("writes a formal parent message listing the student and stage without screening results for legacy flows", () => {
+  it("writes a formal parent message listing the youth and stage without screening results for legacy flows", () => {
     const message = whatsappMessage("Budi", "lecturer_then_psychologist", "with_psychologist");
     expect(message).toBe(
-      "Yth. Bapak/Ibu, kami informasikan bahwa pendampingan mahasiswa di aplikasi Lenntera atas nama:\n\n" +
+      "Yth. Bapak/Ibu, kami informasikan bahwa pendampingan remaja di aplikasi Lenntera atas nama:\n\n" +
         "Nama: ananda Budi\nTahap: Konsultasi psikolog internal\n\n" +
         "Pesan ini bersifat rahasia dan dikirim otomatis, mohon tidak dibalas."
     );
@@ -156,9 +156,9 @@ describe("consultation steps", () => {
     expect(whatsappMessage("Budi", "lecturer_then_psychologist", "completed")).toContain("\nTahap: Selesai\n");
   });
 
-  it("adds the screening status (no scores) and addresses campus leaders about the student", () => {
+  it("adds the screening status (no scores) without academic labels", () => {
     const message = whatsappMessage("Budi", "lecturer_only", "with_lecturer", "krisis", "campus_leader");
-    expect(message).toContain("\n\nNama: Budi\nTahap: Konsultasi dosen\nStatus hasil skrining: Krisis (skrining awal, bukan diagnosis)\n\n");
+    expect(message).toContain("\n\nNama: Budi\nTahap: Konsultasi pendamping\nStatus hasil skrining: Krisis (skrining awal, bukan diagnosis)\n\n");
     expect(message).not.toMatch(/skor/i);
   });
 
@@ -172,7 +172,7 @@ describe("consultation steps", () => {
     assignmentFindOne.mockResolvedValue({ professional: { fullName: "Bu Ani", role: "lecturer" } });
     userFindByPk.mockResolvedValue({ fullName: "Pak Rudi, M.Psi." });
     const [ongoing, closed] = await listPendingMessages(10);
-    expect(ongoing.body).toContain("\nTahap: Konsultasi dosen\nProfesional pendamping: Bu Ani\nStatus hasil skrining");
+    expect(ongoing.body).toContain("\nTahap: Konsultasi pendamping\nProfesional pendamping: Bu Ani\nStatus hasil skrining");
     expect(closed.body).toContain("\nTahap: Selesai\nProfesional pendamping: Pak Rudi, M.Psi.\nStatus hasil skrining");
     expect(userFindByPk).toHaveBeenCalledWith(30, expect.anything());
   });
@@ -190,13 +190,12 @@ describe("campus leader recipients", () => {
     });
   });
 
-  it("queues campus leaders only for integrated-test flows", async () => {
+  it("does not queue campus leaders", async () => {
     flowFindByPk.mockResolvedValue(makeFlow({ depressionStatus: "percobaan_bunuh_diri" }));
     await recommendPsychologist(lecturer, "5", note);
     expect(outboxBulkCreate).toHaveBeenCalledWith(
       [
-        { toNumber: "6281200000000", recipient: "parent", flowId: 5, flowStatus: "with_psychologist", depressionStatus: "percobaan_bunuh_diri", withReport: false },
-        { toNumber: "6281300000000", recipient: "campus_leader", flowId: 5, flowStatus: "with_psychologist", depressionStatus: "percobaan_bunuh_diri", withReport: false }
+        { toNumber: "6281200000000", recipient: "parent", flowId: 5, flowStatus: "with_psychologist", depressionStatus: "percobaan_bunuh_diri", withReport: false }
       ],
       expect.anything()
     );
@@ -427,17 +426,16 @@ describe("updateDepressionStatus", () => {
     expect(flowUpdate).not.toHaveBeenCalled();
   });
 
-  it("stores the reason with the change, sends that change's review report to parent and campus leaders, and logs who changed what", async () => {
+  it("stores the reason with the change, sends that change's review report to parent, and logs who changed what", async () => {
     flowFindByPk.mockResolvedValue(makeFlow({ status: "with_psychologist", depressionStatus: "krisis" }));
-    profileFindOne.mockResolvedValue({ parentWhatsapp: "6281200000000", faculty: "Teknik", studyProgram: "Informatika" });
+    profileFindOne.mockResolvedValue({ parentWhatsapp: "6281200000000" });
     const result = await updateDepressionStatus(psychologist, "5", "percobaan_bunuh_diri", note);
     expect(flowUpdate).toHaveBeenCalledWith({ depressionStatus: "percobaan_bunuh_diri" }, expect.objectContaining({ where: { id: 5, depressionStatus: "krisis" } }));
     expect(changeCreate).toHaveBeenCalledWith({ flowId: 5, fromStatus: "krisis", toStatus: "percobaan_bunuh_diri", note, changedBy: 30 }, expect.anything());
-    expect(leaderFindAll).toHaveBeenCalledWith(expect.objectContaining({ where: leaderScope({ faculty: "Teknik", studyProgram: "Informatika" }) }));
+    expect(leaderFindAll).not.toHaveBeenCalled();
     expect(outboxBulkCreate).toHaveBeenCalledWith(
       [
-        { toNumber: "6281200000000", recipient: "parent", flowId: 5, flowStatus: "with_psychologist", depressionStatus: "percobaan_bunuh_diri", withReport: true, statusChangeId: 9 },
-        { toNumber: "6281300000000", recipient: "campus_leader", flowId: 5, flowStatus: "with_psychologist", depressionStatus: "percobaan_bunuh_diri", withReport: true, statusChangeId: 9 }
+        { toNumber: "6281200000000", recipient: "parent", flowId: 5, flowStatus: "with_psychologist", depressionStatus: "percobaan_bunuh_diri", withReport: true, statusChangeId: 9 }
       ],
       expect.anything()
     );
@@ -509,8 +507,7 @@ describe("WhatsApp report PDF", () => {
     );
     const rows = outboxBulkCreate.mock.calls[0][0] as Array<{ recipient: string; withReport: boolean }>;
     expect(rows.map((row) => [row.recipient, row.withReport])).toEqual([
-      ["parent", true],
-      ["campus_leader", true]
+      ["parent", true]
     ]);
   });
 
@@ -519,7 +516,7 @@ describe("WhatsApp report PDF", () => {
       ["Nama pasien", "Budi"],
       ["Tanggal tes", "23 Oktober 2026"],
       ["Status hasil skrining", "Krisis (skrining awal, bukan diagnosis)"],
-      ["Tahap pendampingan", "Konsultasi dosen (tahap 2 dari 3)"],
+      ["Tahap pendampingan", "Konsultasi pendamping (tahap 2 dari 3)"],
       ["Profesional pendamping", "Bu Ani"]
     ]);
     expect(reportSummary("Budi", "lecturer_only", "with_lecturer", "krisis", new Date(), null).at(-1)).toEqual(["Profesional pendamping", "Belum ditetapkan"]);

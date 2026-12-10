@@ -54,7 +54,7 @@ async function submit() {
           required
         />
         <p id="register-parent-wa-hint" class="field-hint">
-          Setiap perubahan tahap konsultasimu (misalnya "Konsultasi pendamping" atau "Konsultasi psikolog") dikirim otomatis ke nomor ini. Skor dan hasil skrining tidak dikirim.
+          Orang tua/walimu akan diminta menyetujui lewat nomor ini sebelum kamu mulai. Mereka diberi tahu bila kamu butuh dukungan, tanpa skor dan tanpa isi jawabanmu.
         </p>
       </div>
       <div class="field">

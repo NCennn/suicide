@@ -74,8 +74,8 @@ export function validateProfileInput(body: unknown): ProfileInput {
       input.age = null;
     } else {
       const parsed = typeof record.age === "number" ? record.age : Number(String(record.age).trim());
-      if (!Number.isInteger(parsed) || parsed < 1 || parsed > 120) {
-        throw new HttpError(400, "VALIDATION_ERROR", "age must be a valid age between 1 and 120");
+      if (!Number.isInteger(parsed) || parsed < 10 || parsed > 18) {
+        throw new HttpError(400, "VALIDATION_ERROR", "Aplikasi ini untuk usia 10–18 tahun");
       }
       input.age = parsed;
     }

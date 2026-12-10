@@ -18,18 +18,18 @@ const startLabel = computed(() => (auth.user ? "Mulai skrining" : "Daftar dan mu
 const services = [
   {
     icon: RiFileList3Line,
-    title: "Skrining rekaman video",
+    title: "Sesi deteksi berkala",
     body: "Jawab beberapa pertanyaan sambil merekam video; sistem membantu mengenali tanda krisis sejak dini agar kamu cepat didampingi."
   },
   {
     icon: RiLineChartLine,
-    title: "Riwayat hasil",
-    body: "Setiap laporan tersimpan sehingga kamu bisa melihat perubahan dari waktu ke waktu."
+    title: "Pendamping setiap hari",
+    body: "Setiap laporan tersimpan sehingga tim klinis dapat memantau perubahan dari waktu ke waktu."
   },
   {
     icon: RiLightbulbLine,
-    title: "Tindak lanjut terarah",
-    body: "Pendamping atau psikolog yang ditugaskan dapat membantu menentukan langkah berikutnya secara tepat."
+    title: "Tim yang menjaga",
+    body: "Psikolog yang ditugaskan membaca hasilmu dan menentukan langkah berikutnya bersama kamu dan orang tuamu."
   }
 ];
 
@@ -62,8 +62,7 @@ onMounted(async () => {
         <span class="badge bg-secondary px-3 py-1 text-primary-dark">Ruang untuk memahami dirimu</span>
         <h1 id="hero-title" class="mt-5 text-display-sm text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)] sm:text-display-md">Kenali kondisimu,<br />temukan langkahmu.</h1>
         <p class="mt-5 max-w-md text-body-lg text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.6)]">
-          Bersama Lenntera, ambil langkah kecil untuk merawat dirimu.
-          Ruang skrining awal kesehatan mental, lengkap dengan edukasi dan pendampingan dari tenaga profesional.
+          Ruang aman untuk remaja yang sedang berobat kanker: cerita lewat rekaman singkat, didampingi pendamping AI dan tim psikolog rumah sakit.
         </p>
         <div class="mt-8 flex flex-wrap gap-3">
           <RouterLink class="btn-primary shadow-sm" :to="startTarget">{{ startLabel }}</RouterLink>
@@ -86,7 +85,7 @@ onMounted(async () => {
           <h2 class="mt-6 text-headline-md text-primary-950">Kamu bisa mulai<br />dari langkah kecil.</h2>
           <p class="mt-3 text-body-md text-neutral-600">Pahami kondisi saat ini dan bicarakan langkah berikutnya dengan pendampingmu.</p>
           <ol class="mt-6 space-y-4">
-            <li v-for="(step, index) in ['Jawab pertanyaan lewat rekaman', 'Lihat laporan skrining awal', 'Bicara dengan pendamping atau psikolog']" :key="step" class="flex items-center gap-3 text-body-md text-neutral-800">
+            <li v-for="(step, index) in ['Jawab pertanyaan lewat rekaman', 'Lihat laporan skrining awal', 'Bicara dengan pendamping AI atau psikolog']" :key="step" class="flex items-center gap-3 text-body-md text-neutral-800">
               <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary-light text-label-md text-primary-dark">{{ index + 1 }}</span>
               {{ step }}
             </li>

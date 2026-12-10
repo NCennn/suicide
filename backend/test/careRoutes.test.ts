@@ -47,8 +47,8 @@ const writes = [
 
 // Keputusan 2026-10-28: admin membaca semua data pasien, tanpa aksi tulis.
 describe("care routes", () => {
-  it("lets an admin read every patient endpoint", async () => {
-    for (const path of reads) await request(app).get(path).set("x-role", "admin").expect(200);
+  it("refuses admin on every clinical patient endpoint (403)", async () => {
+    for (const path of reads) await request(app).get(path).set("x-role", "admin").expect(403);
   });
 
   it("keeps follow-ups, referrals, and status changes professional-only", async () => {

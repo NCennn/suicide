@@ -38,17 +38,17 @@ describe("modal lengkapi profil sebelum tes", () => {
     expect(wrapper.get("#profile-dialog-parentWhatsapp").classes()).toContain("bg-successLight/40");
     expect(wrapper.get("#profile-dialog-age").classes()).not.toContain("bg-successLight/40");
 
-    await wrapper.get("#profile-dialog-age").setValue("22");
-    await wrapper.get("#profile-dialog-activity").setValue("Bekerja");
+    await wrapper.get("#profile-dialog-age").setValue("15");
+    await wrapper.get("#profile-dialog-activity").setValue("Kemoterapi");
     await wrapper.get("#profile-dialog-phone").setValue("08123456789");
     await wrapper.get("form").trigger("submit");
     await flushPromises();
     // Semua isian Profil ikut tersimpan; jenis kelamin kosong dikirim null seperti halaman Profil.
     expect(api.updateProfile).toHaveBeenCalledWith("token", {
       fullName: "",
-      age: 22,
+      age: 15,
       sex: null,
-      activity: "Bekerja",
+      activity: "Kemoterapi",
       phone: "08123456789",
       parentWhatsapp: "6281234567890"
     });

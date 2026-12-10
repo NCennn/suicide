@@ -75,9 +75,8 @@ export const router = createRouter({
       component: ChatView,
       meta: { requiresAuth: true, fullscreen: true }
     },
-    // Setelah tes, atau dari chat selama belum punya penugasan aktif.
+    // Setelah tes, atau dari chat.
     { path: "/pilih-pendamping", component: LecturerView, meta: { requiresAuth: true, roles: ["patient"] } },
-    { path: "/dosen", redirect: "/pilih-pendamping" },
     { path: "/collaboration", redirect: "/chat" },
     // Halaman pasien: profesional untuk pasien yang ditugaskan; admin membaca semua pasien tanpa aksi (keputusan 2026-10-28).
     { path: "/pasien", component: PatientsView, meta: { requiresAuth: true, roles: ["admin", "lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] } },

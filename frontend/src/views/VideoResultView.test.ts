@@ -21,7 +21,7 @@ const statusChange = {
   changedAt: "2026-10-24T05:00:00.000Z",
   changedBy: { fullName: "Sari, M.Psi.", role: "psychologist" }
 };
-const professional = "Dokumen ini disusun berdasarkan analisis yang dilakukan oleh Sari, M.Psi. (Psikolog Internal).";
+const professional = "Dokumen ini disusun berdasarkan analisis yang dilakukan oleh Sari, M.Psi. (Psikolog).";
 // Judul alert kontak darurat; nomor 112/119 juga ada di daftar "Perlu diperhatikan" setiap template.
 const emergency = "Butuh bantuan sekarang?";
 const screened = (prediction: string) => ({
@@ -79,7 +79,7 @@ describe("laporan untuk orang tua dan pimpinan kampus (WhatsApp)", () => {
     const text = wrapper.text();
     expect(text).toContain("Laporan peninjauan profesional");
     expect(text).toContain("Tidak krisis");
-    expect(text).toContain("Diperbarui dari Krisis oleh Sari, M.Psi. (Psikolog Internal)");
+    expect(text).toContain("Diperbarui dari Krisis oleh Sari, M.Psi. (Psikolog)");
     expect(wrapper.find("#reason-title").text()).toBe("Catatan dari Sari, M.Psi.");
     expect(wrapper.findAll("[aria-labelledby='reason-title'] p").map((p) => p.text())).toEqual([statusChange.note]);
     expect(wrapper.findAll("[aria-labelledby='note-title'] p").map((p) => p.text())).toEqual([

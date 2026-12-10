@@ -38,8 +38,8 @@ const selected = computed(() => conversations.value.find((conversation) => Strin
 const counterpart = computed(() => selected.value?.participants[0] ?? null);
 const contactHint = computed(() =>
   auth.user?.role === "patient"
-    ? "Silakan konsultasi dengan pendampingmu, bisa dengan chat dan rekaman video"
-    : "Kontak dikelompokkan per pasien. Buka grup untuk melihat pasien itu dan rekan yang mendampinginya selama konsultasinya belum selesai."
+    ? "Kamu bisa cerita ke pendamping AI sekarang, atau chat dengan psikologmu."
+    : "Kontak dikelompokkan per remaja. Buka grup untuk melihat remaja itu dan rekan yang mendampinginya."
 );
 
 const isProfessional = computed(() => ["lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"].includes(auth.user?.role ?? ""));
@@ -306,7 +306,7 @@ onBeforeUnmount(() => {
       <div v-if="!selectedId" class="flex flex-1 flex-col items-center justify-center gap-2 bg-neutral-light/50 p-8 text-center">
         <RiChat3Line class="h-8 w-8 text-neutral-400" aria-hidden="true" />
         <p class="text-body-lg text-neutral-600">Pilih percakapan untuk membaca pesan.</p>
-        <p class="max-w-reading text-body-sm text-neutral-500">Kirim pesan ke pendamping atau psikolog. Pesan hanya bisa dibaca oleh kamu dan lawan bicaramu.</p>
+        <p class="max-w-reading text-body-sm text-neutral-500">Kirim pesan ke psikolog atau perawat jiwamu. Pesan hanya dibaca oleh kamu dan lawan bicaramu.</p>
       </div>
       <template v-else>
         <header class="flex h-16 shrink-0 items-center gap-3 border-b border-neutral-100 px-3 sm:px-5">

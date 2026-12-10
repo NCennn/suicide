@@ -18,7 +18,7 @@ import {
 
 // Profesional: setiap akses data pasien diperiksa terhadap penugasan aktif di service. Admin: membaca semua pasien (keputusan 2026-10-28).
 export const careRoutes = Router();
-careRoutes.use(authenticate, authorize(["lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse", "admin"]));
+careRoutes.use(authenticate, authorize(["lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"]));
 careRoutes.get("/patients", asyncHandler(listMyPatientsController));
 careRoutes.get("/patients/:patientId", asyncHandler(patientRecordController));
 careRoutes.get("/patients/:patientId/videos/:sessionId", asyncHandler(patientVideoReportController));

@@ -81,7 +81,7 @@ describe("catatan profesional lain di halaman pasien", () => {
     expect(section.text()).toContain("Dirujuk: sulit tidur dua minggu.");
     expect(section.text()).toContain("Pak Budi (Pendamping)");
     // Tag tanpa "Pendampingan"; tombol cukup berlabel "Chat", nama penulis untuk pembaca layar.
-    expect(section.text()).toContain("Psikolog internal");
+    expect(section.text()).toContain("Psikolog");
     expect(section.text()).not.toContain("Pendampingan");
     expect(section.get("button").attributes("aria-label")).toBe("Chat Pak Budi");
     expect(section.text()).not.toContain("Catatan saya sendiri.");
