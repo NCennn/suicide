@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isSimulatedScreening, simulateScreening } from "../src/services/screeningSimulation.js";
-import type { DepressionStatus } from "../src/models/consultationFlow.js";
+import type { DepressionStatus } from "../src/models/videoSession.js";
 
 function questionnaire(score: number) {
   let remaining = score;

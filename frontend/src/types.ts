@@ -1,4 +1,4 @@
-export type Role = "patient" | "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse" | "parent" | "admin";
+export type Role = "patient" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse" | "parent" | "admin";
 
 export type SafeUser = {
   id: string;
@@ -14,47 +14,23 @@ export type SafeUser = {
   whatsapp?: string | null;
 };
 
-export type ConsultationTrack = "lecturer_only" | "lecturer_then_psychologist";
-export type ConsultationStepState = "done" | "current" | "upcoming" | "skipped";
 // Kunci sama dengan kelas di videoReportTemplates (label dan warna status).
 export type DepressionStatus = "tidak_krisis" | "krisis" | "percobaan_bunuh_diri";
 
-export type Consultation = {
-  id: string;
-  track: ConsultationTrack;
-  status: "with_lecturer" | "with_psychologist" | "with_external_psychologist" | "with_psychiatrist" | "completed";
-  // null = alur lama sebelum tes terpadu.
-  depressionStatus: DepressionStatus | null;
-  steps: Array<{ label: string; state: ConsultationStepState }>;
-  recommendedAt: string | null;
-  externalPsychologistRecommendedAt: string | null;
-  psychiatristRecommendedAt: string | null;
-  completedAt: string | null;
-  updatedAt: string;
-  // Hanya di laporan lengkap: profesional tahap saat ini; null bila belum ditetapkan atau alur selesai.
-  professional?: Pick<Person, "fullName" | "role"> | null;
-};
-
 export type PatientProfileData = {
-  studentId: string | null;
-  university: string | null;
   sex: "male" | "female" | null;
   age?: number | null;
   activity?: string | null;
   phone: string | null;
   // Hanya dikirim ke pemilik profil.
   parentWhatsapp?: string | null;
-  faculty?: string | null;
-  studyProgram?: string | null;
 };
 
 export type Person = { id: string; fullName: string; role: Role };
 
 export type Contact = Person & {
   conversationId: string | null;
-  // Hanya untuk pasien: profesional yang sedang mendampingi selama alur konsultasi terbaru belum selesai.
-  inConsultation: boolean;
-  // Hanya rekan pendamping (bagi profesional): pasien yang sama-sama didampingi, selama kasusnya belum selesai.
+  // Hanya rekan pendamping (bagi profesional): pasien yang sama-sama didampingi.
   patients?: Array<{ id: string; fullName: string }>;
 };
 
@@ -71,15 +47,6 @@ export type ConversationSummary = {
 export type MediaNoteKind = "voice" | "video";
 
 export type ChatMessage = { id: string; senderId: string; body: string; mediaKind: MediaNoteKind | null; mediaMime: string | null; createdAt: string };
-
-export type CampusLeaderContact = {
-  id: string;
-  name: string;
-  level: "rector" | "dean" | "head_of_program";
-  faculty: string | null;
-  studyProgram: string | null;
-  whatsapp: string;
-};
 
 export type Assignment = {
   id: string;
@@ -103,8 +70,7 @@ export type FollowUpNote = {
   author: Person | null;
 };
 
-// Perubahan status depresi oleh psikolog internal, psikolog, atau psikiater; tampil di Riwayat tes di bawah tes yang bersangkutan,
-// masing-masing dengan laporan peninjauan (Docs/06 keputusan P).
+// Perubahan status risiko oleh psikolog atau psikiater; tampil di Riwayat tes di bawah tes yang bersangkutan.
 export type DepressionStatusChange = {
   id: string;
   videoSessionId: string;
@@ -128,12 +94,10 @@ export type CarePatientSummary = {
   // null untuk admin: daftar semua pasien, tanpa penugasan.
   assignmentId: string | null;
   assignedAt: string | null;
-  patient: { id: string; fullName: string; studentId: string | null; university: string | null };
+  patient: { id: string; fullName: string };
   lastReportAt: string | null;
   reportCount: number;
-  // Status alur konsultasi tes terbaru; null bila pasien belum punya tes.
-  consultationStatus: Consultation["status"] | null;
-  // Status risiko dari alur yang sama; null bila belum ada tes.
+  // Status risiko dari tes terbaru; null bila belum ada tes.
   depressionStatus: DepressionStatus | null;
 };
 
@@ -143,7 +107,7 @@ export type VideoReportSummary = {
   recordedAt: string | null;
   results: Array<Pick<VideoScreening["results"][number], "model" | "prediction" | "probabilities">>;
   disclaimer: string | null;
-  consultation: Consultation | null;
+  depressionStatus: DepressionStatus | null;
   simulation?: VideoScreening["simulation"];
 };
 
@@ -207,11 +171,11 @@ export type VideoSessionDetail = {
   questionTimeline: { index: number; shownAtMs: number }[] | null;
   expressionSummary: ExpressionSummary | null;
   screeningReport: VideoScreening | null;
+  depressionStatus: DepressionStatus | null;
   phq9?: Phq9Result | null;
   recordedAt: string | null;
   hasMedia: boolean;
-  consultation: Consultation | null;
-  // Terbaru dulu; bila ada, laporan dibuka sebagai laporan peninjauan (Docs/06 keputusan P).
+  // Terbaru dulu; bila ada, laporan dibuka sebagai laporan peninjauan.
   statusChanges: DepressionStatusChange[];
 };
 

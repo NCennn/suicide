@@ -8,8 +8,6 @@ const userFindByPk = vi.fn();
 const userFindAll = vi.fn();
 const assignmentCount = vi.fn();
 const assignmentFindAll = vi.fn();
-const flowFindOne = vi.fn();
-const flowFindAll = vi.fn();
 const memberFindAll = vi.fn();
 const memberFindOne = vi.fn();
 const conversationFindAll = vi.fn();
@@ -20,7 +18,6 @@ const transaction = vi.fn();
 vi.mock("../src/models/index.js", () => ({
   PatientProfile: { findOne: profileFindOne },
   Assignment: { count: assignmentCount, findAll: assignmentFindAll },
-  ConsultationFlow: { findOne: flowFindOne, findAll: flowFindAll },
   Conversation: { findAll: conversationFindAll },
   ConversationMember: { findAll: memberFindAll, findOne: memberFindOne, count: vi.fn() },
   Message: { findOne: messageFindOne, findAll: messageFindAll },
@@ -42,20 +39,12 @@ beforeEach(() => {
 });
 
 describe("starting conversations", () => {
-  // Dosen lewat nomor HP dosen setelah tes, psikolog setelah rujukan dosen; tanpa penugasan aktif kontak disamarkan sebagai 404.
-  it("lets a patient contact a lecturer only while assigned", async () => {
-    userFindByPk.mockResolvedValue({ id: 10, role: "lecturer", status: "active" });
-    assignmentCount.mockResolvedValue(0);
-    await expect(startConversation({ id: "1", role: "patient" }, "10")).rejects.toMatchObject({ status: 404 });
-    expect(transaction).not.toHaveBeenCalled();
-    assignmentCount.mockResolvedValue(1);
-    await expect(startConversation({ id: "1", role: "patient" }, "10")).resolves.toEqual({ conversationId: "50", created: true });
-  });
-
-  it("lets a patient contact a psychologist without an assignment", async () => {
-    userFindByPk.mockResolvedValue({ id: 10, role: "psychologist", status: "active" });
-    assignmentCount.mockResolvedValue(0);
-    await expect(startConversation({ id: "1", role: "patient" }, "10")).resolves.toEqual({ conversationId: "50", created: true });
+  it("lets a patient contact any active professional role without an assignment", async () => {
+    for (const role of ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"]) {
+      userFindByPk.mockResolvedValue({ id: 10, role, status: "active" });
+      assignmentCount.mockResolvedValue(0);
+      await expect(startConversation({ id: "1", role: "patient" }, "10")).resolves.toEqual({ conversationId: "50", created: true });
+    }
   });
 
   it("does not let a patient start a chat with another patient", async () => {
@@ -79,24 +68,20 @@ describe("starting conversations", () => {
   });
 });
 
-describe("contacts in consultation", () => {
-  it("lists only a patient's assigned professionals, marked while the latest consultation is ongoing", async () => {
-    assignmentFindAll.mockResolvedValue([{ professionalId: 10 }]);
-    userFindAll.mockResolvedValue([{ id: 10, fullName: "Dosen Pendamping", role: "lecturer" }]);
-    flowFindOne.mockResolvedValue({ status: "with_lecturer" });
-    expect((await listContacts({ id: "1", role: "patient" })).map((contact) => contact.inConsultation)).toEqual([true]);
-    // Bukan lagi semua dosen aktif: hanya profesional dengan penugasan aktif ke pasien ini.
+describe("patient contacts", () => {
+  it("lists all active clinical professionals for a patient", async () => {
+    userFindAll.mockResolvedValue([
+      { id: 10, fullName: "Ns. Ani", role: "psychiatric_nurse" },
+      { id: 11, fullName: "Dr. Budi", role: "psychiatrist" }
+    ]);
+    const contacts = await listContacts({ id: "1", role: "patient" });
+    expect(contacts.map((contact) => contact.fullName)).toEqual(["Ns. Ani", "Dr. Budi"]);
     expect(userFindAll).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ status: "active" }) }));
-    flowFindOne.mockResolvedValue({ status: "completed" });
-    expect((await listContacts({ id: "1", role: "patient" })).map((contact) => contact.inConsultation)).toEqual([false]);
   });
 });
 
 describe("care team contacts", () => {
   const psychologist = { id: "10", role: "psychologist" };
-  const openCase = [{ patientId: 1, status: "with_psychologist", recommendedAt: new Date() }];
-  const closedCase = [{ patientId: 1, status: "completed", completedBy: 10, recommendedAt: new Date() }];
-  // Penugasan aktif psikolog internal ini ke pasien 1, lalu penugasan aktif profesional lain ke pasien yang sama.
   function assigned(colleagues: Array<{ id: number; fullName: string; role: string }>) {
     assignmentFindAll.mockImplementation(async ({ where }) =>
       where.professionalId === psychologist.id ? [{ patientId: 1 }] : colleagues.map((professional) => ({ patientId: 1, professional, patient: { id: 1, fullName: "Budi" } }))
@@ -107,36 +92,26 @@ describe("care team contacts", () => {
     userFindAll.mockResolvedValue([{ id: 1, fullName: "Budi", role: "patient" }]);
   });
 
-  it("lists colleagues on the same open case with the shared patient, but not ones not yet referred", async () => {
+  it("lists colleagues actively assigned to the same patient", async () => {
     assigned([
-      { id: 20, fullName: "Dosen Pendamping", role: "lecturer" },
-      { id: 40, fullName: "Psikiater Belum Dirujuk", role: "psychiatrist" }
+      { id: 20, fullName: "Ns. Sari", role: "psychiatric_nurse" },
+      { id: 40, fullName: "Dr. Eko", role: "psychiatrist" }
     ]);
-    flowFindAll.mockResolvedValue(openCase);
     const contacts = await listContacts(psychologist);
     expect(contacts.map((contact) => [contact.fullName, contact.patients?.map((patient) => patient.fullName)])).toEqual([
       ["Budi", undefined],
-      ["Dosen Pendamping", ["Budi"]]
+      ["Dr. Eko", ["Budi"]],
+      ["Ns. Sari", ["Budi"]]
     ]);
   });
 
-  it("drops colleagues once the case is closed", async () => {
-    assigned([{ id: 20, fullName: "Dosen Pendamping", role: "lecturer" }]);
-    flowFindAll.mockResolvedValue(closedCase);
-    expect((await listContacts(psychologist)).map((contact) => contact.fullName)).toEqual(["Budi"]);
-  });
-
-  it("lets a professional start a chat only with a colleague on the same open case", async () => {
-    assigned([{ id: 20, fullName: "Dosen Pendamping", role: "lecturer" }]);
-    userFindByPk.mockResolvedValue({ id: 20, role: "lecturer", status: "active" });
-    flowFindAll.mockResolvedValue(openCase);
+  it("lets a professional start a chat only with a colleague assigned to the same patient", async () => {
+    assigned([{ id: 20, fullName: "Ns. Sari", role: "psychiatric_nurse" }]);
+    userFindByPk.mockResolvedValue({ id: 20, role: "psychiatric_nurse", status: "active" });
     await expect(startConversation(psychologist, "20")).resolves.toEqual({ conversationId: "50", created: true });
 
     transaction.mockClear();
-    flowFindAll.mockResolvedValue(closedCase);
-    await expect(startConversation(psychologist, "20")).rejects.toMatchObject({ status: 404 });
-    userFindByPk.mockResolvedValue({ id: 21, role: "lecturer", status: "active" });
-    flowFindAll.mockResolvedValue(openCase);
+    userFindByPk.mockResolvedValue({ id: 21, role: "psychiatric_nurse", status: "active" });
     await expect(startConversation(psychologist, "21")).rejects.toMatchObject({ status: 404 });
     expect(transaction).not.toHaveBeenCalled();
   });
@@ -185,7 +160,7 @@ describe("new messages", () => {
         { conversationId: 51, joinedAt: at("08:00"), lastReadAt: at("10:00") },
         { conversationId: 52, joinedAt: at("08:00"), lastReadAt: at("09:00") }
       ])
-      .mockResolvedValueOnce([50, 51, 52].map((conversationId) => ({ conversationId, User: { id: 10, fullName: "Bu Dosen", role: "lecturer" } })));
+      .mockResolvedValueOnce([50, 51, 52].map((conversationId) => ({ conversationId, User: { id: 10, fullName: "Ns. Sari", role: "psychiatric_nurse" } })));
     conversationFindAll.mockResolvedValue([50, 51, 52].map((id) => ({ id, subject: null, createdAt: at("08:00") })));
     messageFindAll.mockResolvedValueOnce([{ id: 1 }, { id: 2 }, { id: 3 }]).mockResolvedValueOnce([
       { id: 1, conversationId: 50, senderId: 10, body: "Halo", mediaKind: null, createdAt: at("09:30") },
@@ -262,7 +237,7 @@ describe("parent relationship safeguards", () => {
     }
     userFindByPk.mockResolvedValue(parent);
     for (const members of [
-      [{ userId: 20, User: parent }, { userId: 2, User: { role: "lecturer" } }],
+      [{ userId: 20, User: parent }, { userId: 2, User: { role: "psychiatric_nurse" } }],
       [{ userId: 20, User: parent }, { userId: 1, User: { role: "patient" } }, { userId: 2, User: { role: "patient" } }]
     ]) {
       memberFindAll.mockResolvedValue(members);

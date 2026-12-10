@@ -11,14 +11,14 @@ vi.mock("../src/models/index.js", () => ({ User: { findByPk } }));
 const { authenticate } = await import("../src/middleware/authenticate.js");
 
 function run(baseUrl: string, path: string) {
-  const token = jwt.sign({ role: "lecturer" }, secret, { subject: "7" });
+  const token = jwt.sign({ role: "psychiatric_nurse" }, secret, { subject: "7" });
   const req = { baseUrl, path, header: () => `Bearer ${token}` } as unknown as Request;
   const next = vi.fn();
   return authenticate(req, {} as Response, next as NextFunction).then(() => next.mock.calls[0][0]);
 }
 
 describe("authenticate: password awal wajib diganti", () => {
-  beforeEach(() => findByPk.mockResolvedValue({ id: "7", role: "lecturer", status: "active", mustChangePassword: true }));
+  beforeEach(() => findByPk.mockResolvedValue({ id: "7", role: "psychiatric_nurse", status: "active", mustChangePassword: true }));
 
   it("menolak rute lain dengan PASSWORD_CHANGE_REQUIRED", async () => {
     const error = await run("/api/v1/care", "/patients");
@@ -33,7 +33,7 @@ describe("authenticate: password awal wajib diganti", () => {
   });
 
   it("membuka semua rute setelah password diganti", async () => {
-    findByPk.mockResolvedValue({ id: "7", role: "lecturer", status: "active", mustChangePassword: false });
+    findByPk.mockResolvedValue({ id: "7", role: "psychiatric_nurse", status: "active", mustChangePassword: false });
     expect(await run("/api/v1/care", "/patients")).toBeUndefined();
   });
 });

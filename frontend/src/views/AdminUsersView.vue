@@ -27,7 +27,7 @@ const form = reactive({
   password: ""
 });
 
-const staffRoles = new Set(["lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse", "parent"]);
+const staffRoles = new Set(["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse", "parent"]);
 
 async function load() {
   if (!auth.token) return;

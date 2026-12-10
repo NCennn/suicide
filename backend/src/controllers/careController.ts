@@ -1,16 +1,17 @@
 import type { Request, Response } from "express";
 import { HttpError } from "../errors/httpError.js";
 import { ok } from "../utils/apiResponse.js";
-import { validateConsultationNote, validateDepressionStatusInput, validateFollowUpInput } from "../validators/careValidators.js";
+import { validateDepressionStatusInput, validateFollowUpInput } from "../validators/careValidators.js";
 import { requireId } from "../validators/collaborationValidators.js";
-import { createFollowUp, getPatientRecord, getPatientVideoMedia, getPatientVideoReport, listMyPatients, updateFollowUp } from "../services/careService.js";
 import {
-  completeConsultation,
-  recommendExternalPsychologist,
-  recommendPsychiatrist,
-  recommendPsychologist,
-  updateDepressionStatus
-} from "../services/consultationFlowService.js";
+  createFollowUp,
+  getPatientRecord,
+  getPatientVideoMedia,
+  getPatientVideoReport,
+  listMyPatients,
+  updateDepressionStatus,
+  updateFollowUp
+} from "../services/careService.js";
 
 function requireUser(req: Request) {
   if (!req.user) throw new HttpError(401, "UNAUTHENTICATED", "Authentication is required");
@@ -45,24 +46,8 @@ export async function updateFollowUpController(req: Request, res: Response) {
   res.json(ok({ followUp }));
 }
 
-export async function recommendPsychologistController(req: Request, res: Response) {
-  res.json(ok({ consultation: await recommendPsychologist(requireUser(req), requireId(req.params.flowId, "flowId"), validateConsultationNote(req.body)) }));
-}
-
-export async function recommendExternalPsychologistController(req: Request, res: Response) {
-  res.json(ok({ consultation: await recommendExternalPsychologist(requireUser(req), requireId(req.params.flowId, "flowId"), validateConsultationNote(req.body)) }));
-}
-
-export async function recommendPsychiatristController(req: Request, res: Response) {
-  res.json(ok({ consultation: await recommendPsychiatrist(requireUser(req), requireId(req.params.flowId, "flowId"), validateConsultationNote(req.body)) }));
-}
-
-export async function completeConsultationController(req: Request, res: Response) {
-  res.json(ok({ consultation: await completeConsultation(requireUser(req), requireId(req.params.flowId, "flowId"), validateConsultationNote(req.body)) }));
-}
-
 export async function updateDepressionStatusController(req: Request, res: Response) {
   const { status, note } = validateDepressionStatusInput(req.body);
-  const consultation = await updateDepressionStatus(requireUser(req), requireId(req.params.flowId, "flowId"), status, note);
-  res.json(ok({ consultation }));
+  const result = await updateDepressionStatus(requireUser(req), requireId(req.params.sessionId, "sessionId"), status, note);
+  res.json(ok(result));
 }

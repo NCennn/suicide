@@ -1,6 +1,5 @@
 import { HttpError } from "../errors/httpError.js";
-import type { Phq9Result } from "../models/videoSession.js";
-import type { DepressionStatus } from "../models/consultationFlow.js";
+import type { DepressionStatus, Phq9Result } from "../models/videoSession.js";
 
 // Aturan simulasi pengguna, belum tervalidasi untuk penilaian klinis.
 export function simulateScreening(report: object, phq9: Phq9Result | null | undefined, modelPrediction: DepressionStatus) {

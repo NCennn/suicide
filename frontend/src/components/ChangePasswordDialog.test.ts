@@ -20,7 +20,7 @@ function render() {
   const pinia = createPinia();
   setActivePinia(pinia);
   const auth = useAuthStore();
-  auth.user = { id: "7", email: "dosen@example.com", fullName: "Dosen", role: "lecturer", status: "active", mustChangePassword: true };
+  auth.user = { id: "7", email: "perawat@example.com", fullName: "Ns. Sari", role: "psychiatric_nurse", status: "active", mustChangePassword: true };
   return { wrapper: mount(ChangePasswordDialog, { global: { plugins: [pinia] } }), auth };
 }
 

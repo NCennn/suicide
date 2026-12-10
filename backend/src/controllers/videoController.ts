@@ -2,8 +2,7 @@ import type { Request, Response } from "express";
 import { HttpError } from "../errors/httpError.js";
 import { ok } from "../utils/apiResponse.js";
 import { validateBrowserScreeningResult, validatePhq9Input, validateRecordedVideoInput } from "../validators/videoValidators.js";
-import { listDepressionStatusChanges } from "../services/consultationFlowService.js";
-import { getMyVideoMediaPath, getMyVideoSession, grantVideoConsent, listMyVideoSessions, listVideoReportsForPatient, prepareScreening, recordVideoSession, runScreening, startVideoSession, storeVideoChunk, storeVideoMedia, submitVideoPhq9 } from "../services/videoService.js";
+import { getMyVideoMediaPath, getMyVideoSession, grantVideoConsent, listDepressionStatusChanges, listMyVideoSessions, listVideoReportsForPatient, prepareScreening, recordVideoSession, runScreening, startVideoSession, storeVideoChunk, storeVideoMedia, submitVideoPhq9 } from "../services/videoService.js";
 
 function requirePatient(req: Request) {
   if (!req.user) {

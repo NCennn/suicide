@@ -1,5 +1,4 @@
 import { createRouter, createWebHistory } from "vue-router";
-import { api } from "./api";
 import { useAuthStore } from "./stores/auth";
 import LoginView from "./views/LoginView.vue";
 import RegisterView from "./views/RegisterView.vue";
@@ -7,7 +6,7 @@ import ForgotPasswordView from "./views/ForgotPasswordView.vue";
 import DashboardView from "./views/DashboardView.vue";
 import TestView from "./views/TestView.vue";
 import ChatView from "./views/ChatView.vue";
-import LecturerView from "./views/LecturerView.vue";
+import CompanionView from "./views/CompanionView.vue";
 import ResultsView from "./views/ResultsView.vue";
 import VideoResultView from "./views/VideoResultView.vue";
 import ProfileView from "./views/ProfileView.vue";
@@ -33,11 +32,11 @@ export const router = createRouter({
     { path: "/", component: LandingView },
     { path: "/edukasi", component: ArticlesView },
     { path: "/edukasi/:slug", component: ArticleDetailView },
-    { path: "/kelola-artikel", component: ManageArticlesView, meta: { requiresAuth: true, roles: ["admin", "lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] } },
+    { path: "/kelola-artikel", component: ManageArticlesView, meta: { requiresAuth: true, roles: ["admin", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] } },
     {
       path: "/kelola-artikel/:id(\\d+|baru)",
       component: ArticleEditorView,
-      meta: { requiresAuth: true, roles: ["admin", "lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"], fullscreen: true }
+      meta: { requiresAuth: true, roles: ["admin", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"], fullscreen: true }
     },
     { path: "/login", component: LoginView, meta: { guestOnly: true } },
     { path: "/register", component: RegisterView, meta: { guestOnly: true } },
@@ -46,28 +45,16 @@ export const router = createRouter({
     {
       path: "/dashboard",
       component: DashboardView,
-      meta: { requiresAuth: true },
-      // Pasien yang sudah tes tapi belum memvalidasi nomor dosen (belum punya penugasan aktif) mendarat di /dosen untuk tes terakhirnya
-      // saat masuk ke area aplikasi: aplikasi dibuka, setelah login/daftar, atau dari halaman publik (beranda situs, edukasi; meta START_LOCATION
-      // juga kosong). Dari halaman aplikasi (tombol kembali, Beranda) dasbor tetap terbuka. Gagal memuat data tidak menghalangi dasbor.
-      beforeEnter: async (_to, from) => {
-        const auth = useAuthStore();
-        if (auth.user?.role !== "patient" || !auth.token || from.meta.requiresAuth) return true;
-        const data = await Promise.all([api.assignments(auth.token), api.myVideoReports(auth.token)]).catch(() => null);
-        const latest = data?.[1].videos[0];
-        if (!data || !latest || data[0].assignments.some((assignment) => assignment.status === "active")) return true;
-        return { path: "/pilih-pendamping", query: { hasil: latest.id } };
-      }
+      meta: { requiresAuth: true }
     },
     // Tes = rekaman video, PHQ-9, dan analisis; alamat lama dialihkan.
     { path: "/tes", component: TestView, meta: { requiresAuth: true, roles: ["patient"] } },
     { path: "/questionnaire", redirect: "/tes" },
     { path: "/video", redirect: "/tes" },
     { path: "/hasil", component: ResultsView, meta: { requiresAuth: true, roles: ["patient"] } },
-    // Tautan lama ke laporan terpisah dibuka ke daftar hasil.
     { path: "/hasil/:id", redirect: "/hasil" },
     { path: "/hasil/video/:id", component: VideoResultView, meta: { requiresAuth: true, report: true, roles: ["patient"] } },
-    // Dicetak worker WhatsApp menjadi PDF untuk orang tua dan pimpinan kampus; data disisipkan worker, jadi tanpa login (Docs/06 keputusan M).
+    // Dicetak worker WhatsApp menjadi PDF untuk orang tua; data disisipkan worker, jadi tanpa login.
     { path: "/laporan/whatsapp", component: VideoResultView, props: { shared: true, embedded: true }, meta: { report: true } },
     { path: "/profil", component: ProfileView, meta: { requiresAuth: true } },
     {
@@ -75,17 +62,12 @@ export const router = createRouter({
       component: ChatView,
       meta: { requiresAuth: true, fullscreen: true }
     },
-    // Setelah tes, atau dari chat selama belum punya penugasan aktif.
-    { path: "/pilih-pendamping", component: LecturerView, meta: { requiresAuth: true, roles: ["patient"] } },
-    { path: "/dosen", redirect: "/pilih-pendamping" },
+    { path: "/pilih-pendamping", component: CompanionView, meta: { requiresAuth: true, roles: ["patient"] } },
     { path: "/collaboration", redirect: "/chat" },
-    // Halaman pasien: profesional untuk pasien yang ditugaskan; admin membaca semua pasien tanpa aksi (keputusan 2026-10-28).
-    { path: "/pasien", component: PatientsView, meta: { requiresAuth: true, roles: ["admin", "lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] } },
-    // Halaman pasien = laporan tes terakhir: tata letak laporan (tanpa navbar & navigasi bawah aplikasi di ponsel).
-    { path: "/pasien/:id", component: PatientDetailView, meta: { requiresAuth: true, report: true, roles: ["admin", "lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] } },
-    { path: "/pasien/:id/riwayat", component: PatientHistoryView, meta: { requiresAuth: true, roles: ["admin", "lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] } },
-    // Halaman laporan pasien dipakai ulang; patientId mengalihkan pemuatan ke endpoint /care.
-    { path: "/pasien/:patientId/hasil/video/:id", component: VideoResultView, meta: { requiresAuth: true, report: true, roles: ["admin", "lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] } },
+    { path: "/pasien", component: PatientsView, meta: { requiresAuth: true, roles: ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] } },
+    { path: "/pasien/:id", component: PatientDetailView, meta: { requiresAuth: true, report: true, roles: ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] } },
+    { path: "/pasien/:id/riwayat", component: PatientHistoryView, meta: { requiresAuth: true, roles: ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] } },
+    { path: "/pasien/:patientId/hasil/video/:id", component: VideoResultView, meta: { requiresAuth: true, report: true, roles: ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] } },
     { path: "/penugasan", component: AssignmentsView, meta: { requiresAuth: true, roles: ["admin"] } },
     { path: "/pengguna", component: AdminUsersView, meta: { requiresAuth: true, roles: ["admin"] } }
   ]

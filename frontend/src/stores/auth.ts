@@ -68,7 +68,7 @@ export const useAuthStore = defineStore("auth", {
         this.loading = false;
       }
     },
-    async register(payload: { email: string; password: string; fullName: string; studentId?: string; parentWhatsapp: string }) {
+    async register(payload: { email: string; password: string; fullName: string; parentWhatsapp: string }) {
       this.loading = true;
       this.error = null;
       try {

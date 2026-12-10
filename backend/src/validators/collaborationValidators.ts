@@ -1,6 +1,5 @@
 import { HttpError } from "../errors/httpError.js";
 import { parseId } from "./ids.js";
-import { parseWhatsappNumber } from "./profileValidators.js";
 
 export function requireId(value: unknown, field: string): string {
   return String(parseId(value, field));
@@ -16,12 +15,6 @@ export function optionalSearch(value: unknown): string | undefined {
 export function validateStartConversation(body: unknown) {
   if (!body || typeof body !== "object") throw new HttpError(400, "VALIDATION_ERROR", "Request body is invalid");
   return { participantId: requireId((body as Record<string, unknown>).participantId, "participantId") };
-}
-
-// Dinormalisasi sama dengan nomor yang diisi dosen di Profil (users.whatsapp), jadi "0812…" dan "+62 812…" cocok.
-export function validateLecturerPhone(body: unknown) {
-  if (!body || typeof body !== "object") throw new HttpError(400, "VALIDATION_ERROR", "Request body is invalid");
-  return { phone: parseWhatsappNumber((body as Record<string, unknown>).phone, "phone") };
 }
 
 export function validateAssignmentInput(body: unknown) {

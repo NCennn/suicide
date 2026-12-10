@@ -28,7 +28,6 @@ const tabs = computed(() => {
   switch (auth.user?.role) {
     case "patient":
       return [home, { to: "/tes", label: "Tes", icon: RiFileList3Line }, { to: "/hasil", label: "Hasil", icon: RiBarChartBoxLine }, { to: "/chat", label: "Chat", icon: RiChat3Line }, profile];
-    case "lecturer":
     case "psychologist":
     case "external_psychologist":
     case "psychiatrist":

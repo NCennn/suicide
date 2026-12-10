@@ -5,9 +5,9 @@ import { parseId } from "../src/validators/ids.js";
 
 describe("profile validators", () => {
   it("trims values and turns empty strings into null", () => {
-    expect(validateProfileInput({ fullName: "  Sari  ", university: "", sex: "female", phone: "+62 812-3456-7890" })).toEqual({
+    expect(validateProfileInput({ fullName: "  Sari  ", activity: "", sex: "female", phone: "+62 812-3456-7890" })).toEqual({
       fullName: "Sari",
-      university: null,
+      activity: null,
       sex: "female",
       phone: "6281234567890"
     });

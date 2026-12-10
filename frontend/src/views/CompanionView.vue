@@ -85,8 +85,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <PageHeader title-id="lecturer-title" title="Pendamping" />
-  <section class="page [&>:first-child]:mt-0" aria-labelledby="lecturer-title">
+  <PageHeader title-id="companion-title" title="Pendamping" />
+  <section class="page [&>:first-child]:mt-0" aria-labelledby="companion-title">
     <div class="mx-auto max-w-xl space-y-6">
       <AppAlert v-if="resultId" tone="success" title="Tes selesai">
         <p>Jawabanmu tersimpan. Pilih pendamping untuk mulai konsultasi lewat chat.</p>

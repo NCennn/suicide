@@ -12,10 +12,10 @@ Input kosong, belum lengkap, mengandung karakter lain, atau nomor negara lain
 tetap utuh untuk validasi; `+0…` tidak diubah menjadi nomor Indonesia.
 Normalisasi format tidak memverifikasi kepemilikan atau keaktifan nomor.
 
-Metode API untuk OTP, registrasi, profil, penugasan dosen, pengguna admin, dan
-pimpinan kampus menormalisasi field nomor sebelum serialisasi, termasuk saat
-submit tanpa blur. Field opsional tetap tidak dikirim bila tidak diberikan;
-`null` tetap dipertahankan untuk pengosongan. Payload pemanggil tidak diubah.
+Metode API untuk OTP, registrasi, profil, pengguna admin menormalisasi field nomor
+sebelum serialisasi, termasuk saat submit tanpa blur. Field opsional tetap tidak
+dikirim bila tidak diberikan; `null` tetap dipertahankan untuk pengosongan. Payload
+pemanggil tidak diubah.
 Login OTP menormalisasi state sebelum menangkap generasi permintaan agar
 perpindahan fokus ke kode tidak mereset OTP.
 

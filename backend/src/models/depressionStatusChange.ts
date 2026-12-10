@@ -1,15 +1,15 @@
 import { DataTypes, Model, type CreationOptional, type InferAttributes, type InferCreationAttributes } from "sequelize";
 import { sequelize } from "../config/database.js";
-import { depressionStatuses, type DepressionStatus } from "./consultationFlow.js";
+import { depressionStatuses, type DepressionStatus, VideoSession } from "./videoSession.js";
 import { User } from "./user.js";
 
-// Perubahan status depresi oleh psikolog internal, psikolog, atau psikiater; satu baris = satu laporan peninjauan (Docs/06 keputusan P).
+// Perubahan status risiko oleh psikolog atau psikiater; satu baris = satu laporan peninjauan.
 export class DepressionStatusChange extends Model<InferAttributes<DepressionStatusChange>, InferCreationAttributes<DepressionStatusChange>> {
   declare id: CreationOptional<number>;
-  declare flowId: number;
+  declare videoSessionId: number;
   declare fromStatus: DepressionStatus;
   declare toStatus: DepressionStatus;
-  // Alasan wajib dari profesional; NULL hanya untuk perubahan sebelum alasan diwajibkan (dipindahkan dari audit_logs).
+  // Alasan wajib dari profesional; NULL hanya untuk catatan lama sebelum alasan diwajibkan.
   declare note: string | null;
   declare changedBy: number;
   declare createdAt: CreationOptional<Date>;
@@ -19,7 +19,7 @@ export class DepressionStatusChange extends Model<InferAttributes<DepressionStat
 DepressionStatusChange.init(
   {
     id: { type: DataTypes.INTEGER.UNSIGNED, autoIncrement: true, primaryKey: true },
-    flowId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, field: "flow_id" },
+    videoSessionId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, field: "video_session_id" },
     fromStatus: { type: DataTypes.ENUM(...depressionStatuses), allowNull: false, field: "from_status" },
     toStatus: { type: DataTypes.ENUM(...depressionStatuses), allowNull: false, field: "to_status" },
     note: { type: DataTypes.TEXT, allowNull: true },
@@ -30,4 +30,5 @@ DepressionStatusChange.init(
   { sequelize, tableName: "depression_status_changes", underscored: true }
 );
 
+DepressionStatusChange.belongsTo(VideoSession, { foreignKey: "videoSessionId" });
 DepressionStatusChange.belongsTo(User, { foreignKey: "changedBy", as: "professional" });

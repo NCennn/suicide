@@ -2,10 +2,6 @@ import { HttpError } from "../errors/httpError.js";
 
 export type ProfileInput = {
   fullName?: string;
-  studentId?: string | null;
-  university?: string | null;
-  faculty?: string | null;
-  studyProgram?: string | null;
   sex?: "male" | "female" | null;
   age?: number | null;
   activity?: string | null;
@@ -50,15 +46,6 @@ export function validateProfileInput(body: unknown): ProfileInput {
     if (!fullName) throw new HttpError(400, "VALIDATION_ERROR", "fullName is required");
     input.fullName = fullName;
   }
-  const studentId = optionalText(record.studentId, "studentId", 64);
-  if (studentId !== undefined) input.studentId = studentId;
-  const university = optionalText(record.university, "university", 160);
-  if (university !== undefined) input.university = university;
-  // Teks bebas; wajib diisi sebelum tes (diperiksa saat tes dimulai) karena menentukan dekan/kaprodi penerima WhatsApp.
-  const faculty = optionalText(record.faculty, "faculty", 160);
-  if (faculty !== undefined) input.faculty = faculty;
-  const studyProgram = optionalText(record.studyProgram, "studyProgram", 160);
-  if (studyProgram !== undefined) input.studyProgram = studyProgram;
 
   if (record.sex !== undefined) {
     if (record.sex !== null && record.sex !== "" && record.sex !== "male" && record.sex !== "female") {
@@ -72,8 +59,8 @@ export function validateProfileInput(body: unknown): ProfileInput {
       input.age = null;
     } else {
       const parsed = typeof record.age === "number" ? record.age : Number(String(record.age).trim());
-      if (!Number.isInteger(parsed) || parsed < 1 || parsed > 120) {
-        throw new HttpError(400, "VALIDATION_ERROR", "age must be a valid age between 1 and 120");
+      if (!Number.isInteger(parsed) || parsed < 10 || parsed > 18) {
+        throw new HttpError(400, "VALIDATION_ERROR", "Aplikasi ini untuk usia 10–18 tahun");
       }
       input.age = parsed;
     }

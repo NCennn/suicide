@@ -6,26 +6,23 @@ export function dashboardTitle(role: Role | undefined): string {
       return "Dashboard Orang Tua";
     case "admin":
       return "Dashboard Admin";
-    case "lecturer":
-      return "Dashboard Pendamping";
     case "psychologist":
-      return "Dashboard Psikolog Internal";
-    case "external_psychologist":
       return "Dashboard Psikolog";
+    case "external_psychologist":
+      return "Dashboard Psikolog Mitra";
     case "psychiatrist":
       return "Dashboard Psikiater";
     case "psychiatric_nurse":
       return "Dashboard Perawat Spesialis Jiwa";
     default:
-      return "Dashboard Pasien";
+      return "Dashboard Remaja";
   }
 }
 
 export const roleNames: Record<Role, string> = {
-  patient: "Pasien",
-  lecturer: "Pendamping",
-  psychologist: "Psikolog Internal",
-  external_psychologist: "Psikolog",
+  patient: "Remaja",
+  psychologist: "Psikolog",
+  external_psychologist: "Psikolog Mitra",
   psychiatrist: "Psikiater",
   psychiatric_nurse: "Perawat Spesialis Jiwa",
   parent: "Orang Tua",
@@ -35,8 +32,8 @@ export const roleNames: Record<Role, string> = {
 export const followUpStatusLabels: Record<FollowUpStatus, string> = {
   no_action: "Belum ada tindakan",
   periodic_monitoring: "Pemantauan berkala",
-  psychologist_referral: "Pendampingan psikolog internal",
-  external_psychologist: "Pendampingan psikolog eksternal",
+  psychologist_referral: "Pendampingan psikolog",
+  external_psychologist: "Pendampingan psikolog mitra",
   psychiatrist_referral: "Pendampingan psikiater",
   completed: "Selesai"
 };
@@ -44,7 +41,7 @@ export const followUpStatusLabels: Record<FollowUpStatus, string> = {
 // Tag di kartu catatan, tanpa kata "Pendampingan"; pilihan status di formulir catatan tetap memakai label lengkap di atas.
 export const followUpTagLabels: Record<FollowUpStatus, string> = {
   ...followUpStatusLabels,
-  psychologist_referral: "Psikolog internal",
-  external_psychologist: "Psikolog eksternal",
+  psychologist_referral: "Psikolog",
+  external_psychologist: "Psikolog mitra",
   psychiatrist_referral: "Psikiater"
 };

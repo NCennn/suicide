@@ -11,10 +11,8 @@ import { useAuthStore } from "../stores/auth";
 const auth = useAuthStore();
 const isPatient = ref(false);
 const isParent = ref(false);
-// Profesional (bukan pasien/admin) dapat menerima notifikasi WhatsApp.
+// Profesional (bukan pasien/orang tua/admin) dapat menerima notifikasi WhatsApp.
 const isProfessional = ref(false);
-// Nomor dosen juga dipakai mahasiswa untuk terhubung sebagai dosen pendamping (/dosen).
-const isLecturer = ref(false);
 const loading = ref(true);
 const loadError = ref<string | null>(null);
 
@@ -36,7 +34,6 @@ onMounted(async () => {
     isPatient.value = result.user.role === "patient";
     isParent.value = result.user.role === "parent";
     isProfessional.value = !isPatient.value && !isParent.value && result.user.role !== "admin";
-    isLecturer.value = result.user.role === "lecturer";
     Object.assign(form, {
       fullName: result.user.fullName,
       whatsapp: result.user.whatsapp ?? "",
@@ -118,7 +115,7 @@ async function changePassword() {
           <div class="grid gap-5 sm:grid-cols-2">
             <div class="field">
               <label for="profile-age" class="field-label">Usia</label>
-              <input id="profile-age" v-model="form.age" class="input" type="number" min="1" max="120" placeholder="Contoh: 21" required />
+              <input id="profile-age" v-model="form.age" class="input" type="number" min="10" max="18" placeholder="Contoh: 15" required />
             </div>
             <div class="field">
               <label for="profile-sex" class="field-label">Jenis kelamin</label>
@@ -130,8 +127,18 @@ async function changePassword() {
             </div>
           </div>
           <div class="field">
-            <label for="profile-activity" class="field-label">Aktivitas</label>
-            <input id="profile-activity" v-model="form.activity" class="input" maxlength="160" placeholder="Contoh: Bekerja, Pelajar, Wirausaha" required />
+            <label for="profile-activity" class="field-label">Fase pengobatan saat ini</label>
+            <select id="profile-activity" v-model="form.activity" class="input" required>
+              <option value="">Pilih fase pengobatan</option>
+              <option value="Baru didiagnosis">Baru didiagnosis</option>
+              <option value="Kemoterapi">Kemoterapi</option>
+              <option value="Radioterapi">Radioterapi</option>
+              <option value="Pascaoperasi">Pascaoperasi</option>
+              <option value="Pemeliharaan">Pemeliharaan</option>
+              <option value="Relaps">Relaps</option>
+              <option value="Paliatif">Paliatif</option>
+              <option value="Remisi">Remisi</option>
+            </select>
           </div>
           <div class="field">
             <label for="profile-phone" class="field-label">No. handphone</label>
@@ -152,7 +159,7 @@ async function changePassword() {
               required
             />
             <p id="profile-parent-wa-hint" class="field-hint">
-              Wajib. Setiap perubahan tahap konsultasi dan status hasil tesmu dikirim otomatis ke nomor ini. Skor tidak dikirim.
+              Wajib. Pemberitahuan hasil skrining dan perubahan status risiko dikirim otomatis ke nomor ini. Skor tidak dikirim.
             </p>
           </div>
         </template>
@@ -175,8 +182,7 @@ async function changePassword() {
             aria-describedby="profile-wa-hint"
           />
           <p id="profile-wa-hint" class="field-hint">
-            <template v-if="isLecturer">Pasien memasukkan nomor ini setelah tes untuk terhubung dengan Anda sebagai pendamping; jika dikosongkan, pasien tidak dapat terhubung. </template>
-            Untuk notifikasi WhatsApp saat Anda mendapat pasien baru dan saat ada pesan chat yang belum dibaca lebih dari 1 jam. Kosongkan untuk berhenti
+            Untuk notifikasi WhatsApp saat Anda mendapat remaja baru dan saat ada pesan chat yang belum dibaca lebih dari 1 jam. Kosongkan untuk berhenti
             menerima.
           </p>
         </div>

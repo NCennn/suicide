@@ -16,7 +16,7 @@ const fullscreen = computed(() => route.meta.fullscreen === true);
 const report = computed(() => route.meta.report === true);
 // Halaman tidak dirender sampai password awal diganti: server menolak datanya (PASSWORD_CHANGE_REQUIRED).
 const mustChangePassword = computed(() => auth.user?.mustChangePassword === true);
-const isEditor = computed(() => ["admin", "lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"].includes(auth.user?.role ?? ""));
+const isEditor = computed(() => ["admin", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"].includes(auth.user?.role ?? ""));
 
 async function logout() {
   await auth.logout();
@@ -78,7 +78,7 @@ const navActive = "!text-primary-800 bg-primary-light";
       <div class="mx-auto flex max-w-page flex-col gap-4 px-4 py-8 text-body-md text-neutral-600 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
         <div class="max-w-reading">
           <BrandLogo class="mb-3" />
-          <p>&copy; 2026 Lenntera. Skrining awal kesehatan mental, bukan pengganti diagnosis profesional.</p>
+          <p>&copy; 2026 Lenntera. Pendampingan untuk remaja dengan kanker. Bukan pengganti penilaian psikolog atau psikiater.</p>
         </div>
         <nav aria-label="Tautan footer" class="flex gap-6">
           <RouterLink :to="{ path: '/', hash: '#tentang' }" class="hover:text-primary-800">Tentang</RouterLink>

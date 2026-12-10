@@ -43,23 +43,23 @@ const consentFindOne = vi.fn();
 const profileFindOne = vi.fn();
 const videoCreate = vi.fn();
 const videoUpdate = vi.fn();
-const flowCount = vi.fn().mockResolvedValue(0);
+const statusChangeFindAll = vi.fn().mockResolvedValue([]);
 vi.mock("../src/models/index.js", () => ({
   Consent: { findOne: consentFindOne },
-  ConsultationFlow: { findOne: vi.fn(), count: flowCount },
+  DepressionStatusChange: { findAll: statusChangeFindAll },
   PatientProfile: { findOne: profileFindOne },
+  User: {},
   VideoSession: { findOne, create: videoCreate, update: videoUpdate },
   depressionStatuses: ["tidak_krisis", "krisis", "percobaan_bunuh_diri"],
   sequelize: { transaction: (callback: (transaction: string) => unknown) => callback("tx") }
 }));
 vi.mock("../src/services/auditService.js", () => ({ writeAudit: vi.fn() }));
-const requireNoActiveConsultation = vi.fn();
-const createFlow = vi.fn();
-vi.mock("../src/services/consultationFlowService.js", () => ({ createFlow, listFlowsBySource: vi.fn(), presentConsultation: vi.fn(), requireNoActiveConsultation }));
+const enqueueScreeningWhatsapp = vi.fn();
+vi.mock("../src/services/screeningWhatsappService.js", () => ({ enqueueScreeningWhatsapp }));
 
 const { getMyVideoMediaPath, getMyVideoSession, prepareScreening, runScreening, startVideoSession, storeVideoChunk, submitVideoPhq9 } = await import("../src/services/videoService.js");
 
-const recorded = (id: number, extra: Record<string, unknown> = {}) => ({ id, storageKey: `u/${id}.video`, screeningReport: null, update: vi.fn(), ...extra });
+const recorded = (id: number, extra: Record<string, unknown> = {}) => ({ id, storageKey: `u/${id}.video`, screeningReport: null, depressionStatus: null, update: vi.fn(), ...extra });
 
 describe("video screening = test result", () => {
   it("is disabled unless SCREENING_DIR is set", async () => {
@@ -76,7 +76,7 @@ describe("video screening = test result", () => {
     expect(spawn).not.toHaveBeenCalled();
   });
 
-  it("saves the report and opens one consultation flow with the model class, in one transaction", async () => {
+  it("saves the report and depression status with WhatsApp notifications in one transaction", async () => {
     env.screeningDir = "/screening";
     const session = recorded(3);
     findOne.mockResolvedValue(session);
@@ -84,30 +84,31 @@ describe("video screening = test result", () => {
     expect(spawn.mock.calls[0][0]).toBe(path.join(path.resolve(process.cwd(), "/screening"), ".venv/bin/python"));
     expect(spawn.mock.calls[0][1]).toEqual(["screening_worker.py", "--model-dir", path.resolve(process.cwd(), "/model")]);
     expect(sent.at(-1)).toMatchObject({ session: 3, path: path.resolve(process.cwd(), "/media/u/3.video"), final: true });
-    expect(session.update).toHaveBeenCalledWith({ screeningReport: workerReport }, { transaction: "tx" });
-    expect(createFlow).toHaveBeenCalledWith(3, 5, "krisis", "tx");
+    expect(session.update).toHaveBeenCalledWith({ screeningReport: workerReport, depressionStatus: "krisis" }, { transaction: "tx" });
+    expect(enqueueScreeningWhatsapp).toHaveBeenCalledWith(session, "krisis", "tx", true);
   });
 
   it("accepts numeric ids from MySQL columns", async () => {
     env.screeningDir = "/screening";
-    findOne.mockResolvedValue(recorded(20));
+    const session = recorded(20);
+    findOne.mockResolvedValue(session);
     await expect(runScreening(42 as unknown as string, "20")).resolves.toEqual(workerReport);
-    expect(createFlow).toHaveBeenLastCalledWith(20, 42, "krisis", "tx");
+    expect(enqueueScreeningWhatsapp).toHaveBeenLastCalledWith(session, "krisis", "tx", true);
   });
 
-  it("allows finishing another test even while a previous consultation is open", async () => {
+  it("allows finishing another test without consultation flow limits", async () => {
     env.screeningDir = "/screening";
-    createFlow.mockClear();
-    findOne.mockResolvedValue(recorded(9));
+    enqueueScreeningWhatsapp.mockClear();
+    const session = recorded(9);
+    findOne.mockResolvedValue(session);
     await expect(runScreening("7", "9")).resolves.toEqual(workerReport);
-    expect(createFlow).toHaveBeenCalledWith(9, 7, "krisis", "tx");
+    expect(enqueueScreeningWhatsapp).toHaveBeenCalledWith(session, "krisis", "tx", true);
   });
 
   it("returns the saved result on retry without running the model again", async () => {
     env.screeningDir = "/screening";
-    const session = recorded(10, { screeningReport: workerReport });
+    const session = recorded(10, { screeningReport: workerReport, depressionStatus: "krisis" });
     findOne.mockResolvedValue(session);
-    flowCount.mockResolvedValueOnce(1);
     const calls = sent.length;
     await expect(runScreening("patient-a", "10")).resolves.toEqual(workerReport);
     expect(sent.length).toBe(calls);
@@ -116,14 +117,14 @@ describe("video screening = test result", () => {
 
   it("fails with 502 and saves nothing for an unknown model class", async () => {
     env.screeningDir = "/screening";
-    createFlow.mockClear();
+    enqueueScreeningWhatsapp.mockClear();
     const original = workerReport.results[0].prediction;
     workerReport.results[0].prediction = "sedang_berat";
     const session = recorded(11);
     findOne.mockResolvedValue(session);
     await expect(runScreening("patient-a", "11")).rejects.toMatchObject({ status: 502 });
     expect(session.update).not.toHaveBeenCalled();
-    expect(createFlow).not.toHaveBeenCalled();
+    expect(enqueueScreeningWhatsapp).not.toHaveBeenCalled();
     workerReport.results[0].prediction = original;
   });
 
@@ -158,19 +159,18 @@ describe("browser screening verification", () => {
     expect(sent).toHaveLength(calls);
   });
 
-  it("prepares features without saving a report or opening a flow", async () => {
-    createFlow.mockClear();
+  it("prepares features without saving a report", async () => {
+    enqueueScreeningWhatsapp.mockClear();
     const session = recorded(31);
     findOne.mockResolvedValue(session);
     await expect(prepareScreening("5", "31")).resolves.toEqual({ features: workerFeatures });
     expect(sent.at(-1)).toMatchObject({ session: 31, prepare: true });
     expect(session.update).not.toHaveBeenCalled();
-    expect(createFlow).not.toHaveBeenCalled();
+    expect(enqueueScreeningWhatsapp).not.toHaveBeenCalled();
   });
 
   it("uses the saved result on a prepare retry", async () => {
-    findOne.mockResolvedValue(recorded(32, { screeningReport: workerReport }));
-    flowCount.mockResolvedValueOnce(1);
+    findOne.mockResolvedValue(recorded(32, { screeningReport: workerReport, depressionStatus: "krisis" }));
     const calls = sent.length;
     await expect(prepareScreening("5", "32")).resolves.toEqual({ screening: workerReport });
     expect(sent).toHaveLength(calls);
@@ -180,20 +180,20 @@ describe("browser screening verification", () => {
     const session = recorded(33);
     findOne.mockResolvedValue(session);
     await expect(runScreening("5", "33", { modelId: workerReport.modelId, probabilities: [0.10000001, 0.8, 0.09999999] })).resolves.toEqual(workerReport);
-    expect(session.update).toHaveBeenCalledWith({ screeningReport: workerReport }, { transaction: "tx" });
+    expect(session.update).toHaveBeenCalledWith({ screeningReport: workerReport, depressionStatus: "krisis" }, { transaction: "tx" });
   });
 
-  it("rejects altered probabilities or a stale model before saving or opening a flow", async () => {
+  it("rejects altered probabilities or a stale model before saving", async () => {
     for (const result of [
       { modelId: workerReport.modelId, probabilities: [0.9, 0.05, 0.05] },
       { modelId: "b".repeat(64), probabilities: [0.1, 0.8, 0.1] }
     ]) {
-      createFlow.mockClear();
+      enqueueScreeningWhatsapp.mockClear();
       const session = recorded(34);
       findOne.mockResolvedValue(session);
       await expect(runScreening("5", "34", result)).rejects.toMatchObject({ status: 409, code: "SCREENING_RESULT_MISMATCH" });
       expect(session.update).not.toHaveBeenCalled();
-      expect(createFlow).not.toHaveBeenCalled();
+      expect(enqueueScreeningWhatsapp).not.toHaveBeenCalled();
     }
   });
 });
@@ -207,7 +207,7 @@ describe("PHQ-9 after recording", () => {
     env.screeningDir = "/screening";
     videoUpdate.mockReset().mockResolvedValue([1]);
     vi.mocked(writeAudit).mockClear();
-    createFlow.mockClear();
+    enqueueScreeningWhatsapp.mockClear();
   });
 
   it("only accepts the patient's own recorded video with media and current consent", async () => {
@@ -227,7 +227,7 @@ describe("PHQ-9 after recording", () => {
     expect(result).toMatchObject({ ...input, totalScore: 13, submittedAt: expect.any(String) });
     expect(videoUpdate).toHaveBeenCalledWith({ phq9: result }, expect.objectContaining({ where: expect.objectContaining({ id: 40, userId: "5", status: "recorded" }) }));
     expect(writeAudit).toHaveBeenCalledWith({ actorUserId: "5", action: "video.phq9.submitted", targetType: "video_session", targetId: 40 });
-    expect(createFlow).not.toHaveBeenCalled();
+    expect(enqueueScreeningWhatsapp).not.toHaveBeenCalled();
   });
 
   it("preserves the first submission and safely handles retries and concurrent identical submissions", async () => {
@@ -260,7 +260,7 @@ describe("PHQ-9 after recording", () => {
     await expect(prepareScreening("5", "40")).rejects.toMatchObject({ code: "PHQ9_REQUIRED" });
     await expect(runScreening("5", "40")).rejects.toMatchObject({ code: "PHQ9_REQUIRED" });
     expect(sent).toHaveLength(calls);
-    expect(createFlow).not.toHaveBeenCalled();
+    expect(enqueueScreeningWhatsapp).not.toHaveBeenCalled();
   });
 
   it("keeps the model classification separate from PHQ-9 and exposes saved answers through the owned report", async () => {
@@ -268,13 +268,13 @@ describe("PHQ-9 after recording", () => {
     const session = currentSession({ phq9 });
     findOne.mockResolvedValue(session);
     await expect(runScreening("5", "40")).resolves.toEqual(workerReport);
-    expect(createFlow).toHaveBeenCalledWith(40, 5, "krisis", "tx");
+    expect(enqueueScreeningWhatsapp).toHaveBeenCalledWith(session, "krisis", "tx", true);
     await expect(getMyVideoSession("5", "40")).resolves.toMatchObject({ phq9 });
   });
 });
 
 describe("integrated test start (video = stage 1)", () => {
-  it("requires the current consent, the parent number, and faculty/study program before recording", async () => {
+  it("requires the current consent and the parent number before recording", async () => {
     consentFindOne.mockResolvedValue(null);
     await expect(startVideoSession("patient-a")).rejects.toMatchObject({ status: 403, code: "CONSENT_REQUIRED" });
     expect(consentFindOne).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ policyVersion: "kalbu-video-consent-v0.9" }) }));
@@ -332,17 +332,17 @@ describe("simulation isolation", () => {
     } finally { env.screeningSimulation = false; }
   });
 
-  it("stores an explicitly simulated class without opening a consultation or altering model probabilities", async () => {
+  it("stores an explicitly simulated class without queuing WhatsApp or altering model probabilities", async () => {
     env.screeningDir = "/screening";
     env.screeningSimulation = true;
-    createFlow.mockClear();
+    enqueueScreeningWhatsapp.mockClear();
     const session = recorded(70, { phq9: { version: "phq9-id-v1", answers: [3, 3, 3, 3, 2, 0, 0, 0, 0], totalScore: 14, submittedAt: "2026-12-04T00:00:00Z" } });
     findOne.mockResolvedValue(session);
     try {
       const result = await runScreening("5", "70") as { simulation: { prediction: string }; originalModelReport: object };
       expect(result.simulation.prediction).toBe("tidak_krisis");
       expect(result.originalModelReport).toEqual(workerReport);
-      expect(createFlow).not.toHaveBeenCalled();
+      expect(enqueueScreeningWhatsapp).not.toHaveBeenCalled();
       expect(session.update).toHaveBeenCalledWith({ screeningReport: result }, { transaction: "tx" });
       findOne.mockResolvedValue({ ...session, screeningReport: result });
       const count = sent.length;

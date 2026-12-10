@@ -1,5 +1,5 @@
 import { HttpError } from "../errors/httpError.js";
-import { depressionStatuses, type DepressionStatus } from "../models/consultationFlow.js";
+import { depressionStatuses, type DepressionStatus } from "../models/videoSession.js";
 import { followUpStatuses, type FollowUpStatus } from "../models/followUpNote.js";
 
 export type FollowUpInput = { status: FollowUpStatus; note: string };
@@ -20,12 +20,7 @@ export function validateFollowUpInput(body: unknown): FollowUpInput {
   return { status: record.status as FollowUpStatus, note: validateNote(record.note) };
 }
 
-// Catatan wajib saat profesional merujuk ke tahap berikutnya atau menyelesaikan alur konsultasi.
-export function validateConsultationNote(body: unknown): string {
-  return validateNote((body as Record<string, unknown> | null)?.note);
-}
-
-// Alasan perubahan wajib; dicantumkan di laporan peninjauan (Docs/06 keputusan P).
+// Alasan perubahan wajib; dicantumkan di laporan peninjauan.
 export function validateDepressionStatusInput(body: unknown): { status: DepressionStatus; note: string } {
   const record = body as Record<string, unknown> | null;
   const status = record?.depressionStatus;

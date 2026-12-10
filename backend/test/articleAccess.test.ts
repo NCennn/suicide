@@ -8,7 +8,7 @@ vi.mock("../src/services/auditService.js", () => ({ writeAudit: vi.fn() }));
 
 const { deleteArticle, listMyArticles } = await import("../src/services/articleService.js");
 const admin = { id: "1", role: "admin" as const };
-const lecturer = { id: "2", role: "lecturer" as const };
+const nurse = { id: "2", role: "psychiatric_nurse" as const };
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -16,13 +16,13 @@ describe("article access control", () => {
   it("lets admins manage every article but limits other editors to their own", async () => {
     await listMyArticles(admin);
     expect(findAll).toHaveBeenLastCalledWith(expect.objectContaining({ where: {} }));
-    await listMyArticles(lecturer);
+    await listMyArticles(nurse);
     expect(findAll).toHaveBeenLastCalledWith(expect.objectContaining({ where: { authorId: "2" } }));
   });
 
   it("hides another author's article from a non-admin delete", async () => {
     findOne.mockResolvedValue(null);
-    await expect(deleteArticle(lecturer, "9")).rejects.toMatchObject({ status: 404, code: "ARTICLE_NOT_FOUND" });
+    await expect(deleteArticle(nurse, "9")).rejects.toMatchObject({ status: 404, code: "ARTICLE_NOT_FOUND" });
     expect(findOne).toHaveBeenCalledWith({ where: { id: "9", authorId: "2" } });
   });
 

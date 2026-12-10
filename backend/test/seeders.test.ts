@@ -63,7 +63,7 @@ describe("account seeders (mock database)", () => {
     await demo.up(db);
     const rows = db.bulkInsert.mock.calls[0][1];
     expect(rows.map((row: { role: string }) => row.role).sort()).toEqual([
-      "admin", "external_psychologist", "lecturer", "parent", "patient", "psychiatric_nurse", "psychiatrist", "psychologist"
+      "admin", "external_psychologist", "parent", "patient", "psychiatric_nurse", "psychiatrist", "psychologist"
     ]);
     expect(rows.every((row: { email: string; whatsapp?: string }) => row.email.endsWith("@kalbu.test") && !row.whatsapp)).toBe(true);
   });

@@ -16,7 +16,7 @@ HTMLDialogElement.prototype.close = function () {
   this.removeAttribute("open");
 };
 
-const saved: PatientProfileData = { studentId: null, university: null, sex: null, age: 22, activity: "Bekerja", phone: null, parentWhatsapp: "6281234567890", faculty: null, studyProgram: null };
+const saved: PatientProfileData = { sex: null, age: 15, activity: "Kemoterapi", phone: "628123456789", parentWhatsapp: "6281234567890" };
 
 function render(profile: PatientProfileData | null) {
   const pinia = createPinia();
@@ -38,8 +38,8 @@ describe("modal lengkapi profil sebelum tes", () => {
     expect(wrapper.get("#profile-dialog-parentWhatsapp").classes()).toContain("bg-successLight/40");
     expect(wrapper.get("#profile-dialog-age").classes()).not.toContain("bg-successLight/40");
 
-    await wrapper.get("#profile-dialog-age").setValue("22");
-    await wrapper.get("#profile-dialog-activity").setValue("Bekerja");
+    await wrapper.get("#profile-dialog-age").setValue("15");
+    await wrapper.get("#profile-dialog-activity").setValue("Kemoterapi");
     await wrapper.get("#profile-dialog-phone").setValue("08123456789");
     await wrapper.get("#profile-dialog-phone").trigger("blur");
     await wrapper.get("form").trigger("submit");
@@ -47,9 +47,9 @@ describe("modal lengkapi profil sebelum tes", () => {
     // Semua isian Profil ikut tersimpan; jenis kelamin kosong dikirim null seperti halaman Profil.
     expect(api.updateProfile).toHaveBeenCalledWith("token", {
       fullName: "",
-      age: 22,
+      age: 15,
       sex: null,
-      activity: "Bekerja",
+      activity: "Kemoterapi",
       phone: "628123456789",
       parentWhatsapp: "6281234567890"
     });

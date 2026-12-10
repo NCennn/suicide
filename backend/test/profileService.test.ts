@@ -32,7 +32,7 @@ describe("parent profile identity", () => {
   });
 
   it("keeps professional self phone updates working", async () => {
-    userFindByPk.mockResolvedValue({ id: 10, role: "lecturer", status: "active", update });
+    userFindByPk.mockResolvedValue({ id: 10, role: "psychiatric_nurse", status: "active", update });
     await updateProfile("10", { whatsapp: "6281234567890" });
     expect(update).toHaveBeenCalledTimes(1);
     expect(update).toHaveBeenCalledWith({ whatsapp: "6281234567890" }, { transaction: {} });

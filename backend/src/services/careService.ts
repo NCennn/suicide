@@ -1,25 +1,31 @@
 import { Op } from "sequelize";
 import { HttpError } from "../errors/httpError.js";
-import { Assignment, ConsultationFlow, FollowUpNote, PatientProfile, User, VideoSession } from "../models/index.js";
+import {
+  Assignment,
+  DepressionStatusChange,
+  FollowUpNote,
+  PatientProfile,
+  User,
+  VideoSession,
+  sequelize,
+  type DepressionStatus
+} from "../models/index.js";
 import type { FollowUpInput } from "../validators/careValidators.js";
 import { writeAudit } from "./auditService.js";
-import { visiblePatientIds } from "./collaborationService.js";
-import { listDepressionStatusChanges } from "./consultationFlowService.js";
-import { getVideoSessionForPatient, listVideoReportsForPatient, videoMediaFile } from "./videoService.js";
+import { enqueueScreeningWhatsapp } from "./screeningWhatsappService.js";
+import { getVideoSessionForPatient, listStatusChangesForSessions, listVideoReportsForPatient, videoMediaFile } from "./videoService.js";
 
 type Professional = { id: string; role: string };
 
-// Profesional hanya mengakses pasien dengan penugasan aktif yang lolos visiblePatientIds (rujukan; kasus yang sudah ditutup
-// hanya untuk profesional yang menutupnya); selain itu disamarkan sebagai 404.
+// Profesional hanya mengakses pasien dengan penugasan aktif; selain itu disamarkan sebagai 404.
 async function requireActiveAssignment(professional: Professional, patientId: string) {
   const assignment = await Assignment.findOne({ where: { professionalId: professional.id, patientId, status: "active" } });
-  if (!assignment || (await visiblePatientIds(professional, [patientId])).length === 0) {
+  if (!assignment) {
     throw new HttpError(404, "PATIENT_NOT_FOUND", "Patient not found");
   }
   return assignment;
 }
 
-// Admin membaca rekam semua pasien tanpa penugasan (aksi tulisnya ditolak di route); id selain pasien disamarkan sebagai 404.
 async function requireReadAccess(viewer: Professional, patientId: string) {
   if (viewer.role === "admin") {
     if (!(await User.findOne({ where: { id: patientId, role: "patient" }, attributes: ["id"] }))) {
@@ -32,10 +38,8 @@ async function requireReadAccess(viewer: Professional, patientId: string) {
 
 type PatientEntry = { assignmentId: string | null; assignedAt: Date | null; patientId: string; patient?: User };
 
-// Admin: semua pasien, tanpa penugasan. Profesional: pasien dengan penugasan aktif yang lolos visiblePatientIds.
 async function listPatientEntries(viewer: Professional): Promise<PatientEntry[]> {
   if (viewer.role === "admin") {
-    // shortcut: semua pasien dalam satu respons (tab dan pencarian di klien); tambah paginasi bila pasien mencapai ribuan.
     const patients = await User.findAll({ where: { role: "patient" }, attributes: ["id", "fullName", "status"], order: [["createdAt", "DESC"]] });
     return patients.map((patient) => ({ assignmentId: null, assignedAt: null, patientId: patient.id, patient }));
   }
@@ -44,15 +48,12 @@ async function listPatientEntries(viewer: Professional): Promise<PatientEntry[]>
     include: [{ model: User, as: "patient", attributes: ["id", "fullName", "status"] }],
     order: [["createdAt", "DESC"]]
   });
-  const visible = new Set(await visiblePatientIds(viewer, active.map((assignment) => String(assignment.patientId))));
-  return active
-    .filter((assignment) => visible.has(String(assignment.patientId)))
-    .map((assignment) => ({
-      assignmentId: assignment.id,
-      assignedAt: assignment.createdAt,
-      patientId: assignment.patientId,
-      patient: (assignment as Assignment & { patient?: User }).patient
-    }));
+  return active.map((assignment) => ({
+    assignmentId: assignment.id,
+    assignedAt: assignment.createdAt,
+    patientId: assignment.patientId,
+    patient: (assignment as Assignment & { patient?: User }).patient
+  }));
 }
 
 function presentNote(note: FollowUpNote & { author?: User }) {
@@ -72,44 +73,31 @@ export async function listMyPatients(professional: Professional) {
   const patientIds = entries.map((entry) => entry.patientId);
   if (patientIds.length === 0) return [];
 
-  // Tes = rekaman yang sudah punya hasil skrining.
-  const [profiles, latestReports, flows] = await Promise.all([
-    PatientProfile.findAll({ where: { userId: { [Op.in]: patientIds } }, attributes: ["userId", "studentId", "university"] }),
-    VideoSession.findAll({
-      where: { userId: { [Op.in]: patientIds }, status: "recorded", screeningReport: { [Op.ne]: null } },
-      attributes: ["userId", "recordedAt"],
-      order: [["recordedAt", "DESC"]]
-    }),
-    ConsultationFlow.findAll({ where: { patientId: { [Op.in]: patientIds } }, attributes: ["patientId", "status", "depressionStatus"], order: [["createdAt", "DESC"]] })
-  ]);
+  const latestReports = await VideoSession.findAll({
+    where: { userId: { [Op.in]: patientIds }, status: "recorded", screeningReport: { [Op.ne]: null } },
+    attributes: ["userId", "recordedAt", "depressionStatus"],
+    order: [["recordedAt", "DESC"]]
+  });
 
   return entries.map((entry) => {
-    const profile = profiles.find((item) => String(item.userId) === String(entry.patientId));
     const latest = latestReports.find((report) => String(report.userId) === String(entry.patientId));
-    const flow = flows.find((item) => String(item.patientId) === String(entry.patientId));
     return {
-      // null untuk admin (semua pasien, tanpa penugasan).
       assignmentId: entry.assignmentId,
       assignedAt: entry.assignedAt,
       patient: {
         id: entry.patientId,
-        fullName: entry.patient?.fullName ?? "",
-        studentId: profile?.studentId ?? null,
-        university: profile?.university ?? null
+        fullName: entry.patient?.fullName ?? ""
       },
       lastReportAt: latest?.recordedAt ?? null,
       reportCount: latestReports.filter((report) => String(report.userId) === String(entry.patientId)).length,
-      // Status pasien mengikuti alur konsultasi tes terbaru, sama dengan halaman detail pasien.
-      consultationStatus: flow?.status ?? null,
-      // Status risiko alur yang sama (awal dari model video, dapat diperbarui psikolog/psikiater).
-      depressionStatus: flow?.depressionStatus ?? null
+      depressionStatus: latest?.depressionStatus ?? null
     };
   });
 }
 
 export async function getPatientRecord(professional: Professional, patientId: string) {
   await requireReadAccess(professional, patientId);
-  const [patient, profile, videos, notes, statusChanges] = await Promise.all([
+  const [patient, profile, videos, notes] = await Promise.all([
     User.findByPk(patientId, { attributes: ["id", "fullName", "email"] }),
     PatientProfile.findOne({ where: { userId: patientId } }),
     listVideoReportsForPatient(patientId),
@@ -117,10 +105,10 @@ export async function getPatientRecord(professional: Professional, patientId: st
       where: { patientId },
       include: [{ model: User, as: "author", attributes: ["id", "fullName", "role"] }],
       order: [["createdAt", "DESC"]]
-    }),
-    listDepressionStatusChanges(patientId)
+    })
   ]);
   if (!patient) throw new HttpError(404, "PATIENT_NOT_FOUND", "Patient not found");
+  const statusChanges = await listStatusChangesForSessions(videos.map((video) => video.id));
   await writeAudit({ actorUserId: professional.id, action: "care.patient_record.read", targetType: "user", targetId: patientId });
 
   return {
@@ -128,8 +116,8 @@ export async function getPatientRecord(professional: Professional, patientId: st
       id: patient.id,
       fullName: patient.fullName,
       email: patient.email,
-      studentId: profile?.studentId ?? null,
-      university: profile?.university ?? null,
+      age: profile?.age ?? null,
+      activity: profile?.activity ?? null,
       sex: profile?.sex ?? null,
       phone: profile?.phone ?? null
     },
@@ -146,7 +134,6 @@ export async function getPatientVideoReport(professional: Professional, patientI
   return session;
 }
 
-// Rekaman video pasien hanya untuk profesional dengan penugasan aktif dan admin; sesi orang lain disamarkan sebagai 404.
 export async function getPatientVideoMedia(professional: Professional, sessionId: string) {
   const session = await VideoSession.findOne({ where: { id: sessionId, status: "recorded" } });
   if (!session) throw new HttpError(404, "VIDEO_SESSION_NOT_FOUND", "Video session not found");
@@ -156,7 +143,6 @@ export async function getPatientVideoMedia(professional: Professional, sessionId
   return media;
 }
 
-// Catatan menempel pada rekaman tes; rekaman pasien lain disamarkan sebagai 404 oleh requireActiveAssignment.
 export async function createFollowUp(professional: Professional, sessionId: string, input: FollowUpInput) {
   const session = await VideoSession.findOne({ where: { id: sessionId, status: "recorded" }, attributes: ["id", "userId"] });
   if (!session) throw new HttpError(404, "VIDEO_SESSION_NOT_FOUND", "Video session not found");
@@ -169,7 +155,6 @@ export async function createFollowUp(professional: Professional, sessionId: stri
     status: input.status,
     note: input.note
   });
-  // Isi catatan tidak ditulis ke audit log.
   await writeAudit({ actorUserId: professional.id, action: "care.follow_up.created", targetType: "follow_up_note", targetId: String(note.id), metadata: { status: input.status } });
   return presentNote(note);
 }
@@ -181,4 +166,42 @@ export async function updateFollowUp(professional: Professional, noteId: string,
   await note.update({ status: input.status, note: input.note });
   await writeAudit({ actorUserId: professional.id, action: "care.follow_up.updated", targetType: "follow_up_note", targetId: String(note.id), metadata: { status: input.status } });
   return presentNote(note);
+}
+
+const depressionStatusEditors = ["psychologist", "external_psychologist", "psychiatrist"];
+
+export async function updateDepressionStatus(professional: Professional, sessionId: string, status: DepressionStatus, note: string) {
+  if (!depressionStatusEditors.includes(professional.role)) {
+    throw new HttpError(403, "FORBIDDEN", "Your role cannot change the depression status");
+  }
+  const session = await VideoSession.findOne({ where: { id: sessionId, status: "recorded" } });
+  if (!session) throw new HttpError(404, "VIDEO_SESSION_NOT_FOUND", "Video session not found");
+  await requireActiveAssignment(professional, String(session.userId));
+
+  const from = session.depressionStatus;
+  if (!from) throw new HttpError(409, "DEPRESSION_STATUS_UNAVAILABLE", "This screening has no depression status");
+  if (from === status) return { depressionStatus: from };
+
+  await sequelize.transaction(async (transaction) => {
+    const [updated] = await VideoSession.update(
+      { depressionStatus: status },
+      { where: { id: session.id, depressionStatus: from }, transaction }
+    );
+    if (updated === 0) throw new HttpError(409, "DEPRESSION_STATUS_CHANGED", "Depression status has already changed");
+    await session.reload({ transaction });
+    const change = await DepressionStatusChange.create(
+      { videoSessionId: Number(session.id), fromStatus: from, toStatus: status, note, changedBy: Number(professional.id) },
+      { transaction }
+    );
+    await enqueueScreeningWhatsapp(session, status, transaction, true, change.id);
+  });
+
+  await writeAudit({
+    actorUserId: professional.id,
+    action: "video.depression_status_changed",
+    targetType: "video_session",
+    targetId: String(session.id),
+    metadata: { from, to: status }
+  });
+  return { depressionStatus: status };
 }

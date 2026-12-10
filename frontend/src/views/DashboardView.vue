@@ -28,8 +28,8 @@ const auth = useAuthStore();
 const title = computed(() => dashboardTitle(auth.user?.role));
 const role = computed(() => auth.user?.role ?? "");
 
-const isProfessional = computed(() => ["lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"].includes(role.value));
-const canViewCarePatients = computed(() => role.value === "lecturer");
+const isProfessional = computed(() => ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"].includes(role.value));
+const canViewCarePatients = computed(() => isProfessional.value);
 
 // Video panduan terbuka otomatis sampai pertama kali ditutup; setelah itu lewat menu "Video panduan".
 const showTutorial = ref(auth.user?.tutorialSeen === false);
@@ -46,8 +46,7 @@ const actions = computed(() =>
   [
     { to: "/tes", icon: RiFileList3Line, title: "Mulai tes", body: "Rekaman video sambil menjawab pertanyaan, minimal 5 menit dalam satu sesi.", visible: role.value === "patient" },
     { to: "/hasil", icon: RiBarChartBoxLine, title: "Hasil skrining", body: "Lihat riwayat dan perkembangan hasilmu.", visible: role.value === "patient" },
-    { to: "/pasien", icon: RiUserHeartLine, title: "Pasien saya", body: "Lihat hasil pasien yang ditugaskan dan catat pendampingan.", visible: canViewCarePatients.value },
-    { to: "/pasien", icon: RiUserHeartLine, title: "Semua pasien", body: "Lihat hasil tes dan laporan lengkap semua pasien (hanya baca).", visible: role.value === "admin" },
+    { to: "/pasien", icon: RiUserHeartLine, title: "Remaja saya", body: "Lihat hasil remaja yang ditugaskan dan catat pendampingan.", visible: canViewCarePatients.value },
     { to: "/pengguna", icon: RiUserStarLine, title: "Pengguna", body: "Buat akun pendamping dan psikolog, lihat semua pengguna.", visible: role.value === "admin" },
     { to: role.value === "patient" ? "/pilih-pendamping" : "/chat", icon: RiChat3Line, title: "Chat", body: role.value === "patient" ? "Pilih pendamping dan mulai konsultasi lewat chat." : "Balas pesan dari pasien.", visible: role.value !== "admin" },
     { to: "/kelola-artikel", icon: RiEdit2Line, title: "Kelola artikel edukasi", body: "Tulis, perbarui, dan terbitkan artikel.", visible: role.value !== "patient" && role.value !== "parent" },
@@ -76,7 +75,7 @@ onMounted(async () => {
       const patients = active.filter((user) => user.role === "patient");
       stats.value = [
         { label: "Pasien aktif", value: patients.length },
-        { label: "Profesional aktif", value: active.filter((user) => ["lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"].includes(user.role)).length }
+        { label: "Profesional aktif", value: active.filter((user) => ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"].includes(user.role)).length }
       ];
     } else {
       const [{ patients }, { notifications }] = await Promise.all([

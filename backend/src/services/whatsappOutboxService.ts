@@ -2,7 +2,6 @@ import PDFDocument from "pdfkit";
 import { Op } from "sequelize";
 import { HttpError } from "../errors/httpError.js";
 import {
-  ConsultationFlow,
   ConversationMember,
   Message,
   PatientProfile,
@@ -10,29 +9,17 @@ import {
   VideoSession,
   WhatsappOutbox,
   depressionClasses,
-  type ConsultationStatus,
-  type ConsultationTrack,
   type DepressionStatus,
   type WhatsappOutboxKind
 } from "../models/index.js";
-import { consultationSteps, currentProfessional, currentStepIndex, whatsappMessage } from "./consultationFlowService.js";
+import { whatsappMessage } from "./screeningWhatsappService.js";
 import { fullReportConsentPolicies, getVideoSessionForPatient } from "./videoService.js";
 
 export const maxDeliveryAttempts = 5;
 
-type FlowWithPatient = ConsultationFlow & { patient?: User };
+type SessionWithPatient = VideoSession & { User?: User };
 
-// Profesional pendamping pada tahap pesan (sama dengan baris "Konsultasi dengan" di laporan); alur selesai: profesional yang menutupnya.
-async function professionalName(flow: ConsultationFlow, status: ConsultationStatus) {
-  if (status !== "completed") return (await currentProfessional(flow.patientId, status))?.fullName ?? null;
-  const closer = flow.completedBy ? await User.findByPk(flow.completedBy, { attributes: ["fullName"] }) : null;
-  return closer?.fullName ?? null;
-}
-
-// Consent tes alur ini menentukan isi laporan yang dikirim: v0.5 ke atas membawa laporan yang sama dengan di aplikasi (dicetak worker),
-// tes lama tetap PDF ringkasan tanpa skor.
-async function consentPolicy(flow: ConsultationFlow) {
-  const session = flow.videoSessionId ? await VideoSession.findByPk(flow.videoSessionId, { attributes: ["consentPolicyVersion"] }) : null;
+async function consentPolicy(session: VideoSession | undefined) {
   return session?.consentPolicyVersion ?? "";
 }
 
@@ -43,18 +30,13 @@ export function professionalMessage(kind: WhatsappOutboxKind) {
 }
 
 const unreadReminderMs = 60 * 60 * 1000;
-// shortcut: dicek paling sering 5 menit sekali per proses (dipicu polling worker), jadi pengingat bisa terlambat sampai 5 menit;
-// pindahkan ke query agregat bila jumlah percakapan profesional sudah ribuan.
 const sweepIntervalMs = 5 * 60 * 1000;
 let lastSweepAt = 0;
 
-// Satu pengingat per rentetan pesan belum dibaca: dikirim bila pesan tertua yang belum dibaca sudah lebih dari 1 jam dan belum ada
-// pengingat untuk percakapan itu sejak pesan tersebut. Setelah dibuka lagi (lastReadAt maju), pesan berikutnya memulai rentetan baru.
 export async function enqueueUnreadReminders(now = new Date()) {
   if (now.getTime() - lastSweepAt < sweepIntervalMs) return 0;
   lastSweepAt = now.getTime();
   const cutoff = new Date(now.getTime() - unreadReminderMs);
-  // Hanya profesional yang dapat mengisi nomor WhatsApp akun (validasi profil), jadi pasien tidak ikut.
   const members = await ConversationMember.findAll({
     attributes: ["userId", "conversationId", "joinedAt", "lastReadAt"],
     include: [{ model: User, attributes: ["whatsapp"], where: { status: "active", whatsapp: { [Op.ne]: null } } }]
@@ -88,12 +70,11 @@ export async function enqueueUnreadReminders(now = new Date()) {
   return queued;
 }
 
-// Pesan yang menunggu dikirim worker. Isi pesan disusun di sini, bukan disimpan di database.
 export async function listPendingMessages(limit: number) {
   const rows = await WhatsappOutbox.findAll({
     where: { status: "pending" },
     include: [
-      { model: ConsultationFlow, attributes: ["track", "patientId", "completedBy", "videoSessionId"], include: [{ model: User, as: "patient", attributes: ["fullName"] }] }
+      { model: VideoSession, attributes: ["id", "userId", "consentPolicyVersion"], include: [{ model: User, attributes: ["fullName"] }] }
     ],
     order: [["id", "ASC"]],
     limit
@@ -101,16 +82,14 @@ export async function listPendingMessages(limit: number) {
   return Promise.all(
     rows.map(async (row) => {
       if (row.recipient === "professional") return { id: row.id, to: row.toNumber, withReport: false, fullReport: false, body: professionalMessage(row.kind) };
-      const flow = (row as WhatsappOutbox & { ConsultationFlow?: FlowWithPatient }).ConsultationFlow;
-      if (!flow || !row.flowStatus) throw new HttpError(500, "OUTBOX_FLOW_MISSING", "Outbox message has no consultation flow");
-      const professional = await professionalName(flow, row.flowStatus);
+      const session = (row as WhatsappOutbox & { VideoSession?: SessionWithPatient }).VideoSession;
+      if (!session) throw new HttpError(500, "OUTBOX_SESSION_MISSING", "Outbox message has no video session");
       return {
         id: row.id,
         to: row.toNumber,
         withReport: row.withReport,
-        // true: worker mencetak laporan lengkap dari GET /:id/report; false: PDF ringkasan dari GET /:id/report.pdf.
-        fullReport: row.withReport && fullReportConsentPolicies.includes(await consentPolicy(flow)),
-        body: whatsappMessage(flow.patient?.fullName ?? "pasien", flow.track, row.flowStatus, row.depressionStatus ?? null, row.recipient, professional)
+        fullReport: row.withReport && fullReportConsentPolicies.includes(await consentPolicy(session)),
+        body: whatsappMessage(session.User?.fullName ?? "pasien", row.depressionStatus ?? null, row.recipient)
       };
     })
   );
@@ -118,7 +97,6 @@ export async function listPendingMessages(limit: number) {
 
 export type DeliveryResult = { sent: boolean; error?: string };
 
-// Gagal dicoba ulang pada polling berikutnya, sampai batas percobaan lalu ditandai failed.
 export async function recordDeliveryResult(id: string, result: DeliveryResult) {
   const row = await WhatsappOutbox.findByPk(id);
   if (!row) throw new HttpError(404, "OUTBOX_MESSAGE_NOT_FOUND", "Outbox message not found");
@@ -136,38 +114,26 @@ export async function recordDeliveryResult(id: string, result: DeliveryResult) {
   return { id: row.id, status: row.status };
 }
 
-// Isi PDF = data yang sama dengan pesan teks (tanpa skor), sesuai keputusan pemilik proyek 2026-10-23.
 export function reportSummary(
   patientName: string,
-  track: ConsultationTrack,
-  status: ConsultationStatus,
   depressionStatus: DepressionStatus | null,
-  testedAt: Date,
-  professionalName: string | null
+  testedAt: Date
 ) {
-  const steps = consultationSteps[track];
-  const index = currentStepIndex(track, status);
   return [
     ["Nama pasien", patientName],
-    // shortcut: tanggal ditulis dalam WIB; ganti bila kampus di zona waktu lain.
     ["Tanggal tes", testedAt.toLocaleDateString("id-ID", { dateStyle: "long", timeZone: "Asia/Jakarta" })],
-    ["Status hasil skrining", depressionStatus ? `${depressionClasses[depressionStatus].label} (skrining awal, bukan diagnosis)` : "-"],
-    ["Tahap pendampingan", `${steps[index]} (tahap ${index + 1} dari ${steps.length})`],
-    ["Profesional pendamping", professionalName ?? "Belum ditetapkan"]
+    ["Status hasil skrining", depressionStatus ? `${depressionClasses[depressionStatus].label} (skrining awal, bukan diagnosis)` : "-"]
   ] as const;
 }
 
-// Dibuat ulang setiap diminta worker, tidak disimpan; hanya untuk pesan setelah tes yang belum terkirim.
 export async function outboxReportPdf(id: string): Promise<Buffer> {
   const row = await WhatsappOutbox.findByPk(id, {
-    include: [{ model: ConsultationFlow, attributes: ["track", "createdAt", "patientId", "completedBy"], include: [{ model: User, as: "patient", attributes: ["fullName"] }] }]
+    include: [{ model: VideoSession, attributes: ["id", "recordedAt", "createdAt"], include: [{ model: User, attributes: ["fullName"] }] }]
   });
-  const flow = (row as (WhatsappOutbox & { ConsultationFlow?: FlowWithPatient }) | null)?.ConsultationFlow;
-  if (!row?.withReport || row.status !== "pending" || !flow || !row.flowStatus) throw new HttpError(404, "OUTBOX_REPORT_NOT_FOUND", "Outbox report not found");
-  const professional = await professionalName(flow, row.flowStatus);
-  const rows = reportSummary(flow.patient?.fullName ?? "pasien", flow.track, row.flowStatus, row.depressionStatus ?? null, flow.createdAt, professional);
+  const session = (row as (WhatsappOutbox & { VideoSession?: SessionWithPatient }) | null)?.VideoSession;
+  if (!row?.withReport || row.status !== "pending" || !session) throw new HttpError(404, "OUTBOX_REPORT_NOT_FOUND", "Outbox report not found");
+  const rows = reportSummary(session.User?.fullName ?? "pasien", row.depressionStatus ?? null, session.recordedAt ?? session.createdAt);
 
-  // shortcut: font standar Helvetica (WinAnsi) - huruf di luar Latin-1 pada nama tampil salah; sematkan font TTF bila perlu.
   const doc = new PDFDocument({ size: "A4", margin: 56, info: { Title: "Laporan Hasil Tes Lenntera" } });
   const chunks: Buffer[] = [];
   doc.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -175,7 +141,6 @@ export async function outboxReportPdf(id: string): Promise<Buffer> {
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
   });
-  // Kop ringkasan lama: nama aplikasi dan garis tebal lalu tipis; warna dari token Tailwind.
   const left = doc.page.margins.left;
   const right = doc.page.width - doc.page.margins.right;
   doc.fillColor("#34452E").font("Helvetica-Bold").fontSize(18).text("Lenntera", left, 56);
@@ -183,7 +148,7 @@ export async function outboxReportPdf(id: string): Promise<Buffer> {
   doc.strokeColor("#293824").lineWidth(3).moveTo(left, 104).lineTo(right, 104).stroke();
   doc.lineWidth(0.75).moveTo(left, 107.5).lineTo(right, 107.5).stroke();
   doc.fillColor("#262626").font("Helvetica-Bold").fontSize(18).text("Laporan Hasil Tes", left, 128);
-  doc.fillColor("#5D5D5D").font("Helvetica").fontSize(10).text("Status hasil skrining dan tahap pendampingan (tanpa skor)").moveDown(1.5);
+  doc.fillColor("#5D5D5D").font("Helvetica").fontSize(10).text("Status hasil skrining (tanpa skor)").moveDown(1.5);
   for (const [label, value] of rows) doc.fillColor("#262626").font("Helvetica-Bold").fontSize(11).text(label).font("Helvetica").text(value).moveDown(0.6);
   doc
     .moveDown()
@@ -194,22 +159,19 @@ export async function outboxReportPdf(id: string): Promise<Buffer> {
   return done;
 }
 
-// Data laporan untuk dicetak worker dari halaman laporan aplikasi (/laporan/whatsapp); hanya untuk pesan setelah tes atau perubahan
-// status risiko yang belum terkirim. Daftar putih: kelas hasil tes saja, tanpa probabilitas model, transkrip, ekspresi, dan media.
-// Pesan perubahan status membawa laporan peninjauan perubahan itu beserta catatan profesional (Docs/06 keputusan P–R).
 export async function outboxReportData(id: string) {
-  const row = await WhatsappOutbox.findByPk(id, { include: [{ model: ConsultationFlow, attributes: ["patientId", "videoSessionId"] }] });
-  const flow = (row as (WhatsappOutbox & { ConsultationFlow?: ConsultationFlow }) | null)?.ConsultationFlow;
-  const policy = flow ? await consentPolicy(flow) : "";
-  if (!row?.withReport || row.status !== "pending" || !flow?.videoSessionId || !fullReportConsentPolicies.includes(policy)) {
+  const row = await WhatsappOutbox.findByPk(id, { include: [{ model: VideoSession, attributes: ["id", "userId", "consentPolicyVersion"] }] });
+  const sessionInfo = (row as (WhatsappOutbox & { VideoSession?: VideoSession }) | null)?.VideoSession;
+  const policy = await consentPolicy(sessionInfo);
+  if (!row?.withReport || row.status !== "pending" || !sessionInfo || !fullReportConsentPolicies.includes(policy)) {
     throw new HttpError(404, "OUTBOX_REPORT_NOT_FOUND", "Outbox report not found");
   }
-  const patientId = String(flow.patientId);
+  const patientId = String(sessionInfo.userId);
   const review = Boolean(row.statusChangeId);
   const [session, user, profile] = await Promise.all([
-    getVideoSessionForPatient(patientId, String(flow.videoSessionId)),
+    getVideoSessionForPatient(patientId, String(sessionInfo.id)),
     User.findByPk(patientId, { attributes: ["fullName", "email"] }),
-    PatientProfile.findOne({ where: { userId: patientId }, attributes: ["studentId", "university", "sex", "phone"] })
+    PatientProfile.findOne({ where: { userId: patientId }, attributes: ["age", "activity", "sex", "phone"] })
   ]);
   const change = session.statusChanges.find((item) => item.id === row.statusChangeId) ?? null;
   if (review && !change) throw new HttpError(404, "OUTBOX_REPORT_NOT_FOUND", "Outbox report not found");
@@ -217,8 +179,7 @@ export async function outboxReportData(id: string) {
     session: {
       id: session.id,
       recordedAt: session.recordedAt,
-      consultation: session.consultation,
-      // Hanya kelas hasil tes (status awal); probabilitas dan transkrip tidak ikut.
+      depressionStatus: session.depressionStatus,
       screeningReport: {
         results: ((session.screeningReport as { results?: Array<{ model: string; prediction: string }> } | null)?.results ?? []).map(({ model, prediction }) => ({
           model,
@@ -229,8 +190,8 @@ export async function outboxReportData(id: string) {
     patient: {
       fullName: user?.fullName ?? "",
       email: user?.email ?? "",
-      studentId: profile?.studentId ?? null,
-      university: profile?.university ?? null,
+      age: profile?.age ?? null,
+      activity: profile?.activity ?? null,
       sex: profile?.sex ?? null,
       phone: profile?.phone ?? null
     },

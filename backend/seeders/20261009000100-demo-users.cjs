@@ -3,7 +3,6 @@
 const argon2 = require("argon2");
 const users = [
   ["admin@kalbu.test", "Admin Demo", "admin"],
-  ["lecturer@kalbu.test", "Dosen Demo", "lecturer"],
   ["psychologist@kalbu.test", "Psikolog Internal Demo", "psychologist"],
   ["external-psychologist@kalbu.test", "Psikolog Demo", "external_psychologist"],
   ["psychiatrist@kalbu.test", "Psikiater Demo", "psychiatrist"],
@@ -40,7 +39,6 @@ module.exports = {
       await queryInterface.bulkInsert("patient_profiles", [
         {
           user_id: patients[0].id,
-          student_id: "DEMO-PATIENT-001",
           created_at: now,
           updated_at: now
         }
@@ -49,7 +47,10 @@ module.exports = {
   },
 
   async down(queryInterface) {
-    await queryInterface.bulkDelete("patient_profiles", { student_id: "DEMO-PATIENT-001" });
+    const [patients] = await queryInterface.sequelize.query("SELECT id FROM users WHERE email = 'patient@kalbu.test'");
+    if (patients[0]) {
+      await queryInterface.bulkDelete("patient_profiles", { user_id: patients[0].id });
+    }
     await queryInterface.bulkDelete("users", { email: users.map(([email]) => email) });
   }
 };

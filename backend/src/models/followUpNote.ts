@@ -3,7 +3,7 @@ import { sequelize } from "../config/database.js";
 import { VideoSession } from "./videoSession.js";
 import { User } from "./user.js";
 
-// psychologist_referral ditambahkan terakhir (migration 20261024000100) untuk catatan wajib saat dosen merujuk ke psikolog internal.
+// psychologist_referral ditambahkan terakhir (migration 20261024000100) untuk catatan rujukan ke psikolog internal.
 export const followUpStatuses = ["no_action", "periodic_monitoring", "external_psychologist", "psychiatrist_referral", "completed", "psychologist_referral"] as const;
 export type FollowUpStatus = (typeof followUpStatuses)[number];
 

@@ -137,17 +137,14 @@ describe("phone payload normalization without blur", () => {
     vi.stubGlobal("fetch", fetch);
     const registration = Object.freeze({ email: "demo@example.test", fullName: "Demo", password: "test-password", parentWhatsapp: input });
     const profile = Object.freeze({ fullName: "Demo", phone: input, parentWhatsapp: input, whatsapp: input });
-    const staff = Object.freeze({ fullName: "Demo", email: "staff@example.test", password: "test-password", role: "lecturer" as const, whatsapp: input });
-    const leader = Object.freeze({ name: "Demo", level: "rector" as const, faculty: null, studyProgram: null, whatsapp: input });
+    const staff = Object.freeze({ fullName: "Demo", email: "staff@example.test", password: "test-password", role: "psychiatric_nurse" as const, whatsapp: input });
     const cases = [
       { send: () => api.requestParentOtp(input), body: { phone: expected } },
       { send: () => api.verifyParentOtp(input, "012345"), body: { phone: expected, code: "012345" } },
       { send: () => api.register(registration), body: { ...registration, parentWhatsapp: expected } },
       { send: () => api.updateProfile("token", profile), body: { ...profile, phone: expected, parentWhatsapp: expected, whatsapp: expected } },
-      { send: () => api.assignLecturer("token", input), body: { phone: expected } },
       { send: () => api.createStaffUser("token", staff), body: { ...staff, whatsapp: expected } },
-      { send: () => api.updateStaffWhatsapp("token", "1", input), body: { whatsapp: expected } },
-      { send: () => api.createCampusLeader("token", leader), body: { ...leader, whatsapp: expected } }
+      { send: () => api.updateStaffWhatsapp("token", "1", input), body: { whatsapp: expected } }
     ];
     for (const testCase of cases) {
       await testCase.send();
@@ -156,7 +153,6 @@ describe("phone payload normalization without blur", () => {
     expect(registration.parentWhatsapp).toBe(input);
     expect(profile.phone).toBe(input);
     expect(staff.whatsapp).toBe(input);
-    expect(leader.whatsapp).toBe(input);
   });
 
   it("keeps clearing with null and omits absent optional fields", async () => {
@@ -168,7 +164,7 @@ describe("phone payload normalization without blur", () => {
     expect(JSON.parse(fetch.mock.lastCall![1].body)).toEqual({ fullName: "Name only" });
     await api.updateStaffWhatsapp("token", "1", null);
     expect(JSON.parse(fetch.mock.lastCall![1].body)).toEqual({ whatsapp: null });
-    await api.createStaffUser("token", { fullName: "Demo", email: "staff@example.test", password: "test-password", role: "lecturer" });
+    await api.createStaffUser("token", { fullName: "Demo", email: "staff@example.test", password: "test-password", role: "psychiatric_nurse" });
     expect(JSON.parse(fetch.mock.lastCall![1].body)).not.toHaveProperty("whatsapp");
   });
 });
