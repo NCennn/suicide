@@ -4,23 +4,21 @@ import { RouterLink, useRoute, useRouter } from "vue-router";
 import {
   RiArrowLeftLine,
   RiChat3Line,
-  RiCheckboxCircleLine,
   RiCloseLine,
   RiDownload2Line,
   RiEdit2Line,
   RiHistoryLine,
-  RiStickyNoteLine,
-  RiUserSharedLine
+  RiStickyNoteLine
 } from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import FollowUpNoteCard from "../components/FollowUpNoteCard.vue";
 import { api } from "../api";
-import { alertDialog, choiceNoteDialog, noteDialog } from "../dialog";
+import { alertDialog, choiceNoteDialog } from "../dialog";
 import { formatDateTime } from "../format";
 import { printReport } from "../printReport";
 import { useAuthStore } from "../stores/auth";
-import type { Consultation, DepressionStatus, PatientRecord } from "../types";
+import type { DepressionStatus, PatientRecord, VideoReportSummary } from "../types";
 import { reportTemplates } from "../videoReportTemplates";
 import VideoResultView from "./VideoResultView.vue";
 
@@ -31,22 +29,19 @@ const patientId = String(route.params.id);
 const record = ref<PatientRecord | null>(null);
 const error = ref<string | null>(null);
 const saving = ref(false);
-// Laporan yang disematkan memuat datanya sendiri; kunci baru membuatnya memuat ulang setelah tahap atau status berubah.
+// Laporan yang disematkan memuat datanya sendiri; kunci baru membuatnya memuat ulang setelah status berubah.
 const reportKey = ref(0);
 
 // Halaman pasien = laporan tes terakhir (baris teratas Riwayat tes; server mengurutkan terbaru dulu).
 const latest = computed(() => record.value?.videos[0] ?? null);
-// Simulasi tidak menggantikan alur konsultasi nyata terakhir.
-const latestStatus = computed(() => record.value?.videos.find((video) => !video.simulation && video.consultation) ?? null);
 
 // Catatan pendampingan profesional lain untuk tes yang ditampilkan; catatan sendiri tetap di Riwayat tes.
 const otherNotes = computed(() =>
   (record.value?.followUps ?? []).filter((note) => String(note.videoSessionId) === String(latest.value?.id) && String(note.author?.id) !== String(auth.user?.id))
 );
-// Admin hanya membaca (keputusan 2026-10-28): tanpa chat; bilah aksi tahap tidak muncul karena admin tidak punya tahap.
+// Admin hanya membaca: tanpa chat; bilah aksi tidak muncul.
 const isAdmin = computed(() => auth.user?.role === "admin");
-// Server hanya membuka chat antarprofesional selama alur tes terbaru belum ditutup (rekan pendamping); server tetap memvalidasi.
-const canChatAuthors = computed(() => !isAdmin.value && Boolean(latestStatus.value?.consultation && latestStatus.value.consultation.status !== "completed"));
+const canChatAuthors = computed(() => !isAdmin.value);
 // Sheet bawah berisi catatan profesional lain (ponsel/tablet).
 const notesSheet = ref<HTMLDialogElement | null>(null);
 
@@ -60,68 +55,16 @@ async function load() {
   }
 }
 
-// Aksi tahap hanya untuk profesional di tahap aktif; server tetap memvalidasi ulang.
-// Rujukan berjenjang dosen -> psikolog internal -> psikolog -> psikiater; dosen boleh merujuk hasil apa pun.
-function nextStage(consultation: Consultation): keyof typeof recommendApi | null {
-  if (auth.user?.role === "lecturer" && consultation.status === "with_lecturer") return "psikolog internal";
-  if (auth.user?.role === "psychologist" && consultation.status === "with_psychologist") return "psikolog";
-  if (auth.user?.role === "external_psychologist" && consultation.status === "with_external_psychologist") return "psikiater";
-  return null;
-}
-
-const recommendApi = {
-  "psikolog internal": api.recommendPsychologist,
-  psikolog: api.recommendExternalPsychologist,
-  psikiater: api.recommendPsychiatrist
-};
-
-const stageByRole: Partial<Record<string, Consultation["status"]>> = {
-  lecturer: "with_lecturer",
-  psychologist: "with_psychologist",
-  external_psychologist: "with_external_psychologist",
-  psychiatrist: "with_psychiatrist"
-};
-
-function canComplete(consultation: Consultation) {
-  return consultation.status === stageByRole[auth.user?.role ?? ""];
-}
-
-// Bilah bawah: "Rujuk ke …" atau "Selesai tanpa rujukan". Keduanya wajib catatan; server menyimpannya sebagai
-// catatan pendampingan laporan ini (hanya terlihat profesional yang ditugaskan dan admin, tampil di Riwayat tes).
-async function decide(consultation: Consultation, refer: boolean) {
-  const stage = refer ? nextStage(consultation) : null;
-  if (!auth.token || (refer && !stage)) return;
-  const note = await noteDialog(
-    stage ? `Rujuk ke ${stage}` : "Selesai tanpa rujukan",
-    `${stage ? "Tulis alasan rujukan" : "Tulis kesimpulan pendampingan"}. Catatan hanya terlihat oleh profesional yang ditugaskan dan admin; pasien dan orang tua/wali hanya diberi tahu perubahan tahapnya.`,
-    stage ? "Rujuk" : "Selesai"
-  );
-  if (note === null) return;
-  saving.value = true;
-  try {
-    if (stage) await recommendApi[stage](auth.token, consultation.id, note);
-    else await api.completeConsultation(auth.token, consultation.id, note);
-    await load();
-  } catch (caught) {
-    alertDialog("error", caught instanceof Error ? caught.message : "Tahap konsultasi gagal diperbarui.");
-  } finally {
-    saving.value = false;
-  }
-}
-
-// Psikolog internal, psikolog, dan psikiater, hanya di tahap aktif mereka (setelah merujuk atau selesai, tidak lagi);
-// alur lama tanpa status tidak dapat diubah. Server juga menolak keduanya.
 const depressionStatuses: DepressionStatus[] = ["tidak_krisis", "krisis", "percobaan_bunuh_diri"];
 
-function canChangeStatus(consultation: Consultation) {
-  return consultation.depressionStatus !== null && ["psychologist", "external_psychologist", "psychiatrist"].includes(auth.user?.role ?? "") && canComplete(consultation);
+function canChangeStatus(session: VideoReportSummary) {
+  return session.depressionStatus !== null && ["psychologist", "external_psychologist", "psychiatrist"].includes(auth.user?.role ?? "");
 }
 
 // Tombol di bilah bawah membuka modal berisi daftar status baru dan alasan; status saat ini tidak ditawarkan karena server mengabaikannya.
-async function changeStatus(consultation: Consultation) {
-  const current = consultation.depressionStatus;
+async function changeStatus(session: VideoReportSummary) {
+  const current = session.depressionStatus;
   if (!auth.token || !current) return;
-  // Alasan wajib: dicantumkan di laporan peninjauan yang dapat dilihat pasien dan dikirim ke orang tua/wali serta pimpinan kampus.
   const picked = await choiceNoteDialog(
     "Ubah status risiko",
     `Status saat ini: ${reportTemplates[current].label}. Tulis alasan perubahan dari peninjauan rekaman video dan transkrip. Alasan ini dicantumkan di laporan peninjauan yang dapat dilihat pasien dan dikirim ke orang tua/wali serta pimpinan kampus.`,
@@ -132,7 +75,7 @@ async function changeStatus(consultation: Consultation) {
   if (!picked) return;
   saving.value = true;
   try {
-    await api.updateDepressionStatus(auth.token, consultation.id, picked.choice, picked.note);
+    await api.updateDepressionStatus(auth.token, session.id, picked.choice, picked.note);
     await load();
     alertDialog("success", "Status risiko diperbarui.");
   } catch (caught) {
@@ -145,7 +88,6 @@ async function changeStatus(consultation: Consultation) {
 // Chat pasien (header) atau penulis catatan (kartu catatan).
 async function openChat(participantId: string) {
   if (!auth.token) return;
-  // Sheet modal berada di atas dialog galat SweetAlert, jadi ditutup dulu.
   notesSheet.value?.close();
   try {
     const { conversationId } = await api.startConversation(auth.token, participantId);
@@ -155,7 +97,6 @@ async function openChat(participantId: string) {
   }
 }
 
-// Ketuk latar di luar isi sheet menutupnya; Esc sudah ditangani <dialog>.
 function closeOnBackdrop(event: MouseEvent) {
   if (event.target === notesSheet.value) notesSheet.value?.close();
 }
@@ -164,8 +105,6 @@ onMounted(load);
 </script>
 
 <template>
-  <!-- Header glass seperti halaman laporan: menempel di bawah navbar (lg) atau di atas layar, satu baris (turun ke baris kedua
-       hanya di layar < 360px). Judul dan tanggal hanya di desktop; di ponsel/tablet ada tombol catatan profesional (sheet bawah). -->
   <header class="sticky top-0 z-20 border-b border-white/60 bg-white/70 shadow-sm backdrop-blur-md lg:top-16 print:hidden">
     <div class="mx-auto flex max-w-page flex-wrap items-center gap-2 px-4 py-3 sm:px-6 lg:px-8">
       <RouterLink to="/pasien" class="btn-ghost btn-sm shrink-0" aria-label="Kembali ke daftar pasien">
@@ -185,7 +124,6 @@ onMounted(load);
         <button v-if="latest" class="icon-btn lg:hidden" type="button" aria-label="Catatan profesional" title="Catatan profesional" @click="notesSheet?.showModal()">
           <RiStickyNoteLine aria-hidden="true" />
         </button>
-        <!-- Label pendek di ponsel agar header muat satu baris; nama aksesibel tetap "Chat pasien". -->
         <button v-if="!isAdmin" class="btn-primary btn-sm ml-1" type="button" aria-label="Chat pasien" :disabled="!record" @click="record && openChat(record.patient.id)">
           <RiChat3Line aria-hidden="true" /><span class="sm:hidden">Chat</span><span class="hidden sm:inline">Chat pasien</span>
         </button>
@@ -201,11 +139,7 @@ onMounted(load);
     </AppAlert>
   </div>
 
-  <AppAlert v-if="latest?.simulation" class="mx-auto mt-4 max-w-page" tone="warning" title="Simulasi — bukan hasil klinis" />
-
-  <VideoResultView v-if="latest" :id="latest.id" :key="reportKey" :patient-id="patientId" embedded>
-    <!-- Catatan profesional lain di kanan laporan pada desktop (w-72 + gap-8 laporan: lembar dan catatan selebar isi header);
-         di ponsel/tablet dibuka dari tombol catatan di header. Tidak ikut dicetak. -->
+  <VideoResultView v-else :id="latest.id" :key="reportKey" :patient-id="patientId" embedded>
     <section
       v-if="otherNotes.length"
       class="hidden w-72 shrink-0 space-y-4 rounded-surface border border-neutral-100 bg-white p-5 shadow-sm lg:block print:hidden"
@@ -220,26 +154,17 @@ onMounted(load);
     </section>
   </VideoResultView>
 
-  <!-- Bilah bawah: menempel di dasar layar, hanya untuk profesional di tahap aktif; server tetap memvalidasi.
-       Tombol memenuhi kontainer selebar header (padding sama), sama lebar per kolom; bertumpuk di ponsel. -->
   <div
-    v-if="latestStatus?.consultation && canComplete(latestStatus.consultation)"
+    v-if="latest && canChangeStatus(latest)"
     class="sticky bottom-0 z-20 border-t border-white/60 bg-white/70 pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_2px_rgb(0_0_0/0.05)] backdrop-blur-md print:hidden"
   >
     <div class="mx-auto grid max-w-page gap-2 px-4 py-3 sm:auto-cols-fr sm:grid-flow-col sm:px-6 lg:px-8">
-      <button v-if="canChangeStatus(latestStatus.consultation)" class="btn-outline" type="button" :disabled="saving" @click="changeStatus(latestStatus.consultation)">
+      <button class="btn-outline" type="button" :disabled="saving" @click="changeStatus(latest)">
         <RiEdit2Line aria-hidden="true" />Ubah status risiko
-      </button>
-      <button :class="nextStage(latestStatus.consultation) ? 'btn-outline' : 'btn-primary'" type="button" :disabled="saving" @click="decide(latestStatus.consultation, false)">
-        <RiCheckboxCircleLine aria-hidden="true" />Selesai tanpa rujukan
-      </button>
-      <button v-if="nextStage(latestStatus.consultation)" class="btn-primary" type="button" :disabled="saving" @click="decide(latestStatus.consultation, true)">
-        <RiUserSharedLine aria-hidden="true" />Rujuk ke {{ nextStage(latestStatus.consultation) }}
       </button>
     </div>
   </div>
 
-  <!-- Sheet bawah catatan profesional lain (ponsel/tablet); <dialog> modal menangani fokus, Esc, dan latar. -->
   <dialog
     ref="notesSheet"
     class="mb-0 max-h-[85dvh] w-full max-w-none rounded-t-surface bg-white p-0 shadow-lg backdrop:bg-neutral-950/40 sm:max-w-xl"

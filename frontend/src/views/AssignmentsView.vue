@@ -19,7 +19,7 @@ const error = ref<string | null>(null);
 const form = reactive({ patientId: "", professionalId: "", notes: "" });
 
 const patients = computed(() => users.value.filter((user) => user.role === "patient" && user.status === "active"));
-const professionals = computed(() => users.value.filter((user) => ["lecturer", "psychologist", "external_psychologist", "psychiatrist"].includes(user.role) && user.status === "active"));
+const professionals = computed(() => users.value.filter((user) => ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"].includes(user.role) && user.status === "active"));
 
 async function load() {
   if (!auth.token) return;

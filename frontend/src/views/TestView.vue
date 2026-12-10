@@ -28,7 +28,7 @@ const error = ref<string | null>(null);
 const profile = ref<PatientProfileData | null>(null);
 // Satu tes per periode konsultasi: tes yang alurnya belum ditutup profesional menahan tes baru (server juga menolak).
 const openReport = ref<VideoReportSummary | null>(null);
-// Profil wajib sebelum tes; server juga memeriksa nomor WhatsApp orang tua/wali.
+// Hasil dikirim ke orang tua/wali; server juga menolak tes tanpa data ini.
 const missing = computed(() =>
   loading.value
     ? []
@@ -95,8 +95,8 @@ function onPhq9Submitted() {
   void runScreening();
 }
 
-// Hasil tes = kelas model; server membuka alur konsultasi saat skrining berhasil. Coba ulang aman: hasil yang sudah tersimpan dikembalikan.
-// Setelah tes pasien memasukkan nomor HP dosen pendamping; halaman itu menautkan ke laporan hasil tes.
+// Hasil tes = kelas model; coba ulang aman: hasil yang sudah tersimpan dikembalikan.
+// Setelah tes, pasien diarahkan ke halaman pilihan pendamping untuk memulai chat.
 async function runScreening() {
   if (!auth.token || !videoSessionId.value) return;
   screening.value = true;
@@ -116,7 +116,7 @@ async function runScreening() {
 <template>
   <PageHeader title-id="test-title" title="Tes kesehatan mental" />
   <section class="page [&>:first-child]:mt-0" aria-labelledby="test-title">
-    <!-- Tahapan horizontal di semua ukuran layar (ConsultationStepper tetap vertikal di ponsel).
+    <!-- Tahapan horizontal di semua ukuran layar.
          Selesai = lingkaran sage muda bercentang; saat ini = lingkaran sage gelap dengan lingkar cahaya; berikutnya = abu-abu. -->
     <ol class="mt-8 grid grid-cols-3" dir="ltr" aria-label="Tahapan tes">
       <li

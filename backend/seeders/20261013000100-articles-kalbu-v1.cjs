@@ -122,8 +122,8 @@ Teknik seperti meditasi, yoga, atau mindfulness dapat membantu menenangkan pikir
 Anda berhak untuk merasa baik secara mental dan emosional.`
   },
   {
-    slug: "manajemen-stres-untuk-kehidupan-kampus-yang-seimbang",
-    title: "Manajemen Stres untuk Kehidupan Kampus yang Seimbang",
+    slug: "manajemen-stres-untuk-kehidupan-yang-seimbang",
+    title: "Manajemen Stres untuk Kehidupan yang Seimbang",
     source_name: "Team Cemilan Kalbu",
     cover_image_url: "/articles/3.webp",
     excerpt:

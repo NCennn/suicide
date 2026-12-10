@@ -11,6 +11,15 @@ export type ExpressionSummary = Partial<Record<(typeof expressionKeys)[number], 
 export const phq9Version = "phq9-id-v1";
 export type Phq9Result = { version: string; answers: number[]; totalScore: number; submittedAt: string };
 
+// Status risiko hasil tes dari model video, dapat diubah psikolog/psikiater.
+export const depressionStatuses = ["tidak_krisis", "krisis", "percobaan_bunuh_diri"] as const;
+export type DepressionStatus = (typeof depressionStatuses)[number];
+export const depressionClasses = {
+  tidak_krisis: { label: "Tidak krisis" },
+  krisis: { label: "Krisis" },
+  percobaan_bunuh_diri: { label: "Percobaan bunuh diri" }
+} as const satisfies Record<DepressionStatus, { label: string }>;
+
 export class VideoSession extends Model<InferAttributes<VideoSession>, InferCreationAttributes<VideoSession>> {
   declare id: CreationOptional<string>;
   declare userId: string;
@@ -26,6 +35,7 @@ export class VideoSession extends Model<InferAttributes<VideoSession>, InferCrea
   declare questionTimeline: CreationOptional<QuestionTimelineEntry[] | null>;
   declare expressionSummary: CreationOptional<ExpressionSummary | null>;
   declare screeningReport: CreationOptional<object | null>;
+  declare depressionStatus: CreationOptional<DepressionStatus | null>;
   declare phq9: CreationOptional<Phq9Result | null>;
   declare startedAt: CreationOptional<Date>;
   declare recordedAt: Date | null;
@@ -49,6 +59,7 @@ VideoSession.init(
     questionTimeline: { type: DataTypes.JSON, allowNull: true, field: "question_timeline" },
     expressionSummary: { type: DataTypes.JSON, allowNull: true, field: "expression_summary" },
     screeningReport: { type: DataTypes.JSON, allowNull: true, field: "screening_report" },
+    depressionStatus: { type: DataTypes.ENUM(...depressionStatuses), allowNull: true, field: "depression_status" },
     phq9: { type: DataTypes.JSON, allowNull: true },
     startedAt: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW, field: "started_at" },
     recordedAt: { type: DataTypes.DATE, allowNull: true, field: "recorded_at" },

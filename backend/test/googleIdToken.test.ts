@@ -6,7 +6,7 @@ import { verifyGoogleIdToken } from "../src/services/googleIdToken.js";
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const other = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const clientId = "client-123.apps.googleusercontent.com";
-const claims = { email: "Mahasiswa@Gmail.com", email_verified: true, name: "Mahasiswa Uji" };
+const claims = { email: "Remaja@Gmail.com", email_verified: true, name: "Remaja Uji" };
 const sign = (payload: object, options: jwt.SignOptions = {}, key = privateKey) =>
   jwt.sign(payload, key, { algorithm: "RS256", keyid: "k1", audience: clientId, issuer: "https://accounts.google.com", expiresIn: "5m", ...options });
 
@@ -17,7 +17,7 @@ beforeAll(() => {
 
 describe("verifyGoogleIdToken", () => {
   it("returns the verified, lower-cased identity", async () => {
-    await expect(verifyGoogleIdToken(sign(claims), clientId)).resolves.toEqual({ email: "mahasiswa@gmail.com", fullName: "Mahasiswa Uji" });
+    await expect(verifyGoogleIdToken(sign(claims), clientId)).resolves.toEqual({ email: "remaja@gmail.com", fullName: "Remaja Uji" });
   });
 
   it("rejects tokens for another app, unverified emails, wrong signer, unknown key, or expiry", async () => {

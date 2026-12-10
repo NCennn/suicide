@@ -56,7 +56,7 @@ export async function registerPatient(input: RegisterInput): Promise<{ user: Saf
         { transaction }
       );
       await PatientProfile.create(
-        { userId: created.id, studentId: input.studentId ?? null, parentWhatsapp: input.parentWhatsapp ?? null },
+        { userId: created.id, parentWhatsapp: input.parentWhatsapp ?? null },
         { transaction }
       );
       return created;

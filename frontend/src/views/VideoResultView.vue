@@ -4,7 +4,6 @@ import { RouterLink, useRoute } from "vue-router";
 import { RiArrowLeftLine, RiBookOpenLine, RiChat3Line, RiDownload2Line } from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
-import ConsultationStepper from "../components/ConsultationStepper.vue";
 import PatientBio from "../components/PatientBio.vue";
 import ReportSheet from "../components/ReportSheet.vue";
 import { api } from "../api";
@@ -20,7 +19,7 @@ import { phq9Options, phq9Questions, phq9Version } from "../phq9";
 const props = defineProps<{ patientId?: string; id?: string; embedded?: boolean; shared?: boolean }>();
 const route = useRoute();
 const auth = useAuthStore();
-// Laporan untuk WhatsApp orang tua dan pimpinan kampus (/laporan/whatsapp, Docs/06 keputusan M): data disisipkan worker sebelum
+// Laporan untuk WhatsApp orang tua/wali (/laporan/whatsapp): data disisipkan worker sebelum
 // halaman dimuat, jadi tanpa login dan tanpa API. Server hanya mengirim kelas hasil; indikator video, rekaman, dan transkrip disembunyikan.
 type SharedReport = {
   session: VideoSessionDetail;
@@ -198,9 +197,6 @@ onBeforeUnmount(() => {
         :meta="meta"
         :shared="shared"
       >
-        <AppAlert v-if="simulation" class="mt-8 break-inside-avoid" tone="warning" title="Simulasi — bukan hasil klinis">
-          <p>{{ simulationExplanation }}</p>
-        </AppAlert>
         <PatientBio class="mt-8" :patient-id="patientId" :patient="sharedReport?.patient" />
 
         <section class="mt-8 break-inside-avoid" aria-labelledby="test-result-title">

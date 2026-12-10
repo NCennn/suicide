@@ -4,11 +4,11 @@ import { rm } from "node:fs/promises";
 import type { Readable } from "node:stream";
 import { Op, fn, col, type Transaction } from "sequelize";
 import { HttpError } from "../errors/httpError.js";
-import { Assignment, ConsultationFlow, Conversation, ConversationMember, Message, Notification, PatientProfile, User, WhatsappOutbox, sequelize } from "../models/index.js";
+import { Assignment, Conversation, ConversationMember, Message, Notification, PatientProfile, User, WhatsappOutbox, sequelize } from "../models/index.js";
 import { writeAudit } from "./auditService.js";
 import { privateMediaPath, writePrivateMedia } from "./mediaStorage.js";
 
-const professionalRoles = ["lecturer", "psychologist", "external_psychologist", "psychiatrist"];
+const professionalRoles = ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"];
 
 type CurrentUser = { id: string; role: string };
 
@@ -66,60 +66,15 @@ async function hasActiveAssignment(patientId: string, professionalId: string) {
   return (await Assignment.count({ where: { patientId, professionalId, status: "active" } })) > 0;
 }
 
-// Psikolog internal, psikolog, dan psikiater baru melihat pasien setelah dirujuk ke tahapnya
-// (dosen -> psikolog internal -> psikolog -> psikiater), walaupun penugasannya sudah ada lebih dulu (ditugaskan admin atau penugasan otomatis lama).
-const referralField = {
-  psychologist: "recommendedAt",
-  external_psychologist: "externalPsychologistRecommendedAt",
-  psychiatrist: "psychiatristRecommendedAt"
-} as const;
-
-async function flowsByPatient(patientIds: Array<string | number>) {
-  const flows = await ConsultationFlow.findAll({
-    where: { patientId: { [Op.in]: patientIds.map(Number) } },
-    attributes: ["patientId", "status", "completedBy", ...Object.values(referralField)],
-    order: [["createdAt", "DESC"]]
-  });
-  return (patientId: string | number) => flows.filter((flow) => String(flow.patientId) === String(patientId));
-}
-
-// Tahap rujukan terbuka setelah pasien dirujuk ke tahapnya pada salah satu alurnya; dosen selalu terbuka.
-function referred(role: string, flows: ConsultationFlow[]) {
-  const field = referralField[role as keyof typeof referralField];
-  return !field || flows.some((flow) => flow[field]);
-}
-
-// flows = semua alur pasien, terbaru dulu. Profesional tahap sebelumnya tetap melihat progres pasien selama kasusnya
-// (alur tes terbaru) berjalan; setelah kasus ditutup hanya profesional yang menutupnya.
-function canSeePatient(professional: CurrentUser, flows: ConsultationFlow[]) {
-  if (!referred(professional.role, flows)) return false;
-  return flows[0]?.status !== "completed" || String(flows[0].completedBy) === String(professional.id);
-}
-
-// Dipakai /care/* untuk pasien dengan penugasan aktif; yang tidak lolos disamarkan sebagai 404 di sana.
-export async function visiblePatientIds(professional: CurrentUser, patientIds: string[]) {
-  if (patientIds.length === 0) return [];
-  const flowsOf = await flowsByPatient(patientIds);
-  return patientIds.filter((id) => canSeePatient(professional, flowsOf(id)));
-}
-
-// Rekan pendamping: profesional lain dengan penugasan aktif ke pasien yang sama selama kasusnya belum ditutup, dan keduanya
-// dapat melihat pasien itu (profesional tahap berikutnya yang belum dirujuk tidak ikut). Bukan grup: chat tetap dua orang.
+// Rekan pendamping: profesional lain dengan penugasan aktif ke pasien yang sama. Bukan grup: chat tetap dua orang.
 async function careTeam(professional: CurrentUser) {
   const team = new Map<string, { colleague: User; patients: User[] }>();
   const mine = await Assignment.findAll({ where: { professionalId: professional.id, status: "active" }, attributes: ["patientId"] });
-  if (mine.length === 0) return team;
-  const flowsOf = await flowsByPatient(mine.map((assignment) => assignment.patientId));
-  const open = mine
-    .map((assignment) => assignment.patientId)
-    .filter((patientId) => {
-      const flows = flowsOf(patientId);
-      return flows.length > 0 && flows[0].status !== "completed" && canSeePatient(professional, flows);
-    });
-  if (open.length === 0) return team;
+  const patientIds = [...new Set(mine.map((assignment) => assignment.patientId))];
+  if (patientIds.length === 0) return team;
 
   const others = await Assignment.findAll({
-    where: { patientId: { [Op.in]: open }, status: "active", professionalId: { [Op.ne]: professional.id } },
+    where: { patientId: { [Op.in]: patientIds }, status: "active", professionalId: { [Op.ne]: professional.id } },
     include: [
       { model: User, as: "professional", attributes: ["id", "fullName", "role"], where: { status: "active" } },
       { model: User, as: "patient", attributes: ["id", "fullName"] }
@@ -127,7 +82,7 @@ async function careTeam(professional: CurrentUser) {
   });
   for (const assignment of others) {
     const { professional: colleague, patient } = assignment as Assignment & { professional?: User; patient?: User };
-    if (!colleague || !patient || !canSeePatient({ id: String(colleague.id), role: colleague.role }, flowsOf(assignment.patientId))) continue;
+    if (!colleague || !patient) continue;
     const member = team.get(String(colleague.id)) ?? { colleague, patients: [] };
     member.patients.push(patient);
     team.set(String(colleague.id), member);
@@ -135,20 +90,14 @@ async function careTeam(professional: CurrentUser) {
   return team;
 }
 
-// assignedBy null = penugasan otomatis oleh sistem.
 export async function createAssignment(assignedBy: string | null, patientId: string, professionalId: string, notes?: string) {
   if (patientId === professionalId) throw new HttpError(400, "INVALID_ASSIGNMENT", "Patient and professional must differ");
   const [patient, professional] = await Promise.all([User.findByPk(patientId), User.findByPk(professionalId)]);
   if (!patient || patient.role !== "patient") throw new HttpError(400, "INVALID_ASSIGNMENT", "Patient account is invalid");
-  if (!professional || !professionalRoles.includes(professional.role)) {
+  if (!professional || !professionalRoles.includes(professional.role) || professional.status !== "active") {
     throw new HttpError(400, "INVALID_ASSIGNMENT", "Professional account is invalid");
   }
 
-  if (!professional || professional.status !== "active") throw new HttpError(400, "INVALID_ASSIGNMENT", "Professional account is invalid");
-  // Penugasan langsung membuka chat, jadi admin tidak boleh melewati dosen; penugasan sistem (assignedBy null) berasal dari rujukan itu sendiri.
-  if (assignedBy && !referred(professional.role, (await flowsByPatient([patientId]))(patientId))) {
-    throw new HttpError(409, "PATIENT_NOT_REFERRED", "The patient has not been referred to this stage yet");
-  }
   const duplicate = await Assignment.findOne({ where: { patientId, professionalId, status: "active" } });
   if (duplicate) throw new HttpError(409, "ASSIGNMENT_EXISTS", "This patient is already assigned to this professional");
 
@@ -177,40 +126,6 @@ export async function createAssignment(assignedBy: string | null, patientId: str
     await writeAudit({ actorUserId: assignedBy, action: "assignment.created", targetType: "assignment", targetId: assignment.id });
     return { assignment, conversationId };
   });
-}
-
-// Menugaskan pasien ke profesional dengan peran sesuai prediksi, memilih yang penugasan aktifnya paling sedikit.
-// Penugasan yang sudah ada tidak ditutup; admin yang memutuskan.
-export async function autoAssignByRole(patientId: string, role: "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist", reason: string) {
-  const active = await Assignment.findAll({
-    where: { patientId, status: "active" },
-    include: [{ model: User, as: "professional", attributes: ["role"] }]
-  });
-  if (active.some((assignment) => (assignment as Assignment & { professional?: User }).professional?.role === role)) return null;
-
-  const candidates = await User.findAll({ where: { role, status: "active" }, attributes: ["id"], order: [["id", "ASC"]] });
-  if (candidates.length === 0) return null;
-  const loads = await Promise.all(candidates.map((user) => Assignment.count({ where: { professionalId: user.id, status: "active" } })));
-  const chosen = candidates[loads.indexOf(Math.min(...loads))];
-  return createAssignment(null, patientId, String(chosen.id), reason);
-}
-
-// Pasien memilih dosen pendampingnya sendiri dengan nomor HP dosen (users.whatsapp, diisi dosen di Profil); menggantikan penugasan
-// otomatis ke dosen. Nomor yang dipakai lebih dari satu dosen ditolak agar laporan pasien tidak terbuka ke dosen yang salah.
-export async function assignLecturerByPhone(patientId: string, whatsapp: string) {
-  const lecturers = await User.findAll({ where: { role: "lecturer", status: "active", whatsapp }, attributes: ["id"], limit: 2 });
-  if (lecturers.length === 0) {
-    throw new HttpError(404, "LECTURER_NOT_FOUND", "No active lecturer uses this phone number. Check the number, or ask your lecturer to fill in the WhatsApp number on their Lenntera profile");
-  }
-  if (lecturers.length > 1) {
-    throw new HttpError(409, "LECTURER_PHONE_AMBIGUOUS", "More than one lecturer uses this phone number. Ask your lecturer to check the WhatsApp number on their Lenntera profile");
-  }
-  const lecturerId = String(lecturers[0].id);
-  // Sudah ditugaskan ke dosen ini (mis. setelah tes berikutnya): cukup buka percakapan yang ada.
-  const existing = await Assignment.findOne({ where: { patientId, professionalId: lecturerId, status: "active" }, attributes: ["conversationId"] });
-  if (existing) return { conversationId: String(existing.conversationId) };
-  const { conversationId } = await createAssignment(patientId, patientId, lecturerId, "Dipilih mahasiswa dengan nomor HP dosen");
-  return { conversationId };
 }
 
 export async function closeAssignment(closedBy: string, assignmentId: string) {
@@ -252,28 +167,16 @@ function nameMatches(fullName: string, search?: string) {
   return !search || fullName.toLocaleLowerCase("id-ID").includes(search.toLocaleLowerCase("id-ID"));
 }
 
-// Kontak yang boleh dihubungi: pasien -> profesional yang ditugaskan (dosen lewat nomor HP dosen, tahap berikutnya setelah rujukan);
-// profesional -> pasien yang ditugaskan + rekan pendamping (careTeam).
+// Kontak yang boleh dihubungi: pasien -> semua profesional aktif; profesional -> pasien yang ditugaskan + rekan pendamping (careTeam).
 export async function listContacts(user: CurrentUser, search?: string) {
   let contacts: User[] = [];
   let team: Awaited<ReturnType<typeof careTeam>> = new Map();
-  // Hanya untuk pasien: profesional yang sedang mendampingi selama alur konsultasi tes terbarunya belum selesai.
-  // Profesional membaca status pasien dari /care/patients agar tetap mengikuti aturan rujukan.
-  let inConsultation = new Set<string>();
   if (user.role === "patient") {
-    const [assigned, latestFlow] = await Promise.all([
-      Assignment.findAll({ where: { patientId: user.id, status: "active" }, attributes: ["professionalId"] }),
-      ConsultationFlow.findOne({ where: { patientId: user.id }, attributes: ["status"], order: [["createdAt", "DESC"]] })
-    ]);
-    if (latestFlow?.status !== "completed") inConsultation = new Set(assigned.map((assignment) => String(assignment.professionalId)));
-    const assignedIds = assigned.map((assignment) => assignment.professionalId);
-    contacts = assignedIds.length
-      ? await User.findAll({
-          where: { status: "active", id: { [Op.in]: assignedIds } },
-          attributes: ["id", "fullName", "role"],
-          order: [["fullName", "ASC"]]
-        })
-      : [];
+    contacts = await User.findAll({
+      where: { status: "active", role: { [Op.in]: professionalRoles } },
+      attributes: ["id", "fullName", "role"],
+      order: [["fullName", "ASC"]]
+    });
   } else if (professionalRoles.includes(user.role)) {
     const assignments = await Assignment.findAll({ where: { professionalId: user.id, status: "active" }, attributes: ["patientId"] });
     const ids = [...new Set(assignments.map((assignment) => assignment.patientId))];
@@ -290,7 +193,6 @@ export async function listContacts(user: CurrentUser, search?: string) {
       fullName: contact.fullName,
       role: contact.role,
       conversationId: await findDirectConversationId(user.id, String(contact.id)),
-      inConsultation: inConsultation.has(String(contact.id)),
       // Hanya rekan pendamping: pasien yang sama-sama didampingi.
       patients: team.get(String(contact.id))?.patients.map((patient) => ({ id: patient.id, fullName: patient.fullName }))
     }))
@@ -308,9 +210,7 @@ export async function startConversation(user: CurrentUser, participantId: string
       if (!profile?.parentWhatsapp || participant.whatsapp !== profile.parentWhatsapp) {
         throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
       }
-    }
-    const allowedDirectRoles = ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse", "parent"];
-    if (!allowedDirectRoles.includes(participant.role) && (!professionalRoles.includes(participant.role) || !(await hasActiveAssignment(user.id, participantId)))) {
+    } else if (!professionalRoles.includes(participant.role)) {
       throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
     }
   } else if (professionalRoles.includes(user.role)) {
@@ -385,8 +285,6 @@ export async function listMyConversations(userId: string, search?: string) {
             }
           : null,
         lastActivityAt: last?.createdAt ?? conversation.createdAt,
-        // Ada pesan baru bila pesan terakhir dari lawan bicara melewati batas itu. Cukup pesan terakhir: mengirim berarti
-        // percakapan sedang dibuka, dan GET pesan terbaru menandainya dibaca.
         unread: Boolean(last && readMark && String(last.senderId) !== String(userId) && last.createdAt > readMark)
       };
     })
@@ -396,7 +294,6 @@ export async function listMyConversations(userId: string, search?: string) {
 
 export async function listMessages(userId: string, conversationId: string, before?: string) {
   const member = await requireMember(userId, conversationId);
-  // Membuka pesan terbaru (bukan memuat riwayat lama) = sudah dibaca; dipakai pengingat WhatsApp pesan belum dibaca.
   if (!before) await member.update({ lastReadAt: new Date() });
   const where: { conversationId: string; createdAt?: { [Op.lt]: Date } } = { conversationId };
   if (before) {
@@ -447,7 +344,6 @@ export async function sendMediaMessage(userId: string, conversationId: string, m
   try {
     return await sendMessage(userId, conversationId, "", undefined, { mediaKind, mediaMime: mimeType, mediaKey });
   } catch (error) {
-    // Pesan gagal disimpan: hapus berkasnya agar tidak tertinggal tanpa pesan.
     await rm(privateMediaPath(mediaKey), { force: true });
     throw error;
   }
@@ -474,7 +370,7 @@ export async function listCompanions(patientId: string) {
     PatientProfile.findOne({ where: { userId: patientId }, attributes: ["parentWhatsapp"] }),
     User.findAll({
       where: {
-        role: { [Op.in]: ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] },
+        role: { [Op.in]: professionalRoles },
         status: "active"
       },
       attributes: ["id", "fullName", "role"],

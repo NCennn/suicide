@@ -5,7 +5,6 @@ import type {
   Article,
   Assignment,
   AppNotification,
-  CampusLeaderContact,
   CarePatientSummary,
   ChatMessage,
   DepressionStatus,
@@ -15,7 +14,6 @@ import type {
   FollowUpNote,
   FollowUpStatus,
   PatientProfileData,
-  Consultation,
   PatientRecord,
   SafeUser,
   VideoReportSummary,
@@ -150,7 +148,7 @@ export const api = {
   googleLogin(credential: string) {
     return request<AuthResponse>("/auth/google", { method: "POST", body: JSON.stringify({ credential }) });
   },
-  register(payload: { email: string; password: string; fullName: string; studentId?: string; parentWhatsapp: string }) {
+  register(payload: { email: string; password: string; fullName: string; parentWhatsapp: string }) {
     return request<AuthResponse>("/auth/register", {
       method: "POST",
       body: JSON.stringify({ ...payload, parentWhatsapp: normalizeIndonesianPhone(payload.parentWhatsapp) })
@@ -262,10 +260,6 @@ export const api = {
   startParentChat(token: string) {
     return request<{ conversationId: string; created: boolean }>("/collaboration/parent-chat", { method: "POST" }, token);
   },
-  // Pasien: nomor HP dosen pendamping -> percakapan dengan dosen itu; ditolak bila tidak cocok dengan dosen aktif.
-  assignLecturer(token: string, phone: string) {
-    return request<{ conversationId: string }>("/collaboration/lecturer", { method: "POST", body: JSON.stringify({ phone: normalizeIndonesianPhone(phone) }) }, token);
-  },
   companions(token: string) {
     return request<{
       parentWhatsapp: string | null;
@@ -324,28 +318,15 @@ export const api = {
   updateFollowUp(token: string, followUpId: string, payload: { status: FollowUpStatus; note: string }) {
     return request<{ followUp: FollowUpNote }>(`/care/follow-ups/${followUpId}`, { method: "PUT", body: JSON.stringify(payload) }, token);
   },
-  // Rujuk/selesai wajib catatan; server menyimpannya sebagai catatan pendampingan laporan alur ini.
-  recommendPsychologist(token: string, flowId: string, note: string) {
-    return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/recommend-psychologist`, { method: "POST", body: JSON.stringify({ note }) }, token);
-  },
-  recommendExternalPsychologist(token: string, flowId: string, note: string) {
-    return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/recommend-external-psychologist`, { method: "POST", body: JSON.stringify({ note }) }, token);
-  },
-  recommendPsychiatrist(token: string, flowId: string, note: string) {
-    return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/recommend-psychiatrist`, { method: "POST", body: JSON.stringify({ note }) }, token);
-  },
-  completeConsultation(token: string, flowId: string, note: string) {
-    return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/complete`, { method: "POST", body: JSON.stringify({ note }) }, token);
-  },
-  updateDepressionStatus(token: string, flowId: string, depressionStatus: DepressionStatus, note: string) {
-    return request<{ consultation: Consultation }>(`/care/consultations/${flowId}/depression-status`, { method: "PATCH", body: JSON.stringify({ depressionStatus, note }) }, token);
+  updateDepressionStatus(token: string, sessionId: string, depressionStatus: DepressionStatus, note: string) {
+    return request<{ depressionStatus: DepressionStatus }>(`/care/videos/${sessionId}/depression-status`, { method: "PATCH", body: JSON.stringify({ depressionStatus, note }) }, token);
   },
   adminUsers(token: string) {
     return request<{ users: AdminUser[] }>("/admin/users", {}, token);
   },
   createStaffUser(
     token: string,
-    payload: { fullName: string; email: string; password: string; role: "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse" | "parent"; whatsapp?: string }
+    payload: { fullName: string; email: string; password: string; role: "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse" | "parent"; whatsapp?: string }
   ) {
     return request<{ user: AdminUser }>("/admin/users", { method: "POST", body: JSON.stringify({ ...payload, whatsapp: normalizeIndonesianPhone(payload.whatsapp) }) }, token);
   },
@@ -357,15 +338,6 @@ export const api = {
   },
   deleteAdminUser(token: string, userId: string) {
     return request<{ deleted: boolean }>(`/admin/users/${userId}`, { method: "DELETE" }, token);
-  },
-  campusLeaders(token: string) {
-    return request<{ contacts: CampusLeaderContact[] }>("/admin/campus-leaders", {}, token);
-  },
-  createCampusLeader(token: string, payload: Omit<CampusLeaderContact, "id">) {
-    return request<{ contact: CampusLeaderContact }>("/admin/campus-leaders", { method: "POST", body: JSON.stringify({ ...payload, whatsapp: normalizeIndonesianPhone(payload.whatsapp) }) }, token);
-  },
-  deleteCampusLeader(token: string, contactId: string) {
-    return request<{ deleted: boolean }>(`/admin/campus-leaders/${contactId}`, { method: "DELETE" }, token);
   },
   articles() {
     return request<{ articles: Article[] }>("/articles");

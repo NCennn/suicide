@@ -23,7 +23,7 @@ const statusChange = {
   changedAt: "2026-10-24T05:00:00.000Z",
   changedBy: { fullName: "Sari, M.Psi.", role: "psychologist" }
 };
-const professional = "Dokumen ini disusun berdasarkan analisis yang dilakukan oleh Sari, M.Psi. (Psikolog Internal).";
+const professional = "Dokumen ini disusun berdasarkan analisis yang dilakukan oleh Sari, M.Psi. (Psikolog).";
 // Judul alert kontak darurat; nomor 112/119 juga ada di daftar "Perlu diperhatikan" setiap template.
 const emergency = "Butuh bantuan sekarang?";
 const screened = (prediction: string) => ({
@@ -62,14 +62,14 @@ async function render(path: string, props: Record<string, unknown> = {}) {
   return wrapper;
 }
 
-describe("laporan untuk orang tua dan pimpinan kampus (WhatsApp)", () => {
+describe("laporan untuk orang tua/wali (WhatsApp)", () => {
   // Data yang disisipkan worker: hanya kelas hasil, tanpa probabilitas dan transkrip; note null = perubahan lama tanpa catatan.
   function renderShared(statusChangeData: typeof statusChange | null) {
     const report = {
-      session: { id: "7", recordedAt: "2026-10-24T03:00:00.000Z", consultation: null,
+      session: { id: "7", recordedAt: "2026-10-24T03:00:00.000Z", depressionStatus: "krisis",
         phq9: { version: "phq9-id-v1", answers: Array(9).fill(3), totalScore: 27, submittedAt: "2026-11-16T12:00:00.000Z" },
         screeningReport: { results: [{ model: "multimodal-svm", prediction: "krisis" }] } },
-      patient: { fullName: "Budi", email: "budi@kampus.ac.id" },
+      patient: { fullName: "Budi", email: "budi@example.test" },
       statusChange: statusChangeData
     };
     (window as Window & { __KALBU_REPORT__?: object }).__KALBU_REPORT__ = report;
@@ -81,7 +81,7 @@ describe("laporan untuk orang tua dan pimpinan kampus (WhatsApp)", () => {
     const text = wrapper.text();
     expect(text).toContain("Laporan peninjauan profesional");
     expect(text).toContain("Tidak krisis");
-    expect(text).toContain("Diperbarui dari Krisis oleh Sari, M.Psi. (Psikolog Internal)");
+    expect(text).toContain("Diperbarui dari Krisis oleh Sari, M.Psi. (Psikolog)");
     expect(wrapper.find("#reason-title").text()).toBe("Catatan dari Sari, M.Psi.");
     expect(wrapper.findAll("[aria-labelledby='reason-title'] p").map((p) => p.text())).toEqual([statusChange.note]);
     expect(wrapper.findAll("[aria-labelledby='note-title'] p").map((p) => p.text())).toEqual([
@@ -191,11 +191,11 @@ describe("laporan tes di aplikasi", () => {
     vi.mocked(api.myVideoSession).mockResolvedValue({
       session: session({
         statusChanges: [],
-        consultation: { id: "50", track: "lecturer_then_psychologist", status: "with_lecturer", depressionStatus: "krisis", steps: [{ label: "Konsultasi dosen", state: "current" }], professional: null }
+        depressionStatus: "krisis"
       })
     } as never);
     // Identitas pasien (PatientBio) baru tampil setelah biodatanya dimuat.
-    vi.mocked(api.profile).mockResolvedValue({ user: { fullName: "Budi", email: "budi@kampus.ac.id" }, profile: null } as never);
+    vi.mocked(api.profile).mockResolvedValue({ user: { fullName: "Budi", email: "budi@example.test" }, profile: null } as never);
 
     const headings = (await render("/hasil/video/7")).findAll(".report-heading").map((heading) => heading.text());
     expect(headings).toEqual([

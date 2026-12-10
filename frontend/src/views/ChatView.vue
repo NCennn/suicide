@@ -38,11 +38,11 @@ const selected = computed(() => conversations.value.find((conversation) => Strin
 const counterpart = computed(() => selected.value?.participants[0] ?? null);
 const contactHint = computed(() =>
   auth.user?.role === "patient"
-    ? "silahkan konsultasi dengan dosen PA mu, bisa dengan chat dan rekaman video"
-    : "Kontak dikelompokkan per pasien. Buka grup untuk melihat pasien itu dan rekan yang mendampinginya selama konsultasinya belum selesai."
+    ? "Kamu bisa cerita ke pendamping AI sekarang, atau chat dengan psikologmu."
+    : "Kontak dikelompokkan per remaja. Buka grup untuk melihat remaja itu dan rekan yang mendampinginya."
 );
 
-const isProfessional = computed(() => ["lecturer", "psychologist", "external_psychologist", "psychiatrist"].includes(auth.user?.role ?? ""));
+const isProfessional = computed(() => ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"].includes(auth.user?.role ?? ""));
 // Profesional: kontak per pasien, disaring di sini; pasien: satu daftar tanpa grup, disaring server. Lawan bicara di luar kontak
 // ikut ditampilkan (bagi profesional di grup "Percakapan lain") karena tidak ada lagi menu riwayat chat.
 const groups = computed(() => {
@@ -56,30 +56,16 @@ const unreadFrom = computed(
   () => new Set(conversations.value.filter((item) => item.unread && String(item.id) !== selectedId.value).map((item) => String(item.participants[0]?.id)))
 );
 const hasNew = (contact: Contact) => unreadFrom.value.has(String(contact.id));
-// Profesional: status pasien dari daftar "Pasien saya" (/care/patients), yang mengikuti penugasan dan aturan rujukan.
+// Profesional: status pasien dari daftar "Pasien saya" (/care/patients).
 const patients = ref(new Map<string, CarePatientSummary>());
-// Id lawan bicara yang sedang dalam proses konsultasi: bagi profesional, pasien yang belum selesai (sama dengan tab "Dalam proses");
-// bagi pasien, profesional yang sedang mendampinginya.
-const inConsultation = computed(
-  () =>
-    new Set(
-      isProfessional.value
-        ? [...patients.value.values()].filter((item) => item.consultationStatus !== "completed").map((item) => String(item.patient.id))
-        : contacts.value.filter((contact) => contact.inConsultation).map((contact) => String(contact.id))
-    )
-);
-// Kode warna: status depresi mengikuti warna laporan hasil tes (reportTemplates); progres sage = indikator aktif, hijau = selesai (Docs/DESIGN.md §3).
-// Status depresi dan progres hanya untuk profesional.
+// Kode warna: status risiko mengikuti warna laporan hasil tes (reportTemplates); hanya untuk profesional.
 function badges(personId?: string): Array<{ label: string; tone: ReportTemplate["tone"] | "primary" }> {
   const id = String(personId);
-  if (!isProfessional.value) return inConsultation.value.has(id) ? [{ label: "Konsultasi aktif", tone: "primary" }] : [];
+  if (!isProfessional.value) return [];
   const patient = patients.value.get(id);
   if (!patient) return [];
   const depression = patient.depressionStatus ? reportTemplates[patient.depressionStatus] : null;
-  return [
-    ...(depression ? [{ label: depression.label, tone: depression.tone }] : []),
-    patient.consultationStatus === "completed" ? { label: "Selesai", tone: "success" } : { label: "Dalam proses", tone: "primary" }
-  ];
+  return depression ? [{ label: depression.label, tone: depression.tone }] : [];
 }
 
 function isMine(message: ChatMessage) {
@@ -268,12 +254,10 @@ onBeforeUnmount(() => {
               <RiArrowDownSLine class="h-5 w-5 shrink-0 text-neutral-500 transition-transform group-open:rotate-180" aria-hidden="true" />
             </summary>
             <ul class="divide-y divide-neutral-100" :class="{ 'border-t border-neutral-100 bg-neutral-light/50': group.fullName }">
-              <!-- `!` karena warna divide-y pada ul menimpa warna border li setelah baris pertama. -->
               <li
                 v-for="contact in group.contacts"
                 :key="contact.id"
-                class="flex items-center gap-3 border-l-4 px-4 py-3"
-                :class="inConsultation.has(String(contact.id)) ? '!border-l-primary-dark' : '!border-l-transparent'"
+                class="flex items-center gap-3 px-4 py-3"
               >
                 <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-neutral-light text-title-sm text-neutral-700" aria-hidden="true">{{ contact.fullName.charAt(0) }}</span>
                 <span class="min-w-0 flex-1">
@@ -283,7 +267,7 @@ onBeforeUnmount(() => {
                   </span>
                   <span class="flex flex-wrap items-center gap-1.5 text-body-sm text-neutral-500">
                     {{ roleNames[contact.role] }}
-                    <template v-if="!isProfessional">
+                    <template v-if="isProfessional">
                       <StatusBadge v-for="badge in badges(contact.id)" :key="badge.label" :tone="badge.tone">{{ badge.label }}</StatusBadge>
                     </template>
                   </span>
@@ -311,7 +295,7 @@ onBeforeUnmount(() => {
       <div v-if="!selectedId" class="flex flex-1 flex-col items-center justify-center gap-2 bg-neutral-light/50 p-8 text-center">
         <RiChat3Line class="h-8 w-8 text-neutral-400" aria-hidden="true" />
         <p class="text-body-lg text-neutral-600">Pilih percakapan untuk membaca pesan.</p>
-        <p class="max-w-reading text-body-sm text-neutral-500">Kirim pesan ke dosen atau psikolog. Pesan hanya bisa dibaca oleh kamu dan lawan bicaramu.</p>
+        <p class="max-w-reading text-body-sm text-neutral-500">Kirim pesan ke psikolog atau perawat jiwamu. Pesan hanya dibaca oleh kamu dan lawan bicaramu.</p>
       </div>
       <template v-else>
         <header class="flex h-16 shrink-0 items-center gap-3 bg-white/95 border-b border-neutral-100 px-3 sm:px-5">

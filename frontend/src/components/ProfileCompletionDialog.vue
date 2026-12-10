@@ -7,7 +7,7 @@ import { api } from "../api";
 import { useAuthStore } from "../stores/auth";
 import type { PatientProfileData } from "../types";
 
-// Isian mengikuti halaman Profil; nomor orang tua/wali diperiksa lagi oleh server saat tes dimulai.
+// Semua isian Profil; usia, fase pengobatan, dan nomor orang tua/wali wajib sebelum tes (server memeriksanya lagi saat tes dimulai).
 // <dialog> modal menangani fokus, Esc, dan latar; galat simpan tampil di dalam modal karena dialog SweetAlert berada di bawah <dialog> modal.
 const props = defineProps<{ profile: PatientProfileData | null }>();
 const emit = defineEmits<{ saved: [profile: PatientProfileData] }>();
@@ -29,7 +29,7 @@ const error = ref<string | null>(null);
 // Urutan dan kata-kata sama dengan halaman Profil; half = sebaris berdua mulai sm.
 const fields: Array<{ key: Key; label: string; hint?: string; half?: boolean; options?: Array<{ value: string; label: string }>; attrs: Record<string, string | number | boolean> }> = [
   { key: "fullName", label: "Nama lengkap", attrs: { autocomplete: "name", maxlength: 120, required: true } },
-  { key: "studentId", label: "Nomor mahasiswa", half: true, attrs: { maxlength: 64, autocomplete: "off" } },
+  { key: "age", label: "Usia", half: true, attrs: { type: "number", min: 10, max: 18, placeholder: "Contoh: 15", required: true } },
   {
     key: "sex",
     label: "Jenis kelamin",
@@ -41,13 +41,27 @@ const fields: Array<{ key: Key; label: string; hint?: string; half?: boolean; op
     ],
     attrs: {}
   },
-  { key: "age", label: "Umur (tahun)", attrs: { type: "number", min: 1, max: 120, step: 1, required: true } },
-  { key: "activity", label: "Aktivitas", attrs: { maxlength: 255, pattern: ".*\\S.*", placeholder: "Contoh: kuliah, bekerja, organisasi", required: true } },
+  {
+    key: "activity",
+    label: "Fase pengobatan saat ini",
+    options: [
+      { value: "", label: "Pilih fase pengobatan" },
+      { value: "Baru didiagnosis", label: "Baru didiagnosis" },
+      { value: "Kemoterapi", label: "Kemoterapi" },
+      { value: "Radioterapi", label: "Radioterapi" },
+      { value: "Pascaoperasi", label: "Pascaoperasi" },
+      { value: "Pemeliharaan", label: "Pemeliharaan" },
+      { value: "Relaps", label: "Relaps" },
+      { value: "Paliatif", label: "Paliatif" },
+      { value: "Remisi", label: "Remisi" }
+    ],
+    attrs: { required: true }
+  },
   { key: "phone", label: "No. handphone", attrs: { type: "tel", inputmode: "tel", maxlength: 32, autocomplete: "tel" } },
   {
     key: "parentWhatsapp",
     label: "No. WhatsApp orang tua/wali",
-    hint: "Wajib. Setiap perubahan tahap konsultasi dan status hasil tesmu dikirim otomatis ke nomor ini",
+    hint: "Orang tua/walimu akan diminta menyetujui lewat nomor ini sebelum kamu mulai. Mereka diberi tahu bila kamu butuh dukungan, tanpa skor dan tanpa isi jawabanmu.",
     attrs: {
       type: "tel",
       inputmode: "tel",

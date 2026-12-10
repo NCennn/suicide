@@ -7,7 +7,6 @@ export type RegisterInput = {
   email: string;
   password: string;
   fullName: string;
-  studentId?: string;
   // Wajib saat daftar mandiri; akun dari Google melengkapinya di profil sebelum mengikuti tes.
   parentWhatsapp?: string;
 };
@@ -37,7 +36,6 @@ function validateAccountInput(body: unknown): RegisterInput {
   const email = stringField(record.email, "email").toLowerCase();
   const password = stringField(record.password, "password");
   const fullName = stringField(record.fullName, "fullName");
-  const studentId = typeof record.studentId === "string" && record.studentId.trim() !== "" ? record.studentId.trim() : undefined;
 
   if (!emailPattern.test(email)) {
     throw new HttpError(400, "VALIDATION_ERROR", "Email format is invalid");
@@ -49,7 +47,7 @@ function validateAccountInput(body: unknown): RegisterInput {
     throw new HttpError(400, "VALIDATION_ERROR", "Full name is too long");
   }
 
-  return { email, password, fullName, studentId };
+  return { email, password, fullName };
 }
 
 export function validateLoginInput(body: unknown): LoginInput {
@@ -68,7 +66,7 @@ export function validateLoginInput(body: unknown): LoginInput {
 }
 
 export type StaffInput = RegisterInput & {
-  role: "lecturer" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse" | "parent";
+  role: "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse" | "parent";
   whatsapp?: string | null;
 };
 
@@ -77,14 +75,13 @@ export function validateStaffInput(body: unknown): StaffInput {
   const record = body as Record<string, unknown>;
   const role = record.role;
   if (
-    role !== "lecturer" &&
     role !== "psychologist" &&
     role !== "external_psychologist" &&
     role !== "psychiatrist" &&
     role !== "psychiatric_nurse" &&
     role !== "parent"
   ) {
-    throw new HttpError(400, "VALIDATION_ERROR", "role must be lecturer, psychologist, external_psychologist, psychiatrist, psychiatric_nurse, or parent");
+    throw new HttpError(400, "VALIDATION_ERROR", "role must be psychologist, external_psychologist, psychiatrist, psychiatric_nurse, or parent");
   }
   const whatsapp =
     typeof record.whatsapp === "string" && record.whatsapp.trim() !== ""
@@ -118,7 +115,7 @@ export function validateResetPasswordInput(body: unknown): { email: string; code
   if (!/^\d{6}$/.test(code)) {
     throw new HttpError(400, "VALIDATION_ERROR", "Verification code must be 6 digits");
   }
-  if (newPassword.length < 12) {
+  if (newPassword.length < 12 || newPassword.length > 256) {
     throw new HttpError(400, "VALIDATION_ERROR", "Password must be at least 12 characters");
   }
   return { email, code, newPassword };

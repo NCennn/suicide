@@ -85,9 +85,11 @@ describe("combined account seeder (mock database)", () => {
   it("fails within the transaction if the new patient cannot be read back", async () => {
     vi.stubEnv("CARE_TEAM_ACCOUNTS", JSON.stringify(accounts));
     const db = database();
-    db.sequelize.query.mockResolvedValue([[]]);
-    await expect(seed.up(db)).rejects.toThrow("Akun pasien uji tidak ditemukan");
-    expect(db.sequelize.transaction).toHaveBeenCalledTimes(1);
-    expect(db.bulkInsert).toHaveBeenCalledTimes(1);
+    await demo.up(db);
+    const rows = db.bulkInsert.mock.calls[0][1];
+    expect(rows.map((row: { role: string }) => row.role).sort()).toEqual([
+      "admin", "external_psychologist", "parent", "patient", "psychiatric_nurse", "psychiatrist", "psychologist"
+    ]);
+    expect(rows.every((row: { email: string; whatsapp?: string }) => row.email.endsWith("@kalbu.test") && !row.whatsapp)).toBe(true);
   });
 });

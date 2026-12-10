@@ -16,7 +16,6 @@ describe("auth validators", () => {
       email: "patient@kalbu.test",
       password: "ChangeMe123!",
       fullName: "Pasien Demo",
-      studentId: undefined,
       parentWhatsapp: "6281234567890"
     });
   });
@@ -39,13 +38,15 @@ describe("auth validators", () => {
 });
 
 describe("validateStaffInput", () => {
-  const base = { email: "dosen@kampus.ac.id", password: "a-long-password-1", fullName: "Dosen Baru" };
+  const base = { email: "perawat@lenntera.test", password: "a-long-password-1", fullName: "Perawat Baru" };
 
-  it("accepts lecturer and psychologist accounts", () => {
-    expect(validateStaffInput({ ...base, role: "lecturer" }).role).toBe("lecturer");
+  it("accepts clinical professional and parent accounts, and rejects lecturer", () => {
+    expect(validateStaffInput({ ...base, role: "psychiatric_nurse" }).role).toBe("psychiatric_nurse");
     expect(validateStaffInput({ ...base, role: "psychologist" }).role).toBe("psychologist");
     expect(validateStaffInput({ ...base, role: "external_psychologist" }).role).toBe("external_psychologist");
     expect(validateStaffInput({ ...base, role: "psychiatrist" }).role).toBe("psychiatrist");
+    expect(validateStaffInput({ ...base, role: "parent" }).role).toBe("parent");
+    expect(() => validateStaffInput({ ...base, role: "lecturer" })).toThrow(HttpError);
   });
 
   it("refuses to create patient or admin accounts", () => {

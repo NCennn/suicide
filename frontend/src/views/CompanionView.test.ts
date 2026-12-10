@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { api } from "../api";
-import LecturerView from "./LecturerView.vue";
+import CompanionView from "./CompanionView.vue";
 
 vi.mock("../api", () => ({
   api: { companions: vi.fn(), startConversation: vi.fn(), startParentChat: vi.fn() },
@@ -17,7 +17,7 @@ async function render(path: string) {
   await router.push(path);
   const pinia = createPinia();
   setActivePinia(pinia);
-  const wrapper = mount(LecturerView, { global: { plugins: [router, pinia] } });
+  const wrapper = mount(CompanionView, { global: { plugins: [router, pinia] } });
   await flushPromises();
   return { wrapper, router };
 }

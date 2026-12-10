@@ -29,7 +29,7 @@ describe.each([
     const video: VideoReportSummary = {
       id: "7", recordedAt: "2026-12-04T03:00:00.000Z",
       results: [{ model: isSimulation ? "Simulasi" : "multimodal-svm", prediction: "krisis" }],
-      consultation: null, disclaimer: null,
+      depressionStatus: null, disclaimer: null,
       ...(isSimulation ? { simulation } : {})
     };
     vi.mocked(api.myVideoReports).mockResolvedValue({ videos: [video], statusChanges: [] });

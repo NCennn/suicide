@@ -25,12 +25,11 @@ export function contactGroups(contacts: Contact[], search = ""): ContactGroup[] 
     .sort((a, b) => a.fullName.localeCompare(b.fullName, "id-ID"));
 }
 
-// Lawan bicara yang tidak ada di kontak: pasien yang menghubungi dosen yang tidak ditugaskan kepadanya, rekan setelah kasus selesai,
-// atau penugasan yang ditutup. Tanpa menu riwayat chat, percakapan itu hanya bisa dibuka lewat daftar ini (terbaru dulu).
+// Lawan bicara yang tidak ada di kontak: percakapan langsung di luar daftar penugasan aktif atau setelah penugasan ditutup.
 export function outsideContacts(contacts: Contact[], conversations: ConversationSummary[], search = ""): Contact[] {
   const known = new Set(contacts.map((contact) => String(contact.id)));
   const matches = matcher(search);
   return conversations.flatMap(({ id, participants: [person] }) =>
-    person && !known.has(String(person.id)) && matches(person.fullName) ? [{ ...person, conversationId: String(id), inConsultation: false }] : []
+    person && !known.has(String(person.id)) && matches(person.fullName) ? [{ ...person, conversationId: String(id) }] : []
   );
 }

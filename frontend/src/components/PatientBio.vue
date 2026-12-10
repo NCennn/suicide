@@ -6,7 +6,7 @@ import type { PatientProfileData } from "../types";
 
 type Bio = { fullName: string; email: string } & Partial<PatientProfileData>;
 // patientId diisi saat dibuka profesional; tanpa itu, biodata pasien yang sedang masuk.
-// patient: biodata yang sudah tersedia (laporan untuk WhatsApp orang tua dan pimpinan kampus), jadi tidak dimuat ulang.
+// patient: biodata yang sudah tersedia (laporan untuk WhatsApp orang tua/wali), jadi tidak dimuat ulang.
 const props = defineProps<{ patientId: string | null; patient?: Bio | null }>();
 const auth = useAuthStore();
 const patient = ref<Bio | null>(props.patient ?? null);
@@ -42,7 +42,7 @@ onMounted(async () => {
 <template>
   <section v-if="patient" class="break-inside-avoid" aria-labelledby="bio-title">
     <h2 id="bio-title" class="report-heading">Identitas pasien</h2>
-    <!-- Satu kolom: nama, email, dan universitas sering panjang. -->
+    <!-- Satu kolom: nama dan email sering panjang. -->
     <dl>
       <div v-for="row in rows" :key="row.label" class="report-row">
         <dt class="text-label-md text-neutral-600">{{ row.label }}</dt>
