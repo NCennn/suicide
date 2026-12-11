@@ -1,4 +1,10 @@
+import argon2 from "argon2";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.hoisted(() => {
+  process.env.DATABASE_URL = "mysql://test:test@localhost:3306/test";
+  process.env.JWT_SECRET = "test-secret-that-is-at-least-32-characters-long";
+});
 
 const userFindByPk = vi.fn();
 const transaction = vi.fn();
@@ -9,7 +15,8 @@ vi.mock("../src/models/index.js", () => ({
   sequelize: { transaction }
 }));
 vi.mock("../src/services/auditService.js", () => ({ writeAudit: vi.fn() }));
-const { updateProfile } = await import("../src/services/profileService.js");
+const { changePassword, updateProfile } = await import("../src/services/profileService.js");
+const { decryptPassword } = await import("../src/services/passwordVault.js");
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -36,5 +43,26 @@ describe("parent profile identity", () => {
     await updateProfile("10", { whatsapp: "6281234567890" });
     expect(update).toHaveBeenCalledTimes(1);
     expect(update).toHaveBeenCalledWith({ whatsapp: "6281234567890" }, { transaction: {} });
+  });
+});
+
+describe("profile password sync with encrypted vault", () => {
+  it("stores encrypted copy when non-admin user changes password", async () => {
+    const oldHash = await argon2.hash("OldPassword123!", { type: argon2.argon2id });
+    userFindByPk.mockResolvedValue({ id: 5, role: "patient", status: "active", passwordHash: oldHash, update });
+    await changePassword("5", { currentPassword: "OldPassword123!", newPassword: "NewPassword1234!" });
+    expect(update).toHaveBeenCalledTimes(1);
+    const payload = update.mock.calls[0][0] as { passwordHash: string; passwordEncrypted: string | null; mustChangePassword: boolean };
+    expect(payload.mustChangePassword).toBe(false);
+    expect(await argon2.verify(payload.passwordHash, "NewPassword1234!")).toBe(true);
+    expect(decryptPassword(payload.passwordEncrypted)).toBe("NewPassword1234!");
+  });
+
+  it("clears encrypted copy when admin changes password", async () => {
+    const oldHash = await argon2.hash("OldAdminPass123!", { type: argon2.argon2id });
+    userFindByPk.mockResolvedValue({ id: 1, role: "admin", status: "active", passwordHash: oldHash, update });
+    await changePassword("1", { currentPassword: "OldAdminPass123!", newPassword: "NewAdminPass1234!" });
+    const payload = update.mock.calls[0][0] as { passwordEncrypted: string | null };
+    expect(payload.passwordEncrypted).toBeNull();
   });
 });

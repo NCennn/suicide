@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { normalizePhoneOnBlur } from "../phone";
 import { onMounted, reactive, ref } from "vue";
-import { RiUserAddLine } from "@remixicon/vue";
+import { RiKey2Line, RiUserAddLine } from "@remixicon/vue";
+import AdminPasswordDialog from "../components/AdminPasswordDialog.vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
+import PageHeader from "../components/PageHeader.vue";
 import { api } from "../api";
 import { alertDialog, confirmDialog } from "../dialog";
 import { formatDate } from "../format";
@@ -12,11 +14,12 @@ import { useAuthStore } from "../stores/auth";
 import type { AdminUser } from "../types";
 
 const auth = useAuthStore();
-const users = ref<(AdminUser & { createdAt?: string; whatsapp?: string | null })[]>([]);
+const users = ref<AdminUser[]>([]);
 const loading = ref(true);
 const saving = ref(false);
 const savingWhatsappId = ref<string | null>(null);
 const deletingId = ref<string | null>(null);
+const passwordTarget = ref<AdminUser | null>(null);
 const whatsappDrafts = reactive<Record<string, string>>({});
 const error = ref<string | null>(null);
 const form = reactive({
@@ -95,12 +98,17 @@ async function removeUser(user: AdminUser) {
   }
 }
 
+function markStoredPassword(userId: string) {
+  const target = users.value.find((u) => u.id === userId);
+  if (target) target.hasStoredPassword = true;
+}
+
 onMounted(load);
 </script>
 
 <template>
-  <section class="page [&>h1+*]:mt-0" aria-labelledby="users-title">
-    <h1 id="users-title" class="sr-only">Pengguna</h1>
+  <PageHeader title-id="users-title" title="Pengguna" />
+  <section class="page [&>:first-child]:mt-0" aria-labelledby="users-title">
 
     <AppAlert v-if="error" class="mt-6" tone="danger">{{ error }}</AppAlert>
 
@@ -178,20 +186,38 @@ onMounted(load);
               <td class="px-5 py-3">{{ user.status === "active" ? "Aktif" : "Nonaktif" }}</td>
               <td class="px-5 py-3">{{ formatDate(user.createdAt, "-") }}</td>
               <td class="px-5 py-3 text-right">
-                <button
-                  v-if="String(user.id) !== String(auth.user?.id)"
-                  type="button"
-                  class="btn-outline h-9 px-3 text-label-sm text-danger-700 hover:bg-danger-50"
-                  :disabled="deletingId === user.id"
-                  @click="removeUser(user)"
-                >
-                  {{ deletingId === user.id ? "…" : "Hapus" }}
-                </button>
+                <div class="flex items-center justify-end gap-2">
+                  <button
+                    v-if="user.role !== 'admin'"
+                    type="button"
+                    class="btn-outline h-9 px-3 text-label-sm"
+                    :aria-label="`Kelola password ${user.fullName}`"
+                    @click="passwordTarget = user"
+                  >
+                    <RiKey2Line class="h-4 w-4" aria-hidden="true" />Password
+                  </button>
+                  <button
+                    v-if="String(user.id) !== String(auth.user?.id)"
+                    type="button"
+                    class="btn-outline h-9 px-3 text-label-sm text-danger-700 hover:bg-danger-50"
+                    :disabled="deletingId === user.id"
+                    @click="removeUser(user)"
+                  >
+                    {{ deletingId === user.id ? "…" : "Hapus" }}
+                  </button>
+                </div>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
     </section>
+
+    <AdminPasswordDialog
+      v-if="passwordTarget"
+      :user="passwordTarget"
+      @close="passwordTarget = null"
+      @updated="markStoredPassword"
+    />
   </section>
 </template>

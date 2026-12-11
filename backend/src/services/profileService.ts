@@ -3,6 +3,7 @@ import { HttpError } from "../errors/httpError.js";
 import { PatientProfile, User, sequelize } from "../models/index.js";
 import type { PasswordChangeInput, ProfileInput } from "../validators/profileValidators.js";
 import { writeAudit } from "./auditService.js";
+import { encryptPassword } from "./passwordVault.js";
 
 const patientFields = ["sex", "age", "activity", "phone", "parentWhatsapp"] as const;
 
@@ -65,7 +66,11 @@ export async function changePassword(userId: string, input: PasswordChangeInput)
   if (!(await argon2.verify(user.passwordHash, input.currentPassword))) {
     throw new HttpError(400, "INVALID_CURRENT_PASSWORD", "Current password is incorrect");
   }
-  await user.update({ passwordHash: await argon2.hash(input.newPassword, { type: argon2.argon2id }), mustChangePassword: false });
+  await user.update({
+    passwordHash: await argon2.hash(input.newPassword, { type: argon2.argon2id }),
+    passwordEncrypted: user.role === "admin" ? null : encryptPassword(input.newPassword),
+    mustChangePassword: false
+  });
   await writeAudit({ actorUserId: userId, action: "auth.password.changed", targetType: "user", targetId: userId });
 }
 

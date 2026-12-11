@@ -9,7 +9,6 @@ import {
   RiFileList3Line,
   RiHomeLine,
   RiLoginBoxLine,
-  RiTeamLine,
   RiUser3Line,
   RiUserAddLine,
   RiUserHeartLine,
@@ -35,7 +34,7 @@ const tabs = computed(() => {
     case "psychiatrist":
       return [home, { to: "/pasien", label: "Pasien", icon: RiUserHeartLine }, { to: "/chat", label: "Chat", icon: RiChat3Line }, manageArticles, profile];
     case "admin":
-      return [home, { to: "/pengguna", label: "Pengguna", icon: RiUserStarLine }, { to: "/penugasan", label: "Penugasan", icon: RiTeamLine }, manageArticles, profile];
+      return [home, { to: "/pengguna", label: "Pengguna", icon: RiUserStarLine }, { to: "/hasil-tes", label: "Hasil tes", icon: RiBarChartBoxLine }, manageArticles, profile];
     default:
       return [
         { to: "/", label: "Beranda", icon: RiHomeLine },

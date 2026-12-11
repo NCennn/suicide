@@ -107,7 +107,7 @@ onMounted(load);
 <template>
   <header class="sticky top-0 z-20 border-b border-white/60 bg-white/70 shadow-sm backdrop-blur-md lg:top-16 print:hidden">
     <div class="mx-auto flex max-w-page flex-wrap items-center gap-2 px-4 py-3 sm:px-6 lg:px-8">
-      <RouterLink to="/pasien" class="btn-ghost btn-sm shrink-0" aria-label="Kembali ke daftar pasien">
+      <RouterLink :to="isAdmin ? '/hasil-tes' : '/pasien'" class="btn-ghost btn-sm shrink-0" :aria-label="isAdmin ? 'Kembali ke semua hasil tes' : 'Kembali ke daftar pasien'">
         <RiArrowLeftLine class="h-5 w-5" aria-hidden="true" />
       </RouterLink>
       <div class="hidden min-w-[9rem] flex-1 lg:block">

@@ -9,6 +9,7 @@ export type AppEnv = {
   mediaMaxUploadBytes: number;
   jwtSecret: string;
   jwtExpiresIn: string;
+  passwordVaultKey: string | null;
   corsOrigin: string;
   googleClientId: string | null;
   whatsappWorkerToken: string | null;
@@ -58,6 +59,7 @@ export const env: AppEnv = {
   mediaMaxUploadBytes: parsePositiveInteger(process.env.MEDIA_MAX_UPLOAD_BYTES, 100 * 1024 * 1024),
   jwtSecret: requireEnv("JWT_SECRET"),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? "1h",
+  passwordVaultKey: process.env.PASSWORD_VAULT_KEY || null,
   corsOrigin: process.env.CORS_ORIGIN ?? "http://localhost:5173",
   // Kosong = login Google nonaktif.
   googleClientId: process.env.GOOGLE_CLIENT_ID || null,
@@ -82,6 +84,10 @@ if (env.screeningSimulation && !["development", "test"].includes(env.nodeEnv)) {
 
 if (env.jwtSecret.length < 32) {
   throw new Error("JWT_SECRET must be at least 32 characters");
+}
+
+if (env.passwordVaultKey !== null && env.passwordVaultKey.length < 32) {
+  throw new Error("PASSWORD_VAULT_KEY must be at least 32 characters");
 }
 
 if (env.whatsappWorkerToken !== null && env.whatsappWorkerToken.length < 32) {

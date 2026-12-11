@@ -33,7 +33,7 @@ async function uniqueSlug(title: string, excludedId?: number) {
   return slug;
 }
 
-export function listPublishedArticles(limit = 12) {
+export function listPublishedArticles(limit = 50) {
   return Article.findAll({
     where: { status: "published" as ArticleStatus },
     attributes: ["id", "title", "slug", "excerpt", "coverImageUrl", "sourceName", "publishedAt", "createdAt"],

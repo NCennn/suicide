@@ -7,6 +7,7 @@ import { env } from "../config/env.js";
 import { HttpError } from "../errors/httpError.js";
 import { writeAudit } from "./auditService.js";
 import { verifyGoogleIdToken } from "./googleIdToken.js";
+import { decryptPassword, encryptPassword } from "./passwordVault.js";
 import type { LoginInput, RegisterInput, StaffInput } from "../validators/authValidators.js";
 
 export type SafeUser = {
@@ -42,7 +43,11 @@ export function signToken(user: User): string {
   return jwt.sign({ role: user.role, parentPhone }, env.jwtSecret, { ...options, subject: String(user.id) });
 }
 
-export async function registerPatient(input: RegisterInput): Promise<{ user: SafeUser; token: string }> {
+export async function registerPatient(
+  input: RegisterInput,
+  options?: { storeEncryptedPassword?: boolean }
+): Promise<{ user: SafeUser; token: string }> {
+  const storeEncryptedPassword = options?.storeEncryptedPassword !== false;
   try {
     const user = await sequelize.transaction(async (transaction) => {
       const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
@@ -50,6 +55,7 @@ export async function registerPatient(input: RegisterInput): Promise<{ user: Saf
         {
           email: input.email,
           passwordHash,
+          passwordEncrypted: storeEncryptedPassword ? encryptPassword(input.password) : null,
           fullName: input.fullName,
           role: "patient"
         },
@@ -78,6 +84,7 @@ export async function createStaffAccount(adminId: string, input: StaffInput): Pr
     const user = await User.create({
       email: input.email,
       passwordHash,
+      passwordEncrypted: encryptPassword(input.password),
       fullName: input.fullName,
       role: input.role,
       whatsapp: input.whatsapp ?? null,
@@ -146,7 +153,10 @@ export async function loginWithGoogle(credential: string): Promise<{ user: SafeU
   const created = !user;
   if (!user) {
     // Akun Google tidak punya password; hash dari rahasia acak membuat login password tidak mungkin sampai user menyetelnya.
-    const result = await registerPatient({ email: identity.email, fullName: identity.fullName, password: randomBytes(32).toString("base64url") });
+    const result = await registerPatient(
+      { email: identity.email, fullName: identity.fullName, password: randomBytes(32).toString("base64url") },
+      { storeEncryptedPassword: false }
+    );
     user = await User.findByPk(result.user.id);
     if (!user) throw new HttpError(500, "REGISTRATION_FAILED", "Registration failed");
   }
@@ -160,4 +170,36 @@ export async function loginWithGoogle(credential: string): Promise<{ user: SafeU
 export async function getSafeUserById(id: string): Promise<SafeUser | null> {
   const user = await User.findByPk(id);
   return user ? toSafeUser(user) : null;
+}
+
+export async function getUserPasswordForAdmin(adminId: string, userId: string): Promise<{ id: string; password: string | null }> {
+  const user = await User.findByPk(userId, { attributes: ["id", "role", "passwordEncrypted"] });
+  if (!user) {
+    throw new HttpError(404, "USER_NOT_FOUND", "User not found");
+  }
+  if (user.role === "admin") {
+    throw new HttpError(403, "FORBIDDEN", "Password akun admin tidak dapat dilihat dari menu ini");
+  }
+  const password = decryptPassword(user.passwordEncrypted);
+  await writeAudit({ actorUserId: adminId, action: "admin.user.password_viewed", targetType: "user", targetId: user.id });
+  return { id: String(user.id), password };
+}
+
+export async function adminUpdateUserPassword(
+  adminId: string,
+  userId: string,
+  newPassword: string
+): Promise<{ id: string; hasStoredPassword: boolean }> {
+  const user = await User.findByPk(userId, { attributes: ["id", "role"] });
+  if (!user) {
+    throw new HttpError(404, "USER_NOT_FOUND", "User not found");
+  }
+  if (user.role === "admin") {
+    throw new HttpError(403, "FORBIDDEN", "Password akun admin tidak dapat diubah dari menu ini");
+  }
+  const passwordHash = await argon2.hash(newPassword, { type: argon2.argon2id });
+  const passwordEncrypted = encryptPassword(newPassword);
+  await user.update({ passwordHash, passwordEncrypted, mustChangePassword: false });
+  await writeAudit({ actorUserId: adminId, action: "admin.user.password_changed", targetType: "user", targetId: user.id });
+  return { id: String(user.id), hasStoredPassword: true };
 }

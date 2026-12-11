@@ -205,3 +205,51 @@ export async function updateDepressionStatus(professional: Professional, session
   });
   return { depressionStatus: status };
 }
+
+export async function listAllTestResults(adminId: string) {
+  const sessions = await VideoSession.findAll({
+    where: { status: "recorded", screeningReport: { [Op.ne]: null } },
+    include: [{ model: User, attributes: ["id", "fullName", "email"], where: { role: "patient" } }],
+    attributes: ["id", "userId", "recordedAt", "screeningReport", "depressionStatus", "phq9"],
+    order: [
+      ["recordedAt", "DESC"],
+      ["id", "DESC"]
+    ],
+    limit: 500
+  });
+
+  const sessionIds = sessions.map((session) => Number(session.id));
+  const changes = sessionIds.length
+    ? await DepressionStatusChange.findAll({
+        where: { videoSessionId: { [Op.in]: sessionIds } },
+        attributes: ["videoSessionId"]
+      })
+    : [];
+  const reviewedIds = new Set(changes.map((change) => String(change.videoSessionId)));
+
+  await writeAudit({ actorUserId: adminId, action: "admin.test_results.list", targetType: "video_session" });
+
+  return sessions.map((session) => {
+    const patient = (session as VideoSession & { User?: User }).User;
+    const report = session.screeningReport as {
+      results?: Array<{ prediction?: string }>;
+      simulation?: unknown;
+    } | null;
+
+    return {
+      id: String(session.id),
+      recordedAt: session.recordedAt,
+      patient: {
+        id: String(patient?.id ?? session.userId),
+        fullName: patient?.fullName ?? "",
+        email: patient?.email ?? ""
+      },
+      depressionStatus: session.depressionStatus ?? null,
+      initialPrediction: report?.results?.[0]?.prediction ?? null,
+      phq9TotalScore: session.phq9?.totalScore ?? null,
+      phq9Question9Positive: Boolean(session.phq9 && session.phq9.answers[8] > 0),
+      reviewed: reviewedIds.has(String(session.id)),
+      ...(report?.simulation ? { simulation: report.simulation } : {})
+    };
+  });
+}

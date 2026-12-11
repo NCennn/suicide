@@ -9,6 +9,8 @@ export class User extends Model<InferAttributes<User>, InferCreationAttributes<U
   declare id: CreationOptional<string>;
   declare email: string;
   declare passwordHash: string;
+  // Salinan terenkripsi AES-256-GCM agar admin dapat melihat password non-admin yang dibuat/diubah.
+  declare passwordEncrypted: CreationOptional<string | null>;
   // Akun profesional buatan admin: wajib ganti password sebelum bisa memakai platform.
   declare mustChangePassword: CreationOptional<boolean>;
   // Video panduan peran sudah ditutup sekali; dashboard tidak lagi membukanya otomatis.
@@ -37,6 +39,11 @@ User.init(
       type: DataTypes.STRING(255),
       allowNull: false,
       field: "password_hash"
+    },
+    passwordEncrypted: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+      field: "password_encrypted"
     },
     mustChangePassword: {
       type: DataTypes.BOOLEAN,

@@ -120,3 +120,14 @@ export function validateResetPasswordInput(body: unknown): { email: string; code
   }
   return { email, code, newPassword };
 }
+
+export function validateAdminPasswordInput(body: unknown): { newPassword: string } {
+  if (!body || typeof body !== "object") {
+    throw new HttpError(400, "VALIDATION_ERROR", "Request body is invalid");
+  }
+  const newPassword = (body as Record<string, unknown>).newPassword;
+  if (typeof newPassword !== "string" || newPassword.trim() === "" || newPassword.length < 12 || newPassword.length > 256) {
+    throw new HttpError(400, "VALIDATION_ERROR", "Password must be at least 12 characters");
+  }
+  return { newPassword };
+}

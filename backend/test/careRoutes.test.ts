@@ -37,21 +37,22 @@ const writes = [
   ["patch", "/videos/5/depression-status"]
 ] as const;
 
-// Keputusan 2026-10-28: admin tidak mengakses endpoint klinis langsung.
+// Keputusan: admin dapat membaca semua pasien dan laporan tes, namun tidak dapat menulis catatan atau mengubah status.
 describe("care routes", () => {
-  it("refuses admin on every clinical patient endpoint (403)", async () => {
-    for (const path of reads) await request(app).get(path).set("x-role", "admin").expect(403);
+  it("allows admin read-only access on clinical GET endpoints (200)", async () => {
+    for (const path of reads) await request(app).get(path).set("x-role", "admin").expect(200);
   });
 
-  it("keeps follow-ups and status changes professional-only", async () => {
+  it("keeps follow-ups and status changes professional-only (refuses admin with 403)", async () => {
     for (const [method, path] of writes) {
       await request(app)[method](path).set("x-role", "admin").expect(403);
       await request(app)[method](path).set("x-role", "psychologist").expect(200);
     }
   });
 
-  it("still refuses patients and lecturer", async () => {
+  it("still refuses patients, parents, and lecturer", async () => {
     await request(app).get("/patients").set("x-role", "patient").expect(403);
+    await request(app).get("/patients").set("x-role", "parent").expect(403);
     await request(app).get("/patients").set("x-role", "lecturer").expect(403);
   });
 });

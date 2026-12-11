@@ -2,7 +2,7 @@ import type { Role } from "./types";
 
 // ID video YouTube panduan per peran (unlisted/public, embed diizinkan).
 export const tutorialVideoIds: Record<Role, string> = {
-  patient: "m-xMeoswV68",
+  patient: "sq_GCXrZ5iY",
   psychologist: "Fb_7r-VZipU",
   external_psychologist: "8negeGOWH38",
   psychiatrist: "jMDBiBOyTtk",

@@ -43,6 +43,14 @@ Identitas antarmuka mengikuti `Docs/DESIGN.md`: logo Lenntera, palet sage, kunin
    npm run db:seed:accounts --workspace backend
    ```
 
+Seeding 10 artikel edukasi kesehatan mental remaja LennTera (dengan ilustrasi sampul `/articles/lenntera-01.webp` s.d. `lenntera-10.webp`):
+
+```bash
+npm run db:seed:articles --workspace backend
+```
+
+Catatan: isi artikel diadaptasi dari Paket Artikel Edukasi LennTera untuk Remaja (draf 10 Desember 2026) yang memerlukan tinjauan psikolog klinis dan verifikasi akses/jam layanan bantuan saat publikasi.
+
 Migration `20261010000500-convert-ids-to-auto-increment` mengubah seluruh PK/FK menjadi `INT UNSIGNED AUTO_INCREMENT` dan memetakan data UUID lama secara berurutan. Buat backup sebelum menjalankannya pada database yang sudah berisi data; migration ini forward-only.
 
 6. Jalankan aplikasi:
@@ -55,6 +63,7 @@ Migration `20261010000500-convert-ids-to-auto-increment` mengubah seluruh PK/FK 
 Panduan deployment cPanel produksi ada di [`Docs/deployment-cpanel.md`](Docs/deployment-cpanel.md). Frontend dibuild sebagai `dist/`, sedangkan backend dijalankan melalui Setup Node.js App; database tetap MySQL/MariaDB.
 
 Setelah memperbarui kode backend lokal, jalankan kembali `npm run db:migrate --workspace backend`.
+Migration `20261211000100-add-password-encrypted-to-users.cjs` menambahkan kolom `password_encrypted` (`TEXT`, nullable) pada tabel `users` untuk fitur admin melihat/mengganti password pengguna non-admin (menggunakan kunci `PASSWORD_VAULT_KEY` opsional atau turunan `JWT_SECRET`).
 Endpoint profil pasien memerlukan migrasi `20261129000100-add-age-activity-to-patient-profiles.cjs`.
 Halaman Profil dan dialog lengkapi profil mewajibkan umur (bilangan bulat 1–120 tahun) serta aktivitas (maksimal 255 karakter, tidak boleh hanya spasi). Aktivitas ditampilkan di bawah umur. Akun pasien lama wajib melengkapi keduanya saat menyimpan profil atau sebelum memulai tes; profil profesional tidak terpengaruh. Rollback migrasi menghapus kedua kolom beserta isinya.
 Isian Universitas, Fakultas, dan Program studi tidak ditampilkan atau dikirim oleh kedua form profil. Data lama tetap disimpan; notifikasi dekan/kaprodi tetap mengikuti fakultas/prodi yang sudah tersedia. Tanpa data tersebut, penerima pimpinan kampus hanya rektorat.
@@ -203,6 +212,9 @@ Semua endpoint memakai prefix `/api/v1`.
 - `POST /api/v1/auth/logout` — audit logout untuk token valid.
 - `GET /api/v1/auth/me` — profil pengguna login.
 - `GET /api/v1/admin/users` — admin-only, daftar akun ringkas.
+- `GET /api/v1/admin/users/:userId/password` — admin-only, membaca salinan password terenkripsi untuk pengguna non-admin (jika tersedia).
+- `PUT /api/v1/admin/users/:userId/password` — admin-only, mengganti password pengguna non-admin dan langsung aktif.
+- `GET /api/v1/admin/test-results` — admin-only, daftar hasil tes skrining seluruh pengguna (hanya baca).
 - `GET /api/v1/questionnaires/active` — versi kuesioner aktif dan daftar pertanyaan terbuka.
 - `POST /api/v1/questionnaires/consent` — mencatat consent kuesioner pasien.
 - `POST /api/v1/questionnaires/sessions` — membuat sesi kuesioner pasien setelah consent.

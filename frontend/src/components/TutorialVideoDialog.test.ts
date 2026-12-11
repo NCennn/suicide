@@ -31,4 +31,14 @@ describe("modal video panduan", () => {
     await wrapper.get("button[aria-label='Tutup']").trigger("click");
     expect(wrapper.emitted("close")).toHaveLength(1);
   });
+
+  it("memutar video panduan terbaru untuk peran pasien", () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    useAuthStore().user = { id: "8", email: "pasien@example.com", fullName: "Pasien", role: "patient", status: "active", tutorialSeen: false };
+    const wrapper = mount(TutorialVideoDialog, { global: { plugins: [pinia] } });
+
+    expect(wrapper.get("h2").text()).toBe("Video panduan Remaja");
+    expect(wrapper.get("iframe").attributes("src")).toBe("https://www.youtube-nocookie.com/embed/sq_GCXrZ5iY");
+  });
 });

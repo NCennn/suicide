@@ -8,7 +8,6 @@ import {
   RiEdit2Line,
   RiFileList3Line,
   RiPlayCircleLine,
-  RiTeamLine,
   RiUserHeartLine,
   RiUserSettingsLine,
   RiUserStarLine
@@ -47,7 +46,8 @@ const actions = computed(() =>
     { to: "/tes", icon: RiFileList3Line, title: "Mulai tes", body: "Rekaman video sambil menjawab pertanyaan, minimal 5 menit dalam satu sesi.", visible: role.value === "patient" },
     { to: "/hasil", icon: RiBarChartBoxLine, title: "Hasil skrining", body: "Lihat riwayat dan perkembangan hasilmu.", visible: role.value === "patient" },
     { to: "/pasien", icon: RiUserHeartLine, title: "Remaja saya", body: "Lihat hasil remaja yang ditugaskan dan catat pendampingan.", visible: canViewCarePatients.value },
-    { to: "/pengguna", icon: RiUserStarLine, title: "Pengguna", body: "Buat akun pendamping dan psikolog, lihat semua pengguna.", visible: role.value === "admin" },
+    { to: "/hasil-tes", icon: RiBarChartBoxLine, title: "Hasil tes", body: "Lihat semua hasil tes pengguna.", visible: role.value === "admin" },
+    { to: "/pengguna", icon: RiUserStarLine, title: "Pengguna", body: "Buat akun, lihat dan ganti password pengguna, serta kelola daftar pengguna.", visible: role.value === "admin" },
     { to: role.value === "patient" ? "/pilih-pendamping" : "/chat", icon: RiChat3Line, title: "Chat", body: role.value === "patient" ? "Pilih pendamping dan mulai konsultasi lewat chat." : "Balas pesan dari pasien.", visible: role.value !== "admin" },
     { to: "/kelola-artikel", icon: RiEdit2Line, title: "Kelola artikel edukasi", body: "Tulis, perbarui, dan terbitkan artikel.", visible: role.value !== "patient" && role.value !== "parent" },
     { to: "/profil", icon: RiUserSettingsLine, title: "Profil", body: auth.user?.role === "parent" ? "Perbarui data diri dan lihat nomor WhatsApp terdaftar." : "Perbarui data diri dan ganti password.", visible: true }
@@ -70,12 +70,16 @@ onMounted(async () => {
   loading.value = true;
   try {
     if (role.value === "admin") {
-      const { users } = await api.adminUsers(token);
+      const [{ users }, testResultData] = await Promise.all([
+        api.adminUsers(token),
+        api.adminTestResults(token).catch(() => ({ results: [] }))
+      ]);
       const active = users.filter((user) => user.status === "active");
       const patients = active.filter((user) => user.role === "patient");
       stats.value = [
         { label: "Pasien aktif", value: patients.length },
-        { label: "Profesional aktif", value: active.filter((user) => ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"].includes(user.role)).length }
+        { label: "Profesional aktif", value: active.filter((user) => ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"].includes(user.role)).length },
+        { label: "Total hasil tes", value: testResultData.results.length }
       ];
     } else {
       const [{ patients }, { notifications }] = await Promise.all([

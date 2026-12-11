@@ -1,6 +1,7 @@
 import { normalizeIndonesianPhone } from "./phone";
 import type { TranscriptEngine } from "./speech";
 import type {
+  AdminTestResultItem,
   AdminUser,
   Article,
   Assignment,
@@ -323,6 +324,18 @@ export const api = {
   },
   adminUsers(token: string) {
     return request<{ users: AdminUser[] }>("/admin/users", {}, token);
+  },
+  adminGetUserPassword(token: string, userId: string) {
+    return request<{ id: string; password: string | null }>(`/admin/users/${encodeURIComponent(userId)}/password`, {}, token);
+  },
+  adminUpdateUserPassword(token: string, userId: string, newPassword: string) {
+    return request<{ id: string; hasStoredPassword: boolean }>(`/admin/users/${encodeURIComponent(userId)}/password`, {
+      method: "PUT",
+      body: JSON.stringify({ newPassword })
+    }, token);
+  },
+  adminTestResults(token: string) {
+    return request<{ results: AdminTestResultItem[] }>("/admin/test-results", {}, token);
   },
   createStaffUser(
     token: string,

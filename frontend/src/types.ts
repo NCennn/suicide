@@ -119,7 +119,28 @@ export type PatientRecord = {
   statusChanges: DepressionStatusChange[];
 };
 
-export type AdminUser = { id: string; email: string; fullName: string; role: Role; status: string };
+export type AdminUser = {
+  id: string;
+  email: string;
+  fullName: string;
+  role: Role;
+  status: string;
+  whatsapp?: string | null;
+  createdAt?: string;
+  hasStoredPassword?: boolean;
+};
+
+export type AdminTestResultItem = {
+  id: string;
+  recordedAt: string | null;
+  patient: { id: string; fullName: string; email: string };
+  depressionStatus: DepressionStatus | null;
+  initialPrediction: string | null;
+  phq9TotalScore: number | null;
+  phq9Question9Positive: boolean;
+  reviewed: boolean;
+  simulation?: VideoScreening["simulation"];
+};
 
 export type VideoSession = {
   id: string;

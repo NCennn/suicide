@@ -14,6 +14,7 @@ import PatientDetailView from "./views/PatientDetailView.vue";
 import PatientHistoryView from "./views/PatientHistoryView.vue";
 import AssignmentsView from "./views/AssignmentsView.vue";
 import AdminUsersView from "./views/AdminUsersView.vue";
+import AdminTestResultsView from "./views/AdminTestResultsView.vue";
 import LandingView from "./views/LandingView.vue";
 import ArticlesView from "./views/ArticlesView.vue";
 import ArticleDetailView from "./views/ArticleDetailView.vue";
@@ -63,9 +64,10 @@ export const router = createRouter({
     { path: "/pilih-pendamping", component: CompanionView, meta: { requiresAuth: true, roles: ["patient"] } },
     { path: "/collaboration", redirect: "/chat" },
     { path: "/pasien", component: PatientsView, meta: { requiresAuth: true, roles: ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] } },
-    { path: "/pasien/:id", component: PatientDetailView, meta: { requiresAuth: true, report: true, roles: ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] } },
-    { path: "/pasien/:id/riwayat", component: PatientHistoryView, meta: { requiresAuth: true, roles: ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] } },
-    { path: "/pasien/:patientId/hasil/video/:id", component: VideoResultView, meta: { requiresAuth: true, report: true, roles: ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] } },
+    { path: "/pasien/:id", component: PatientDetailView, meta: { requiresAuth: true, report: true, roles: ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse", "admin"] } },
+    { path: "/pasien/:id/riwayat", component: PatientHistoryView, meta: { requiresAuth: true, roles: ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse", "admin"] } },
+    { path: "/pasien/:patientId/hasil/video/:id", component: VideoResultView, meta: { requiresAuth: true, report: true, roles: ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse", "admin"] } },
+    { path: "/hasil-tes", component: AdminTestResultsView, meta: { requiresAuth: true, roles: ["admin"] } },
     { path: "/penugasan", component: AssignmentsView, meta: { requiresAuth: true, roles: ["admin"] } },
     { path: "/pengguna", component: AdminUsersView, meta: { requiresAuth: true, roles: ["admin"] } }
   ]

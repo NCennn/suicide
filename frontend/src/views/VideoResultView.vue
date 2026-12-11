@@ -146,9 +146,9 @@ onBeforeUnmount(() => {
     <div class="mx-auto flex max-w-page items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
       <div class="flex min-w-0 items-center gap-3">
         <RouterLink
-          :to="patientId ? `/pasien/${patientId}/riwayat` : '/hasil'"
+          :to="route.query.dari === 'hasil-tes' ? '/hasil-tes' : patientId ? `/pasien/${patientId}/riwayat` : '/hasil'"
           class="btn-ghost btn-sm shrink-0"
-          :aria-label="patientId ? 'Kembali ke riwayat tes' : 'Kembali ke semua hasil'"
+          :aria-label="route.query.dari === 'hasil-tes' ? 'Kembali ke semua hasil tes' : patientId ? 'Kembali ke riwayat tes' : 'Kembali ke semua hasil'"
         >
           <RiArrowLeftLine class="h-5 w-5" aria-hidden="true" />
         </RouterLink>
