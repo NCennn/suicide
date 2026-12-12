@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { HttpError } from "../errors/httpError.js";
+import { isPatientRole } from "../models/roles.js";
 import { ok } from "../utils/apiResponse.js";
 import { validateBrowserScreeningResult, validatePhq9Input, validateRecordedVideoInput } from "../validators/videoValidators.js";
 import { getMyVideoMediaPath, getMyVideoSession, grantVideoConsent, listDepressionStatusChanges, listMyVideoSessions, listVideoReportsForPatient, prepareScreening, recordVideoSession, runScreening, startVideoSession, storeVideoChunk, storeVideoMedia, submitVideoPhq9 } from "../services/videoService.js";
@@ -8,7 +9,7 @@ function requirePatient(req: Request) {
   if (!req.user) {
     throw new HttpError(401, "UNAUTHENTICATED", "Authentication is required");
   }
-  if (req.user.role !== "patient") {
+  if (!isPatientRole(req.user.role)) {
     throw new HttpError(403, "FORBIDDEN", "Only patients can record video");
   }
   return req.user;

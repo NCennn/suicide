@@ -3,7 +3,7 @@ import argon2 from "argon2";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const seed = createRequire(import.meta.url)("../seeders/20261204000100-care-team.cjs");
-const accounts = ["psychiatrist", "external_psychologist", "psychiatric_nurse"].map((role, index) => ({
+const accounts = ["psychiatrist", "psychologist", "psychiatric_nurse"].map((role, index) => ({
   email: `${role}@example.test`, fullName: `Test ${role}`, whatsapp: index === 1 ? "0812-3456-7890" : "+62 812-3456-7890", role
 }));
 function database(existing: { email: string }[] = []) {
@@ -11,7 +11,9 @@ function database(existing: { email: string }[] = []) {
   return {
     sequelize: {
       transaction: vi.fn(async (work) => work(transaction)),
-      query: vi.fn(async (sql: string, _options: { transaction: object; logging: boolean }) => sql.startsWith("SELECT id") ? [[{ id: 42 }]] : [existing])
+      query: vi.fn(async (sql: string, _options: { transaction: object; logging: boolean }) =>
+        sql.startsWith("SELECT id") ? [[{ id: 42 }, { id: 43 }]] : [existing]
+      )
     },
     bulkInsert: vi.fn(), bulkDelete: vi.fn(), bulkUpdate: vi.fn()
   };
@@ -51,14 +53,18 @@ describe("combined account seeder (mock database)", () => {
     expect(professionals).toHaveLength(3);
     expect(professionals.every((row: { must_change_password: boolean; whatsapp: string }) => row.must_change_password && row.whatsapp === "6281234567890")).toBe(true);
     expect(demos.map((row: { role: string }) => row.role).sort()).toEqual([
-      "admin", "external_psychologist", "parent", "patient", "psychiatric_nurse", "psychiatrist", "psychologist"
+      "admin", "adolescent", "adolescent_cancer", "parent", "psychiatric_nurse", "psychiatrist", "psychologist"
     ]);
     expect(demos.every((row: { whatsapp: string | null }) => row.whatsapp === null)).toBe(true);
     expect(new Set(rows.map((row: { password_hash: string }) => row.password_hash)).size).toBe(1);
     expect(rows[0].password_hash).toMatch(/^\$argon2id\$/);
     expect(await argon2.verify(rows[0].password_hash, "ChangeMe123!")).toBe(true);
     expect(options).toEqual({ transaction: {}, logging: false });
-    expect(db.bulkInsert.mock.calls[1]).toEqual(["patient_profiles", [expect.objectContaining({ user_id: 42 })], options]);
+    expect(db.bulkInsert.mock.calls[1]).toEqual([
+      "patient_profiles",
+      [expect.objectContaining({ user_id: 42 }), expect.objectContaining({ user_id: 43 })],
+      options
+    ]);
     expect(db.sequelize.query.mock.calls.every((call) => call[1].transaction === options.transaction && call[1].logging === false)).toBe(true);
     const rerun = database(rows);
     await seed.up(rerun);

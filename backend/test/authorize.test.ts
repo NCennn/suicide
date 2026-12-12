@@ -12,7 +12,7 @@ describe("authorize", () => {
 
   it("denies missing or mismatched roles", () => {
     const next = vi.fn();
-    authorize(["admin"])({ user: { id: "u1", role: "patient" } } as Request, {} as Response, next as NextFunction);
+    authorize(["admin"])({ user: { id: "u1", role: "adolescent" } } as Request, {} as Response, next as NextFunction);
     expect(next.mock.calls[0][0]).toBeInstanceOf(HttpError);
     expect(next.mock.calls[0][0].status).toBe(403);
   });

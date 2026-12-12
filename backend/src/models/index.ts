@@ -19,3 +19,4 @@ export {
 } from "./videoSession.js";
 export { WhatsappOutbox, type WhatsappOutboxKind, type WhatsappRecipient } from "./whatsappOutbox.js";
 export { User, roles, type Role } from "./user.js";
+export { patientRoles, professionalRoles, isPatientRole, isProfessionalRole, type PatientRole, type ProfessionalRole } from "./roles.js";

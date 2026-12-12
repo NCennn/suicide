@@ -1,8 +1,8 @@
 import { DataTypes, Model, type InferAttributes, type InferCreationAttributes, type CreationOptional } from "sequelize";
 import { sequelize } from "../config/database.js";
+import { roles, type Role } from "./roles.js";
 
-export const roles = ["patient", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse", "parent", "admin"] as const;
-export type Role = (typeof roles)[number];
+export { roles, type Role };
 export type UserStatus = "active" | "inactive";
 
 export class User extends Model<InferAttributes<User>, InferCreationAttributes<User>> {

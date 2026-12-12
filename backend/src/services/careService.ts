@@ -10,6 +10,7 @@ import {
   sequelize,
   type DepressionStatus
 } from "../models/index.js";
+import { patientRoles } from "../models/roles.js";
 import type { FollowUpInput } from "../validators/careValidators.js";
 import { writeAudit } from "./auditService.js";
 import { enqueueScreeningWhatsapp } from "./screeningWhatsappService.js";
@@ -28,7 +29,7 @@ async function requireActiveAssignment(professional: Professional, patientId: st
 
 async function requireReadAccess(viewer: Professional, patientId: string) {
   if (viewer.role === "admin") {
-    if (!(await User.findOne({ where: { id: patientId, role: "patient" }, attributes: ["id"] }))) {
+    if (!(await User.findOne({ where: { id: patientId, role: { [Op.in]: [...patientRoles] } }, attributes: ["id"] }))) {
       throw new HttpError(404, "PATIENT_NOT_FOUND", "Patient not found");
     }
     return;
@@ -40,7 +41,7 @@ type PatientEntry = { assignmentId: string | null; assignedAt: Date | null; pati
 
 async function listPatientEntries(viewer: Professional): Promise<PatientEntry[]> {
   if (viewer.role === "admin") {
-    const patients = await User.findAll({ where: { role: "patient" }, attributes: ["id", "fullName", "status"], order: [["createdAt", "DESC"]] });
+    const patients = await User.findAll({ where: { role: { [Op.in]: [...patientRoles] } }, attributes: ["id", "fullName", "status"], order: [["createdAt", "DESC"]] });
     return patients.map((patient) => ({ assignmentId: null, assignedAt: null, patientId: patient.id, patient }));
   }
   const active = await Assignment.findAll({
@@ -168,7 +169,7 @@ export async function updateFollowUp(professional: Professional, noteId: string,
   return presentNote(note);
 }
 
-const depressionStatusEditors = ["psychologist", "external_psychologist", "psychiatrist"];
+const depressionStatusEditors = ["psychologist", "psychiatrist"];
 
 export async function updateDepressionStatus(professional: Professional, sessionId: string, status: DepressionStatus, note: string) {
   if (!depressionStatusEditors.includes(professional.role)) {
@@ -209,7 +210,7 @@ export async function updateDepressionStatus(professional: Professional, session
 export async function listAllTestResults(adminId: string) {
   const sessions = await VideoSession.findAll({
     where: { status: "recorded", screeningReport: { [Op.ne]: null } },
-    include: [{ model: User, attributes: ["id", "fullName", "email"], where: { role: "patient" } }],
+    include: [{ model: User, attributes: ["id", "fullName", "email"], where: { role: { [Op.in]: [...patientRoles] } } }],
     attributes: ["id", "userId", "recordedAt", "screeningReport", "depressionStatus", "phq9"],
     order: [
       ["recordedAt", "DESC"],

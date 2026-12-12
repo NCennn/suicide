@@ -27,11 +27,12 @@ const tabs = computed(() => {
   switch (auth.user?.role) {
     case "parent":
       return [home, education, profile];
-    case "patient":
+    case "adolescent":
+    case "adolescent_cancer":
       return [home, { to: "/tes", label: "Tes", icon: RiFileList3Line }, { to: "/hasil", label: "Hasil", icon: RiBarChartBoxLine }, { to: "/chat", label: "Chat", icon: RiChat3Line }, profile];
     case "psychologist":
-    case "external_psychologist":
     case "psychiatrist":
+    case "psychiatric_nurse":
       return [home, { to: "/pasien", label: "Pasien", icon: RiUserHeartLine }, { to: "/chat", label: "Chat", icon: RiChat3Line }, manageArticles, profile];
     case "admin":
       return [home, { to: "/pengguna", label: "Pengguna", icon: RiUserStarLine }, { to: "/hasil-tes", label: "Hasil tes", icon: RiBarChartBoxLine }, manageArticles, profile];

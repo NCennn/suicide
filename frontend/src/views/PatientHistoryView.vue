@@ -5,6 +5,7 @@ import { RiArrowDownSLine, RiEdit2Line } from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import FollowUpNoteCard from "../components/FollowUpNoteCard.vue";
+import PageBackground from "../components/PageBackground.vue";
 import PageHeader from "../components/PageHeader.vue";
 import StatusHistory from "../components/StatusHistory.vue";
 import { api } from "../api";
@@ -104,19 +105,21 @@ onMounted(load);
 </script>
 
 <template>
-  <PageHeader
-    title-id="history-title"
-    :title="record ? `Riwayat tes ${record.patient.fullName}` : 'Riwayat tes'"
-    :to="`/pasien/${route.params.id}`"
-    back-label="Kembali ke pasien"
-  />
-  <section class="page [&>:first-child]:mt-0" aria-labelledby="history-title">
-    <AppAlert v-if="error" class="mt-8" tone="danger">{{ error }}</AppAlert>
-    <AppLoading v-else-if="!record" class="mt-8 text-body-lg">Memuat riwayat tes…</AppLoading>
+  <div class="relative isolate min-h-[calc(100dvh-4rem)] overflow-x-clip">
+    <PageBackground variant="chat" overlay="hero-scrim" />
+    <PageHeader
+      title-id="history-title"
+      :title="record ? `Riwayat tes ${record.patient.fullName}` : 'Riwayat tes'"
+      :to="`/pasien/${route.params.id}`"
+      back-label="Kembali ke pasien"
+    />
+    <section class="page [&>:first-child]:mt-0" aria-labelledby="history-title">
+      <AppAlert v-if="error" class="mt-8" tone="danger">{{ error }}</AppAlert>
+      <AppLoading v-else-if="!record" class="hero-text mt-8 text-body-lg">Memuat riwayat tes…</AppLoading>
 
-    <template v-if="record">
-      <section class="mt-8" aria-label="Hasil tes dan pendampingan">
-        <p v-if="rows.length === 0" class="mt-2 text-body-lg text-neutral-600">Pasien belum mengikuti tes.</p>
+      <template v-if="record">
+        <section class="mt-8" aria-label="Hasil tes dan pendampingan">
+          <p v-if="rows.length === 0" class="card mt-2 p-6 text-body-lg text-neutral-800">Pasien belum mengikuti tes.</p>
 
         <!-- Akordeon per tes (pola details seperti ChatView); tes terakhir (baris pertama) terbuka saat halaman dibuka. -->
         <details v-for="(row, index) in rows" :key="row.id" class="group mt-6 border-t border-neutral-100 pt-6" :open="index === 0" :aria-labelledby="`test-${row.id}`">
@@ -207,5 +210,6 @@ onMounted(load);
         </details>
       </section>
     </template>
-  </section>
+    </section>
+  </div>
 </template>

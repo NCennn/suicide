@@ -3,12 +3,12 @@
 const argon2 = require("argon2");
 const users = [
   ["admin@kalbu.test", "Admin Demo", "admin"],
-  ["psychologist@kalbu.test", "Psikolog Internal Demo", "psychologist"],
-  ["external-psychologist@kalbu.test", "Psikolog Demo", "external_psychologist"],
+  ["psychologist@kalbu.test", "Psikolog Demo", "psychologist"],
   ["psychiatrist@kalbu.test", "Psikiater Demo", "psychiatrist"],
   ["psychiatric-nurse@kalbu.test", "Perawat Spesialis Jiwa Demo", "psychiatric_nurse"],
   ["parent@kalbu.test", "Orang Tua Demo", "parent"],
-  ["patient@kalbu.test", "Pasien Demo", "patient"]
+  ["patient@kalbu.test", "Remaja Demo", "adolescent"],
+  ["adolescent-cancer@kalbu.test", "Remaja dengan Kanker Demo", "adolescent_cancer"]
 ];
 
 module.exports = {
@@ -34,22 +34,30 @@ module.exports = {
     }));
 
     await queryInterface.bulkInsert("users", rows);
-    const [patients] = await queryInterface.sequelize.query("SELECT id FROM users WHERE email = 'patient@kalbu.test'");
-    if (patients[0] && !taken.has("patient@kalbu.test")) {
-      await queryInterface.bulkInsert("patient_profiles", [
-        {
-          user_id: patients[0].id,
-          created_at: now,
-          updated_at: now
-        }
-      ]);
+    const patientEmails = ["patient@kalbu.test", "adolescent-cancer@kalbu.test"].filter((email) => !taken.has(email));
+    if (patientEmails.length > 0) {
+      const [patients] = await queryInterface.sequelize.query("SELECT id FROM users WHERE email IN (:patientEmails)", {
+        replacements: { patientEmails }
+      });
+      if (patients.length > 0) {
+        await queryInterface.bulkInsert(
+          "patient_profiles",
+          patients.map((patient) => ({
+            user_id: patient.id,
+            created_at: now,
+            updated_at: now
+          }))
+        );
+      }
     }
   },
 
   async down(queryInterface) {
-    const [patients] = await queryInterface.sequelize.query("SELECT id FROM users WHERE email = 'patient@kalbu.test'");
-    if (patients[0]) {
-      await queryInterface.bulkDelete("patient_profiles", { user_id: patients[0].id });
+    const [patients] = await queryInterface.sequelize.query(
+      "SELECT id FROM users WHERE email IN ('patient@kalbu.test', 'adolescent-cancer@kalbu.test')"
+    );
+    if (patients.length > 0) {
+      await queryInterface.bulkDelete("patient_profiles", { user_id: patients.map((p) => p.id) });
     }
     await queryInterface.bulkDelete("users", { email: users.map(([email]) => email) });
   }

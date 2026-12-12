@@ -16,7 +16,8 @@
     "db:seed:accounts": "node --env-file=.env.care-team ../node_modules/sequelize-cli/lib/sequelize db:seed --seed 20261204000100-care-team.cjs --options-path .sequelizerc.cjs",
     "db:seed:accounts:deploy": "sequelize-cli db:seed --seed 20261204000100-care-team.cjs --env production --options-path .sequelizerc.cjs",
     "db:seed:articles": "sequelize-cli db:seed --seed 20261211000100-articles-lenntera-remaja-v1.cjs --options-path .sequelizerc.cjs",
-    "db:seed:articles:deploy": "sequelize-cli db:seed --seed 20261211000100-articles-lenntera-remaja-v1.cjs --env production --options-path .sequelizerc.cjs"
+    "db:seed:articles:deploy": "sequelize-cli db:seed --seed 20261211000100-articles-lenntera-remaja-v1.cjs --env production --options-path .sequelizerc.cjs",
+    "db:seed:synthetic": "node --env-file=.env ../node_modules/sequelize-cli/lib/sequelize db:seed --seed 20261212000100-synthetic-data.cjs --options-path .sequelizerc.cjs"
   },
   "dependencies": {
     "argon2": "^0.41.1",

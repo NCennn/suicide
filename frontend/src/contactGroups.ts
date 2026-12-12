@@ -1,4 +1,4 @@
-import type { Contact, ConversationSummary } from "./types";
+import { isPatientRole, type Contact, type ConversationSummary } from "./types";
 
 export type ContactGroup = { id: string; fullName: string; contacts: Contact[] };
 
@@ -12,9 +12,9 @@ const matcher = (search: string) => {
 export function contactGroups(contacts: Contact[], search = ""): ContactGroup[] {
   const groups = new Map<string, ContactGroup>();
   for (const contact of contacts) {
-    for (const patient of contact.role === "patient" ? [contact] : (contact.patients ?? [])) {
+    for (const patient of isPatientRole(contact.role) ? [contact] : (contact.patients ?? [])) {
       const group = groups.get(String(patient.id)) ?? { id: String(patient.id), fullName: patient.fullName, contacts: [] };
-      if (contact.role === "patient") group.contacts.unshift(contact);
+      if (isPatientRole(contact.role)) group.contacts.unshift(contact);
       else group.contacts.push(contact);
       groups.set(group.id, group);
     }

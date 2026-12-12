@@ -40,17 +40,19 @@ describe("auth validators", () => {
 describe("validateStaffInput", () => {
   const base = { email: "perawat@lenntera.test", password: "a-long-password-1", fullName: "Perawat Baru" };
 
-  it("accepts clinical professional and parent accounts, and rejects lecturer", () => {
+  it("accepts clinical professional and parent accounts, and rejects removed/non-staff roles", () => {
     expect(validateStaffInput({ ...base, role: "psychiatric_nurse" }).role).toBe("psychiatric_nurse");
     expect(validateStaffInput({ ...base, role: "psychologist" }).role).toBe("psychologist");
-    expect(validateStaffInput({ ...base, role: "external_psychologist" }).role).toBe("external_psychologist");
     expect(validateStaffInput({ ...base, role: "psychiatrist" }).role).toBe("psychiatrist");
     expect(validateStaffInput({ ...base, role: "parent" }).role).toBe("parent");
+    expect(() => validateStaffInput({ ...base, role: "external_psychologist" })).toThrow(HttpError);
     expect(() => validateStaffInput({ ...base, role: "lecturer" })).toThrow(HttpError);
   });
 
   it("refuses to create patient or admin accounts", () => {
     expect(() => validateStaffInput({ ...base, role: "admin" })).toThrow(HttpError);
+    expect(() => validateStaffInput({ ...base, role: "adolescent" })).toThrow(HttpError);
+    expect(() => validateStaffInput({ ...base, role: "adolescent_cancer" })).toThrow(HttpError);
     expect(() => validateStaffInput({ ...base, role: "patient" })).toThrow(HttpError);
     expect(() => validateStaffInput({ ...base })).toThrow(HttpError);
   });

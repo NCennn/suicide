@@ -1,4 +1,14 @@
-export type Role = "patient" | "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse" | "parent" | "admin";
+export const patientRoles = ["adolescent", "adolescent_cancer"] as const;
+export const professionalRoles = ["psychologist", "psychiatrist", "psychiatric_nurse"] as const;
+export type Role = (typeof patientRoles)[number] | (typeof professionalRoles)[number] | "parent" | "admin";
+
+export function isPatientRole(role: string | null | undefined): boolean {
+  return role === "adolescent" || role === "adolescent_cancer";
+}
+
+export function isProfessionalRole(role: string | null | undefined): boolean {
+  return role === "psychologist" || role === "psychiatrist" || role === "psychiatric_nurse";
+}
 
 export type SafeUser = {
   id: string;
@@ -58,7 +68,7 @@ export type Assignment = {
   professional: Person | null;
 };
 
-export type FollowUpStatus = "no_action" | "periodic_monitoring" | "psychologist_referral" | "external_psychologist" | "psychiatrist_referral" | "completed";
+export type FollowUpStatus = "no_action" | "periodic_monitoring" | "psychologist_referral" | "psychiatrist_referral" | "completed";
 
 export type FollowUpNote = {
   id: string;

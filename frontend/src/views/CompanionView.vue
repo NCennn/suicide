@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from "vue-router";
 import { RiChat3Line, RiSearchLine, RiUserHeartLine } from "@remixicon/vue";
 import AppAlert from "../components/AppAlert.vue";
 import AppLoading from "../components/AppLoading.vue";
+import PageBackground from "../components/PageBackground.vue";
 import PageHeader from "../components/PageHeader.vue";
 import { api } from "../api";
 import { alertDialog } from "../dialog";
@@ -33,7 +34,7 @@ const filteredProfessionals = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
   return professionals.value.filter((pro) => {
     if (selectedCategory.value === "nurse" && pro.role !== "psychiatric_nurse") return false;
-    if (selectedCategory.value === "psychologist" && pro.role !== "psychologist" && pro.role !== "external_psychologist") return false;
+    if (selectedCategory.value === "psychologist" && pro.role !== "psychologist") return false;
     if (selectedCategory.value === "psychiatrist" && pro.role !== "psychiatrist") return false;
     if (q && !pro.fullName.toLowerCase().includes(q)) return false;
     return true;
@@ -85,19 +86,21 @@ onMounted(async () => {
 </script>
 
 <template>
-  <PageHeader title-id="companion-title" title="Pendamping" />
-  <section class="page [&>:first-child]:mt-0" aria-labelledby="companion-title">
+  <div class="relative isolate min-h-[calc(100dvh-4rem)] overflow-x-clip">
+    <PageBackground variant="chat" overlay="hero-scrim" />
+    <PageHeader title-id="companion-title" title="Pendamping" />
+    <section class="page [&>:first-child]:mt-0" aria-labelledby="companion-title">
     <div class="mx-auto max-w-xl space-y-6">
       <AppAlert v-if="resultId" tone="success" title="Tes selesai">
         <p>Jawabanmu tersimpan. Pilih pendamping untuk mulai konsultasi lewat chat.</p>
       </AppAlert>
 
-      <AppLoading v-if="loadingCompanions" class="text-body-lg">Memuat daftar pendamping…</AppLoading>
+      <AppLoading v-if="loadingCompanions" class="hero-text text-body-lg">Memuat daftar pendamping…</AppLoading>
 
       <template v-else>
         <section aria-labelledby="parent-title">
-          <h2 id="parent-title" class="section-title">Orang Tua / Wali</h2>
-          <p class="mt-1 text-body-sm text-neutral-600">Hubungi Orang Tua di dalam chat aplikasi.</p>
+          <h2 id="parent-title" class="hero-heading text-headline-sm">Orang Tua / Wali</h2>
+          <p class="hero-text mt-1 text-body-sm">Hubungi Orang Tua di dalam chat aplikasi.</p>
           <ul v-if="parents.length" class="card mt-3 divide-y divide-neutral-100 overflow-hidden">
             <li
               v-for="parent in parents"
@@ -124,8 +127,8 @@ onMounted(async () => {
             </li>
 
           </ul>
-          <div v-else class="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <p class="text-body-sm text-neutral-600">{{ parentWhatsapp ? 'Mulai percakapan dengan orang tua atau wali yang tercantum di profilmu.' : 'Nomor orang tua atau wali belum diisi.' }}</p>
+          <div v-else class="card mt-3 flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+            <p class="text-body-sm text-neutral-800">{{ parentWhatsapp ? 'Mulai percakapan dengan orang tua atau wali yang tercantum di profilmu.' : 'Nomor orang tua atau wali belum diisi.' }}</p>
             <button v-if="parentWhatsapp" type="button" class="btn-primary btn-sm" :disabled="startingId !== null" @click="openParentProfileChat">
               {{ startingId === 'parent-profile' ? 'Membuka…' : 'Chat orang tua' }}
             </button>
@@ -134,10 +137,10 @@ onMounted(async () => {
         </section>
 
         <section aria-labelledby="professionals-title">
-          <h2 id="professionals-title" class="section-title">Profesional</h2>
-          <p class="mt-1 text-body-md text-neutral-600">Pilih Psikolog, Psikiater, atau Perawat untuk chat di dalam aplikasi.</p>
+          <h2 id="professionals-title" class="hero-heading text-headline-sm">Profesional</h2>
+          <p class="hero-text mt-1 text-body-md">Pilih Psikolog, Psikiater, atau Perawat untuk chat di dalam aplikasi.</p>
 
-          <div class="mt-4 inline-flex rounded-control bg-neutral-100 p-1" role="group" aria-label="Filter kategori profesional">
+          <div class="mt-4 inline-flex rounded-control bg-white/90 p-1 shadow-sm backdrop-blur-sm" role="group" aria-label="Filter kategori profesional">
             <button
               v-for="cat in categoryOptions"
               :key="cat.key"
@@ -194,9 +197,10 @@ onMounted(async () => {
 
       </template>
 
-      <RouterLink v-if="resultId" :to="`/hasil/video/${resultId}?baru=1`" class="btn-outline w-full text-center">
+      <RouterLink v-if="resultId" :to="`/hasil/video/${resultId}?baru=1`" class="btn-outline w-full bg-white/95 text-center shadow-sm">
         Lewati, lihat hasil tes
       </RouterLink>
     </div>
-  </section>
+    </section>
+  </div>
 </template>

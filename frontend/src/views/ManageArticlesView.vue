@@ -4,6 +4,7 @@ import { RouterLink } from "vue-router";
 import { RiAddLine, RiDeleteBinLine, RiEdit2Line, RiExternalLinkLine } from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
+import PageBackground from "../components/PageBackground.vue";
 import { api } from "../api";
 import { alertDialog, confirmDialog } from "../dialog";
 import { formatDate } from "../format";
@@ -42,19 +43,21 @@ onMounted(load);
 </script>
 
 <template>
-  <section class="page" aria-labelledby="manage-title">
-    <div class="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 id="manage-title" class="sr-only">Kelola artikel</h1>
+  <div class="relative isolate min-h-[calc(100dvh-4rem)] overflow-x-clip">
+    <PageBackground variant="chat" overlay="hero-scrim" />
+    <section class="page" aria-labelledby="manage-title">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 id="manage-title" class="sr-only">Kelola artikel</h1>
+        </div>
+        <RouterLink to="/kelola-artikel/baru" class="btn-primary shadow-sm"><RiAddLine aria-hidden="true" />Tambah artikel</RouterLink>
       </div>
-      <RouterLink to="/kelola-artikel/baru" class="btn-primary"><RiAddLine aria-hidden="true" />Tambah artikel</RouterLink>
-    </div>
 
-    <AppAlert v-if="error" class="mt-6" tone="danger">{{ error }}</AppAlert>
-    <AppLoading v-if="loading" class="mt-8 text-body-lg">Memuat artikel…</AppLoading>
-    <p v-else-if="!articles.length && !error" class="mt-8 rounded-surface border border-dashed border-neutral-200 p-10 text-center text-body-lg text-neutral-600">
-      Belum ada artikel. Klik "Tambah artikel" untuk menulis yang pertama.
-    </p>
+      <AppAlert v-if="error" class="mt-6" tone="danger">{{ error }}</AppAlert>
+      <AppLoading v-if="loading" class="hero-text mt-8 text-body-lg">Memuat artikel…</AppLoading>
+      <p v-else-if="!articles.length && !error" class="card mt-8 border-dashed border-neutral-200 p-10 text-center text-body-lg text-neutral-800">
+        Belum ada artikel. Klik "Tambah artikel" untuk menulis yang pertama.
+      </p>
     <div v-else-if="articles.length" class="card mt-8 overflow-x-auto">
       <table class="w-full min-w-[44rem] text-left text-body-md">
         <thead class="border-b border-neutral-100 text-label-md text-neutral-600">
@@ -108,5 +111,6 @@ onMounted(load);
         </tbody>
       </table>
     </div>
-  </section>
+    </section>
+  </div>
 </template>

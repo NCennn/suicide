@@ -5,6 +5,7 @@ import { RiArrowLeftLine, RiQuillPenLine } from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import ArticleBody from "../components/ArticleBody.vue";
+import PageBackground from "../components/PageBackground.vue";
 import { api } from "../api";
 import { formatDate } from "../format";
 import { useAuthStore } from "../stores/auth";
@@ -36,13 +37,15 @@ watch(
 
 <template>
   <div>
-    <article class="page">
-      <RouterLink to="/edukasi" class="text-link"><RiArrowLeftLine class="h-5 w-5" aria-hidden="true" />Kembali ke edukasi</RouterLink>
-      <AppAlert v-if="error" class="mt-8" tone="danger">{{ error }}</AppAlert>
-      <AppLoading v-else-if="!article" class="mt-8 text-body-lg">Memuat artikel…</AppLoading>
+    <div class="relative isolate overflow-x-clip border-b border-primary-200/40">
+      <PageBackground variant="dashboard" overlay="hero-scrim" />
+      <article class="page">
+        <RouterLink to="/edukasi" class="hero-text inline-flex items-center gap-1 text-label-lg underline-offset-4 hover:underline"><RiArrowLeftLine class="h-5 w-5" aria-hidden="true" />Kembali ke edukasi</RouterLink>
+        <AppAlert v-if="error" class="mt-8" tone="danger">{{ error }}</AppAlert>
+        <AppLoading v-else-if="!article" class="hero-text mt-8 text-body-lg">Memuat artikel…</AppLoading>
 
-      <template v-if="article">
-        <header class="mt-8">
+        <template v-if="article">
+          <header class="card mt-8 p-6 sm:p-8">
           <h1 class="text-headline-lg text-primary-dark md:text-display-sm">
             {{ article.title }}
           </h1>
@@ -91,9 +94,11 @@ watch(
           </aside>
         </div>
       </template>
-    </article>
+      </article>
+    </div>
 
-    <section v-if="article" class="bg-primary-900 px-4 py-14 text-center text-white" aria-labelledby="help-title">
+    <section v-if="article" class="relative isolate overflow-hidden px-4 py-14 text-center text-white" aria-labelledby="help-title">
+      <PageBackground variant="hero" overlay="hero-scrim" />
       <h2 id="help-title" class="text-headline-md">Butuh Bantuan Lebih Lanjut?</h2>
       <p class="mx-auto mt-3 max-w-reading text-title-lg font-normal text-primary-100">
         Jangan ragu untuk mencari bantuan profesional jika Anda merasa kekhawatiran Anda mengganggu kehidupan sehari-hari

@@ -3,6 +3,7 @@ import argon2 from "argon2";
 import jwt, { type SignOptions } from "jsonwebtoken";
 import { UniqueConstraintError } from "sequelize";
 import { sequelize, PatientProfile, User, type Role } from "../models/index.js";
+import { isPatientRole } from "../models/roles.js";
 import { env } from "../config/env.js";
 import { HttpError } from "../errors/httpError.js";
 import { writeAudit } from "./auditService.js";
@@ -57,7 +58,7 @@ export async function registerPatient(
           passwordHash,
           passwordEncrypted: storeEncryptedPassword ? encryptPassword(input.password) : null,
           fullName: input.fullName,
-          role: "patient"
+          role: "adolescent"
         },
         { transaction }
       );
@@ -105,7 +106,7 @@ export async function updateStaffWhatsapp(adminId: string, userId: string, whats
   if (!user) {
     throw new HttpError(404, "USER_NOT_FOUND", "User not found");
   }
-  if (user.role === "patient" || user.role === "admin") {
+  if (isPatientRole(user.role) || user.role === "admin") {
     throw new HttpError(400, "INVALID_ROLE", "WhatsApp number can only be set for staff roles");
   }
   await user.update({ whatsapp });

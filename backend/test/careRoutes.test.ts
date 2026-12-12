@@ -50,9 +50,11 @@ describe("care routes", () => {
     }
   });
 
-  it("still refuses patients, parents, and lecturer", async () => {
-    await request(app).get("/patients").set("x-role", "patient").expect(403);
+  it("still refuses adolescent patients, parents, external_psychologist, and lecturer", async () => {
+    await request(app).get("/patients").set("x-role", "adolescent").expect(403);
+    await request(app).get("/patients").set("x-role", "adolescent_cancer").expect(403);
     await request(app).get("/patients").set("x-role", "parent").expect(403);
+    await request(app).get("/patients").set("x-role", "external_psychologist").expect(403);
     await request(app).get("/patients").set("x-role", "lecturer").expect(403);
   });
 });

@@ -13,6 +13,7 @@ import {
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import FollowUpNoteCard from "../components/FollowUpNoteCard.vue";
+import PageBackground from "../components/PageBackground.vue";
 import { api } from "../api";
 import { alertDialog, choiceNoteDialog } from "../dialog";
 import { formatDateTime } from "../format";
@@ -58,7 +59,7 @@ async function load() {
 const depressionStatuses: DepressionStatus[] = ["tidak_krisis", "krisis", "percobaan_bunuh_diri"];
 
 function canChangeStatus(session: VideoReportSummary) {
-  return session.depressionStatus !== null && ["psychologist", "external_psychologist", "psychiatrist"].includes(auth.user?.role ?? "");
+  return session.depressionStatus !== null && ["psychologist", "psychiatrist"].includes(auth.user?.role ?? "");
 }
 
 // Tombol di bilah bawah membuka modal berisi daftar status baru dan alasan; status saat ini tidak ditawarkan karena server mengabaikannya.
@@ -105,7 +106,9 @@ onMounted(load);
 </script>
 
 <template>
-  <header class="sticky top-0 z-20 border-b border-white/60 bg-white/70 shadow-sm backdrop-blur-md lg:top-16 print:hidden">
+  <div class="relative isolate min-h-[calc(100dvh-4rem)] overflow-x-clip">
+    <PageBackground variant="dashboard" overlay="hero-scrim" />
+    <header class="sticky top-0 z-20 border-b border-white/60 bg-white/70 shadow-sm backdrop-blur-md lg:top-16 print:hidden">
     <div class="mx-auto flex max-w-page flex-wrap items-center gap-2 px-4 py-3 sm:px-6 lg:px-8">
       <RouterLink :to="isAdmin ? '/hasil-tes' : '/pasien'" class="btn-ghost btn-sm shrink-0" :aria-label="isAdmin ? 'Kembali ke semua hasil tes' : 'Kembali ke daftar pasien'">
         <RiArrowLeftLine class="h-5 w-5" aria-hidden="true" />
@@ -133,7 +136,7 @@ onMounted(load);
 
   <div v-if="!record || !latest" class="mx-auto max-w-3xl px-4 py-8">
     <AppAlert v-if="error" tone="danger">{{ error }}</AppAlert>
-    <AppLoading v-else-if="!record" class="text-body-lg">Memuat laporan…</AppLoading>
+    <AppLoading v-else-if="!record" class="hero-text text-body-lg">Memuat laporan…</AppLoading>
     <AppAlert v-else tone="info" :title="`${record.patient.fullName} belum mengikuti tes`">
       <p>Laporan tampil di sini setelah pasien menyelesaikan tes rekaman video.</p>
     </AppAlert>
@@ -188,5 +191,6 @@ onMounted(load);
         </button>
       </FollowUpNoteCard>
     </div>
-  </dialog>
+    </dialog>
+  </div>
 </template>

@@ -17,7 +17,7 @@ export async function listUsers(_req: Request, res: Response) {
   const rows = await User.findAll({
     attributes: ["id", "email", "fullName", "role", "status", "whatsapp", "passwordEncrypted", "createdAt"],
     order: [["createdAt", "DESC"]],
-    limit: 100
+    limit: 500
   });
   const users = rows.map((user) => ({
     id: String(user.id),

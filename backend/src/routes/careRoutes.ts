@@ -2,6 +2,7 @@ import { Router } from "express";
 import { authenticate } from "../middleware/authenticate.js";
 import { authorize } from "../middleware/authorize.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
+import { professionalRoles } from "../models/roles.js";
 import {
   createFollowUpController,
   listMyPatientsController,
@@ -13,7 +14,7 @@ import {
 } from "../controllers/careController.js";
 
 // Profesional: setiap akses data pasien diperiksa terhadap penugasan aktif di service. Admin: membaca semua pasien/laporan tanpa penugasan (hanya baca).
-const professionals = ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] as const;
+const professionals = professionalRoles;
 export const careRoutes = Router();
 careRoutes.use(authenticate, authorize([...professionals, "admin"]));
 careRoutes.get("/patients", asyncHandler(listMyPatientsController));

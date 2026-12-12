@@ -8,21 +8,21 @@ export function dashboardTitle(role: Role | undefined): string {
       return "Dashboard Admin";
     case "psychologist":
       return "Dashboard Psikolog";
-    case "external_psychologist":
-      return "Dashboard Psikolog Mitra";
     case "psychiatrist":
       return "Dashboard Psikiater";
     case "psychiatric_nurse":
       return "Dashboard Perawat Spesialis Jiwa";
+    case "adolescent_cancer":
+      return "Dashboard Remaja dengan Kanker";
     default:
       return "Dashboard Remaja";
   }
 }
 
 export const roleNames: Record<Role, string> = {
-  patient: "Remaja",
+  adolescent: "Remaja",
+  adolescent_cancer: "Remaja dengan Kanker",
   psychologist: "Psikolog",
-  external_psychologist: "Psikolog Mitra",
   psychiatrist: "Psikiater",
   psychiatric_nurse: "Perawat Spesialis Jiwa",
   parent: "Orang Tua",
@@ -33,7 +33,6 @@ export const followUpStatusLabels: Record<FollowUpStatus, string> = {
   no_action: "Belum ada tindakan",
   periodic_monitoring: "Pemantauan berkala",
   psychologist_referral: "Pendampingan psikolog",
-  external_psychologist: "Pendampingan psikolog mitra",
   psychiatrist_referral: "Pendampingan psikiater",
   completed: "Selesai"
 };
@@ -42,6 +41,5 @@ export const followUpStatusLabels: Record<FollowUpStatus, string> = {
 export const followUpTagLabels: Record<FollowUpStatus, string> = {
   ...followUpStatusLabels,
   psychologist_referral: "Psikolog",
-  external_psychologist: "Psikolog mitra",
   psychiatrist_referral: "Psikiater"
 };

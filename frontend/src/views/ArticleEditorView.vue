@@ -6,6 +6,8 @@ import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
 import ArticleBody from "../components/ArticleBody.vue";
 import BlockEditor from "../components/BlockEditor.vue";
+import PageBackground from "../components/PageBackground.vue";
+import ThemeMusicToggle from "../components/ThemeMusicToggle.vue";
 import { api, type ArticlePayload } from "../api";
 import { alertDialog, confirmDialog } from "../dialog";
 import { useAuthStore } from "../stores/auth";
@@ -90,7 +92,8 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
 </script>
 
 <template>
-  <form class="flex min-h-screen flex-col bg-white" @submit.prevent="submit">
+  <form class="relative isolate flex min-h-screen flex-col overflow-x-clip" @submit.prevent="submit">
+    <PageBackground variant="dashboard" overlay="hero-scrim" />
     <header class="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-neutral-100 bg-white/95 px-3 backdrop-blur sm:px-4">
       <RouterLink to="/kelola-artikel" class="icon-btn" aria-label="Kembali ke kelola artikel" title="Kembali">
         <RiArrowLeftLine aria-hidden="true" />
@@ -102,6 +105,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
       <span class="ml-1 hidden text-body-sm text-neutral-500 md:block" role="status">{{ dirty ? "Belum disimpan" : notice }}</span>
 
       <div class="ml-auto flex items-center gap-2">
+        <ThemeMusicToggle />
         <button type="button" class="btn-ghost btn-sm" :aria-pressed="preview" @click="preview = !preview">
           <component :is="preview ? RiPencilLine : RiEyeLine" aria-hidden="true" />
           <span class="hidden sm:inline">{{ preview ? "Editor" : "Pratinjau" }}</span>
@@ -116,11 +120,13 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
       </div>
     </header>
 
-    <AppLoading v-if="loading" class="p-8 text-body-lg">Memuat artikel…</AppLoading>
+    <div v-if="loading" class="p-8">
+      <AppLoading class="hero-text text-body-lg">Memuat artikel…</AppLoading>
+    </div>
 
     <div v-else class="flex flex-1 flex-col lg:flex-row">
       <main class="min-w-0 flex-1 px-4 py-8 sm:px-8 lg:py-12">
-        <div class="mx-auto max-w-3xl">
+        <div class="mx-auto max-w-3xl rounded-surface border border-neutral-100 bg-white/95 p-6 shadow-sm sm:p-8">
           <AppAlert v-if="error" class="mb-6" tone="danger">{{ error }}</AppAlert>
 
           <template v-if="preview">
@@ -150,7 +156,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
         </div>
       </main>
 
-      <aside class="border-t border-neutral-100 bg-neutral-light/60 px-4 py-6 sm:px-6 lg:w-80 lg:shrink-0 lg:border-l lg:border-t-0" aria-labelledby="settings-title">
+      <aside class="border-t border-neutral-100 bg-white/90 px-4 py-6 backdrop-blur-sm sm:px-6 lg:w-80 lg:shrink-0 lg:border-l lg:border-t-0" aria-labelledby="settings-title">
         <h2 id="settings-title" class="text-title-md text-neutral-950">Pengaturan artikel</h2>
         <div class="mt-5 space-y-5">
           <div class="field">

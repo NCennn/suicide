@@ -5,7 +5,11 @@ import { RiBookOpenLine, RiHomeLine, RiInformationLine, RiArticleLine, RiLogoutB
 import AppBottomNav from "./components/AppBottomNav.vue";
 import BrandLogo from "./components/BrandLogo.vue";
 import ChangePasswordDialog from "./components/ChangePasswordDialog.vue";
+import PageBackground from "./components/PageBackground.vue";
+import ThemeMusicPlayer from "./components/ThemeMusicPlayer.vue";
+import ThemeMusicToggle from "./components/ThemeMusicToggle.vue";
 import { useAuthStore } from "./stores/auth";
+import { isProfessionalRole } from "./types";
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -16,7 +20,7 @@ const fullscreen = computed(() => route.meta.fullscreen === true);
 const report = computed(() => route.meta.report === true);
 // Halaman tidak dirender sampai password awal diganti: server menolak datanya (PASSWORD_CHANGE_REQUIRED).
 const mustChangePassword = computed(() => auth.user?.mustChangePassword === true);
-const isEditor = computed(() => ["admin", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"].includes(auth.user?.role ?? ""));
+const isEditor = computed(() => auth.user?.role === "admin" || isProfessionalRole(auth.user?.role));
 
 async function logout() {
   await auth.logout();
@@ -29,6 +33,7 @@ const navActive = "!text-primary-800 bg-primary-light";
 </script>
 
 <template>
+  <ThemeMusicPlayer />
   <ChangePasswordDialog v-if="mustChangePassword" @logout="logout" />
   <RouterView v-if="fullscreen && !mustChangePassword" />
   <div v-else-if="!fullscreen" class="flex min-h-screen flex-col print:pb-0 lg:pb-0" :class="{ 'pb-[calc(4rem+env(safe-area-inset-bottom))]': !report }">
@@ -38,9 +43,12 @@ const navActive = "!text-primary-800 bg-primary-light";
           <BrandLogo />
         </RouterLink>
 
-        <button v-if="auth.user" class="icon-btn lg:hidden" type="button" aria-label="Keluar" title="Keluar" @click="logout">
-          <RiLogoutBoxRLine aria-hidden="true" />
-        </button>
+        <div class="flex items-center gap-1 lg:hidden">
+          <ThemeMusicToggle />
+          <button v-if="auth.user" class="icon-btn" type="button" aria-label="Keluar" title="Keluar" @click="logout">
+            <RiLogoutBoxRLine aria-hidden="true" />
+          </button>
+        </div>
 
         <nav aria-label="Navigasi utama" class="hidden items-center gap-1 lg:flex">
           <RouterLink to="/" :class="navLink" :exact-active-class="navActive">
@@ -56,6 +64,7 @@ const navActive = "!text-primary-800 bg-primary-light";
             <RiInformationLine class="h-5 w-5" aria-hidden="true" />Tentang
           </RouterLink>
           <div class="ml-3 flex items-center gap-2">
+            <ThemeMusicToggle />
             <RouterLink v-if="!auth.user" class="btn-primary btn-sm" to="/login">Masuk</RouterLink>
             <template v-else>
               <RouterLink class="btn-primary btn-sm" to="/dashboard">
@@ -74,15 +83,18 @@ const navActive = "!text-primary-800 bg-primary-light";
       <RouterView v-if="!mustChangePassword" />
     </main>
 
-    <footer class="border-t border-primary-200 bg-primary-light print:hidden">
-      <div class="mx-auto flex max-w-page flex-col gap-4 px-4 py-8 text-body-md text-neutral-600 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
+    <footer class="relative isolate overflow-hidden border-t border-primary-200/40 print:hidden">
+      <PageBackground variant="chat" overlay="hero-scrim" />
+      <div class="mx-auto flex max-w-page flex-col gap-4 px-4 py-8 text-body-md sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
         <div class="max-w-reading">
-          <BrandLogo class="mb-3" />
-          <p>&copy; 2026 Lenntera. Pendampingan untuk remaja dengan kanker. Bukan pengganti penilaian psikolog atau psikiater.</p>
+          <div class="mb-3 inline-flex rounded-control bg-white/95 px-3 py-1.5 shadow-sm">
+            <BrandLogo />
+          </div>
+          <p class="hero-text">&copy; 2026 Lenntera. Pendampingan untuk remaja dengan kanker. Bukan pengganti penilaian psikolog atau psikiater.</p>
         </div>
-        <nav aria-label="Tautan footer" class="flex gap-6">
-          <RouterLink :to="{ path: '/', hash: '#tentang' }" class="hover:text-primary-800">Tentang</RouterLink>
-          <RouterLink to="/edukasi" class="hover:text-primary-800">Edukasi mental</RouterLink>
+        <nav aria-label="Tautan footer" class="hero-text flex gap-6 font-medium">
+          <RouterLink :to="{ path: '/', hash: '#tentang' }" class="hover:text-white hover:underline">Tentang</RouterLink>
+          <RouterLink to="/edukasi" class="hover:text-white hover:underline">Edukasi mental</RouterLink>
         </nav>
       </div>
     </footer>

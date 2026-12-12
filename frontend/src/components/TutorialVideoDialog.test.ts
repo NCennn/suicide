@@ -32,13 +32,15 @@ describe("modal video panduan", () => {
     expect(wrapper.emitted("close")).toHaveLength(1);
   });
 
-  it("memutar video panduan terbaru untuk peran pasien", () => {
-    const pinia = createPinia();
-    setActivePinia(pinia);
-    useAuthStore().user = { id: "8", email: "pasien@example.com", fullName: "Pasien", role: "patient", status: "active", tutorialSeen: false };
-    const wrapper = mount(TutorialVideoDialog, { global: { plugins: [pinia] } });
+  it("memutar video panduan terbaru untuk peran remaja dan remaja dengan kanker", () => {
+    for (const role of ["adolescent", "adolescent_cancer"] as const) {
+      const pinia = createPinia();
+      setActivePinia(pinia);
+      useAuthStore().user = { id: "8", email: "pasien@example.com", fullName: "Pasien", role, status: "active", tutorialSeen: false };
+      const wrapper = mount(TutorialVideoDialog, { global: { plugins: [pinia] } });
 
-    expect(wrapper.get("h2").text()).toBe("Video panduan Remaja");
-    expect(wrapper.get("iframe").attributes("src")).toBe("https://www.youtube-nocookie.com/embed/sq_GCXrZ5iY");
+      expect(wrapper.get("h2").text()).toBe(role === "adolescent" ? "Video panduan Remaja" : "Video panduan Remaja dengan Kanker");
+      expect(wrapper.get("iframe").attributes("src")).toBe("https://www.youtube-nocookie.com/embed/sq_GCXrZ5iY");
+    }
   });
 });

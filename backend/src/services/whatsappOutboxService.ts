@@ -12,6 +12,7 @@ import {
   type DepressionStatus,
   type WhatsappOutboxKind
 } from "../models/index.js";
+import { professionalRoles } from "../models/roles.js";
 import { whatsappMessage } from "./screeningWhatsappService.js";
 import { fullReportConsentPolicies, getVideoSessionForPatient } from "./videoService.js";
 
@@ -39,7 +40,7 @@ export async function enqueueUnreadReminders(now = new Date()) {
   const cutoff = new Date(now.getTime() - unreadReminderMs);
   const members = await ConversationMember.findAll({
     attributes: ["userId", "conversationId", "joinedAt", "lastReadAt"],
-    include: [{ model: User, attributes: ["whatsapp"], where: { role: { [Op.in]: ["lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] }, status: "active", whatsapp: { [Op.ne]: null } } }]
+    include: [{ model: User, attributes: ["whatsapp"], where: { role: { [Op.in]: [...professionalRoles] }, status: "active", whatsapp: { [Op.ne]: null } } }]
   });
   let queued = 0;
   for (const member of members) {

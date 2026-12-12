@@ -4,6 +4,7 @@ import { ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import AppAlert from "../components/AppAlert.vue";
 import GoogleSignInButton from "../components/GoogleSignInButton.vue";
+import PageBackground from "../components/PageBackground.vue";
 import { useAuthStore } from "../stores/auth";
 
 const router = useRouter();
@@ -29,9 +30,11 @@ async function submit() {
 </script>
 
 <template>
-  <section class="mx-auto w-full max-w-md px-4 py-12 sm:py-16" aria-labelledby="register-title">
-    <h1 id="register-title" class="page-title">Daftar</h1>
-    <p class="page-lead">Akun ini dipakai untuk mengisi skrining dan melihat riwayat hasilmu.</p>
+  <div class="relative isolate min-h-[calc(100dvh-4rem)] overflow-x-clip">
+    <PageBackground variant="dashboard" overlay="hero-scrim" />
+    <section class="mx-auto w-full max-w-md px-4 py-12 sm:py-16" aria-labelledby="register-title">
+      <h1 id="register-title" class="hero-heading text-headline-md md:text-headline-lg">Daftar</h1>
+      <p class="hero-text mt-2 max-w-reading text-body-lg">Akun ini dipakai untuk mengisi skrining dan melihat riwayat hasilmu.</p>
     <form class="card mt-8 space-y-5 p-6 sm:p-8" @submit.prevent="submit">
       <div class="field">
         <label for="register-name" class="field-label">Nama lengkap</label>
@@ -76,8 +79,9 @@ async function submit() {
       <button class="btn-primary w-full" type="submit" :disabled="auth.loading">{{ auth.loading ? "Memproses…" : "Daftar" }}</button>
     </form>
     <GoogleSignInButton text="signup_with" />
-    <p class="mt-6 text-center text-body-md text-neutral-600">
-      Sudah punya akun? <RouterLink to="/login" class="text-label-md text-primary-800 underline-offset-4 hover:underline">Masuk</RouterLink>
+    <p class="hero-text mt-6 text-center text-body-md">
+      Sudah punya akun? <RouterLink to="/login" class="font-semibold text-white underline underline-offset-4 hover:text-primary-light">Masuk</RouterLink>
     </p>
-  </section>
+    </section>
+  </div>
 </template>

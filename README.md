@@ -108,15 +108,20 @@ Tidak ada notifikasi baru atau aturan rujukan otomatis dari PHQ-9.
 Seeder membuat akun demo non-pribadi dengan password `ChangeMe123!`:
 
 - `admin@kalbu.test`
-- `lecturer@kalbu.test` — Dosen
-- `psychologist@kalbu.test` — Psikolog Internal
-- `external-psychologist@kalbu.test` — Psikolog
+- `psychologist@kalbu.test` — Psikolog
 - `psychiatrist@kalbu.test` — Psikiater
 - `psychiatric-nurse@kalbu.test` — Perawat Spesialis Jiwa
 - `parent@kalbu.test` — Orang Tua
-- `patient@kalbu.test`
+- `patient@kalbu.test` — Remaja (`adolescent`)
+- `adolescent-cancer@kalbu.test` — Remaja dengan Kanker (`adolescent_cancer`)
 
 Seeder gabungan hanya menambah akun yang belum ada. Jalankan `npm run db:seed:accounts --workspace backend` untuk membuat akun uji dan tiga akun profesional sekaligus. Data akun profesional wajib tersedia di `.env.care-team`.
+
+Untuk mengisi data sintetis pengujian (12 `adolescent_cancer`, 30 `adolescent`, 42 `parent` berpasangan 1-ke-1 lewat nomor WhatsApp dummy, 3 `psychologist`, 2 `psychiatric_nurse`, 1 `psychiatrist`, beserta profil, sesi PHQ-9/simulasi, penugasan, catatan pendampingan, dan percakapan):
+
+```bash
+npm run db:seed:synthetic --workspace backend
+```
 
 Konfigurasi CLI memakai `.sequelizerc.cjs` agar tetap CommonJS di paket backend ESM,
 termasuk pada Node.js 26. Script `npm run db:*` sudah memilih file tersebut.
@@ -162,7 +167,7 @@ pertama. Akun orang tua tetap masuk melalui OTP WhatsApp, bukan password.
 `PROFESSIONAL_INITIAL_PASSWORD` tidak lagi dipakai oleh seeder gabungan ini.
 
 `CARE_TEAM_ACCOUNTS` berisi JSON array tiga objek: `email`, `fullName`, `whatsapp`,
-dan `role`; masing-masing satu `psychiatrist`, `external_psychologist`, dan
+dan `role`; masing-masing satu `psychiatrist`, `psychologist`, dan
 `psychiatric_nurse`. Nomor `08…` atau `+62…` dinormalisasi ke `62…`.
 Identitas pribadi tetap di file/environment privat, bukan repository.
 
@@ -246,7 +251,7 @@ Authorization: Bearer <token>
 
 ## Catatan Keputusan
 
-- Signup hanya membuat role `patient`.
+- Signup hanya membuat role `adolescent`.
 - Backend tidak menerima role dari frontend saat registrasi.
 - Password di-hash dengan Argon2id.
 - JWT dipakai sebagai fondasi autentikasi awal. Revocation/refresh token belum dibuat.

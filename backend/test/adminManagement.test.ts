@@ -88,7 +88,7 @@ describe("admin password management service", () => {
   it("returns decrypted password for non-admin users and logs audit without secret", async () => {
     userFindByPk.mockResolvedValue({
       id: "10",
-      role: "patient",
+      role: "adolescent",
       passwordEncrypted: encryptPassword("PasienRahasia123!")
     });
     const result = await getUserPasswordForAdmin("1", "10");
@@ -203,7 +203,7 @@ describe("listAllTestResults", () => {
 
 describe("admin routes RBAC and headers", () => {
   it("forbids non-admin roles on admin password and test-results endpoints", async () => {
-    for (const role of ["patient", "psychologist", "parent"]) {
+    for (const role of ["adolescent", "adolescent_cancer", "psychologist", "parent"]) {
       await request(app).get("/users/5/password").set("x-role", role).expect(403);
       await request(app).put("/users/5/password").set("x-role", role).send({ newPassword: "PasswordBaru123!" }).expect(403);
       await request(app).get("/test-results").set("x-role", role).expect(403);
@@ -213,7 +213,7 @@ describe("admin routes RBAC and headers", () => {
   it("sets Cache-Control: no-store on GET /users/:userId/password and never leaks encrypted column in /users", async () => {
     userFindByPk.mockResolvedValue({
       id: "5",
-      role: "patient",
+      role: "adolescent",
       passwordEncrypted: encryptPassword("PasswordPasien123!")
     });
     const pwRes = await request(app).get("/users/5/password").set("x-role", "admin").expect(200);
@@ -222,12 +222,12 @@ describe("admin routes RBAC and headers", () => {
 
     userFindAll.mockResolvedValue([
       { id: 1, email: "admin@kalbu.test", fullName: "Admin", role: "admin", status: "active", whatsapp: null, passwordEncrypted: "should-not-expose", createdAt: new Date() },
-      { id: 5, email: "pasien@kalbu.test", fullName: "Pasien", role: "patient", status: "active", whatsapp: null, passwordEncrypted: "v1:a:b:c", createdAt: new Date() }
+      { id: 5, email: "pasien@kalbu.test", fullName: "Pasien", role: "adolescent", status: "active", whatsapp: null, passwordEncrypted: "v1:a:b:c", createdAt: new Date() }
     ]);
     const listRes = await request(app).get("/users").set("x-role", "admin").expect(200);
     expect(listRes.body.data.users).toEqual([
       expect.objectContaining({ id: "1", role: "admin", hasStoredPassword: false }),
-      expect.objectContaining({ id: "5", role: "patient", hasStoredPassword: true })
+      expect.objectContaining({ id: "5", role: "adolescent", hasStoredPassword: true })
     ]);
     expect(JSON.stringify(listRes.body)).not.toContain("passwordEncrypted");
     expect(JSON.stringify(listRes.body)).not.toContain("v1:a:b:c");

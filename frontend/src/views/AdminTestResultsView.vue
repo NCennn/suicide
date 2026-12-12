@@ -4,6 +4,7 @@ import { RouterLink } from "vue-router";
 import { RiArrowRightSLine, RiBarChartBoxLine, RiSearchLine } from "@remixicon/vue";
 import AppAlert from "../components/AppAlert.vue";
 import AppLoading from "../components/AppLoading.vue";
+import PageBackground from "../components/PageBackground.vue";
 import PageHeader from "../components/PageHeader.vue";
 import StatusBadge from "../components/StatusBadge.vue";
 import { api } from "../api";
@@ -63,14 +64,16 @@ onMounted(async () => {
 </script>
 
 <template>
-  <PageHeader title-id="admin-results-title" title="Hasil tes" />
-  <section class="page [&>:first-child]:mt-0" aria-labelledby="admin-results-title">
-    <AppLoading v-if="loading" class="mt-8 text-body-lg">Memuat hasil tes…</AppLoading>
-    <AppAlert v-else-if="error" class="mt-8" tone="danger">{{ error }}</AppAlert>
-    <div
-      v-else-if="results.length === 0"
-      class="mt-8 flex flex-col items-center gap-2 rounded-surface border border-dashed border-neutral-200 p-10 text-center"
-    >
+  <div class="relative isolate min-h-[calc(100dvh-4rem)] overflow-x-clip">
+    <PageBackground variant="chat" overlay="hero-scrim" />
+    <PageHeader title-id="admin-results-title" title="Hasil tes" />
+    <section class="page [&>:first-child]:mt-0" aria-labelledby="admin-results-title">
+      <AppLoading v-if="loading" class="hero-text mt-8 text-body-lg">Memuat hasil tes…</AppLoading>
+      <AppAlert v-else-if="error" class="mt-8" tone="danger">{{ error }}</AppAlert>
+      <div
+        v-else-if="results.length === 0"
+        class="card mt-8 flex flex-col items-center gap-2 border-dashed border-neutral-200 p-10 text-center"
+      >
       <RiBarChartBoxLine class="h-8 w-8 text-neutral-400" aria-hidden="true" />
       <p class="text-body-lg text-neutral-600">Belum ada hasil tes yang tersimpan.</p>
     </div>
@@ -173,5 +176,6 @@ onMounted(async () => {
         </li>
       </ul>
     </template>
-  </section>
+    </section>
+  </div>
 </template>

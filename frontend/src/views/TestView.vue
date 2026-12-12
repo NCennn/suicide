@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { onBeforeRouteLeave, RouterLink, useRouter } from "vue-router";
 import { RiCheckLine } from "@remixicon/vue";
 import AppAlert from "../components/AppAlert.vue";
+import PageBackground from "../components/PageBackground.vue";
 import PageHeader from "../components/PageHeader.vue";
 import ProfileCompletionDialog from "../components/ProfileCompletionDialog.vue";
 import Phq9Form from "../components/Phq9Form.vue";
@@ -11,10 +12,12 @@ import { api, sessionExpired } from "../api";
 import { screenVideoWithOnnx } from "../screening";
 import { alertDialog, confirmDialog } from "../dialog";
 import { useAuthStore } from "../stores/auth";
+import { useThemeMusicStore } from "../stores/themeMusic";
 import type { PatientProfileData, VideoReportSummary } from "../types";
 import VideoView from "./VideoView.vue";
 
 const auth = useAuthStore();
+const themeMusic = useThemeMusicStore();
 const router = useRouter();
 // Tes: rekaman video -> PHQ-9 -> analisis model, dalam satu sesi.
 // State hanya di memori: keluar atau memuat ulang halaman berarti mengulang dari tahap 1.
@@ -81,7 +84,14 @@ const beforeUnload = (event: BeforeUnloadEvent) => {
   if (inProgress.value && !sessionExpired) event.preventDefault();
 };
 window.addEventListener("beforeunload", beforeUnload);
-onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
+watch(stage, (nextStage) => {
+  if (nextStage === "video") themeMusic.suspend("video-recording");
+  else themeMusic.resume("video-recording");
+}, { immediate: true });
+onBeforeUnmount(() => {
+  window.removeEventListener("beforeunload", beforeUnload);
+  themeMusic.resume("video-recording");
+});
 
 function onRecorded(sessionId: string) {
   videoSessionId.value = sessionId;
@@ -114,11 +124,13 @@ async function runScreening() {
 </script>
 
 <template>
-  <PageHeader title-id="test-title" title="Tes kesehatan mental" />
-  <section class="page [&>:first-child]:mt-0" aria-labelledby="test-title">
-    <!-- Tahapan horizontal di semua ukuran layar.
-         Selesai = lingkaran sage muda bercentang; saat ini = lingkaran sage gelap dengan lingkar cahaya; berikutnya = abu-abu. -->
-    <ol class="mt-8 grid grid-cols-3" dir="ltr" aria-label="Tahapan tes">
+  <div class="relative isolate min-h-[calc(100dvh-4rem)] overflow-x-clip">
+    <PageBackground variant="dashboard" overlay="hero-scrim" />
+    <PageHeader title-id="test-title" title="Tes kesehatan mental" />
+    <section class="page [&>:first-child]:mt-0" aria-labelledby="test-title">
+      <!-- Tahapan horizontal di semua ukuran layar.
+           Selesai = lingkaran sage muda bercentang; saat ini = lingkaran sage gelap dengan lingkar cahaya; berikutnya = abu-abu. -->
+      <ol class="card mt-8 grid grid-cols-3 p-4 sm:p-5" dir="ltr" aria-label="Tahapan tes">
       <li
         v-for="(item, index) in stages"
         :key="item.key"
@@ -211,5 +223,6 @@ async function runScreening() {
         <button class="btn-primary mt-6" type="button" @click="runScreening">Coba analisis lagi</button>
       </div>
     </template>
-  </section>
+    </section>
+  </div>
 </template>

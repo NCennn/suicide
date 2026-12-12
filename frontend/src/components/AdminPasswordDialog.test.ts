@@ -29,7 +29,7 @@ const sampleUser: AdminUser = {
   id: "12",
   email: "pasien@kalbu.test",
   fullName: "Rina Remaja",
-  role: "patient",
+  role: "adolescent",
   status: "active",
   hasStoredPassword: true
 };

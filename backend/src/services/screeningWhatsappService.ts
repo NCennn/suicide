@@ -53,7 +53,7 @@ export async function enqueueScreeningWhatsapp(
         model: User,
         as: "professional",
         attributes: ["whatsapp", "role"],
-        where: { role: ["psychologist", "external_psychologist"], status: "active", whatsapp: { [Op.ne]: null } }
+        where: { role: "psychologist", status: "active", whatsapp: { [Op.ne]: null } }
       }
     ],
     transaction

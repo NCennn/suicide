@@ -3,10 +3,12 @@ import { normalizePhoneOnBlur } from "../phone";
 import { onMounted, reactive, ref } from "vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
+import PageBackground from "../components/PageBackground.vue";
 import PageHeader from "../components/PageHeader.vue";
 import { api } from "../api";
 import { alertDialog } from "../dialog";
 import { useAuthStore } from "../stores/auth";
+import { isPatientRole } from "../types";
 
 const auth = useAuthStore();
 const isPatient = ref(false);
@@ -31,7 +33,7 @@ onMounted(async () => {
   }
   try {
     const result = await api.profile(auth.token);
-    isPatient.value = result.user.role === "patient";
+    isPatient.value = isPatientRole(result.user.role);
     isParent.value = result.user.role === "parent";
     isProfessional.value = !isPatient.value && !isParent.value && result.user.role !== "admin";
     Object.assign(form, {
@@ -98,10 +100,12 @@ async function changePassword() {
 </script>
 
 <template>
-  <PageHeader title-id="profile-title" title="Profil" />
-  <section class="page [&>:first-child]:mt-0" aria-labelledby="profile-title">
+  <div class="relative isolate min-h-[calc(100dvh-4rem)] overflow-x-clip">
+    <PageBackground variant="dashboard" overlay="hero-scrim" />
+    <PageHeader title-id="profile-title" title="Profil" />
+    <section class="page [&>:first-child]:mt-0" aria-labelledby="profile-title">
 
-    <AppLoading v-if="loading" class="mt-8 text-body-lg">Memuat profil…</AppLoading>
+      <AppLoading v-if="loading" class="hero-text mt-8 text-body-lg">Memuat profil…</AppLoading>
     <AppAlert v-else-if="loadError" class="mt-8" tone="danger">{{ loadError }}</AppAlert>
 
     <template v-else>
@@ -210,5 +214,6 @@ async function changePassword() {
         <button class="btn-outline" type="submit" :disabled="changing">{{ changing ? "Mengganti…" : "Ganti password" }}</button>
       </form>
     </template>
-  </section>
+    </section>
+  </div>
 </template>

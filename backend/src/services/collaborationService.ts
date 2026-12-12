@@ -5,10 +5,9 @@ import type { Readable } from "node:stream";
 import { Op, fn, col, type Transaction } from "sequelize";
 import { HttpError } from "../errors/httpError.js";
 import { Assignment, Conversation, ConversationMember, Message, Notification, PatientProfile, User, WhatsappOutbox, sequelize } from "../models/index.js";
+import { isPatientRole, isProfessionalRole, professionalRoles } from "../models/roles.js";
 import { writeAudit } from "./auditService.js";
 import { privateMediaPath, writePrivateMedia } from "./mediaStorage.js";
-
-const professionalRoles = ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"];
 
 type CurrentUser = { id: string; role: string };
 
@@ -19,7 +18,7 @@ async function parentCanAccess(user: User, conversationId: string) {
     where: { conversationId },
     include: [{ model: User, attributes: ["id", "role"] }]
   });
-  const patient = members.find((member) => (member as ConversationMember & { User?: User }).User?.role === "patient");
+  const patient = members.find((member) => isPatientRole((member as ConversationMember & { User?: User }).User?.role));
   if (members.length !== 2 || !patient || !members.some((member) => String(member.userId) === String(user.id))) return false;
   const profile = await PatientProfile.findOne({ where: { userId: patient.userId }, attributes: ["parentWhatsapp"] });
   return profile?.parentWhatsapp === user.whatsapp;
@@ -93,8 +92,8 @@ async function careTeam(professional: CurrentUser) {
 export async function createAssignment(assignedBy: string | null, patientId: string, professionalId: string, notes?: string) {
   if (patientId === professionalId) throw new HttpError(400, "INVALID_ASSIGNMENT", "Patient and professional must differ");
   const [patient, professional] = await Promise.all([User.findByPk(patientId), User.findByPk(professionalId)]);
-  if (!patient || patient.role !== "patient") throw new HttpError(400, "INVALID_ASSIGNMENT", "Patient account is invalid");
-  if (!professional || !professionalRoles.includes(professional.role) || professional.status !== "active") {
+  if (!patient || !isPatientRole(patient.role)) throw new HttpError(400, "INVALID_ASSIGNMENT", "Patient account is invalid");
+  if (!professional || !isProfessionalRole(professional.role) || professional.status !== "active") {
     throw new HttpError(400, "INVALID_ASSIGNMENT", "Professional account is invalid");
   }
 
@@ -138,7 +137,7 @@ export async function closeAssignment(closedBy: string, assignmentId: string) {
 }
 
 export async function listAssignments(user: CurrentUser) {
-  const where = user.role === "patient" ? { patientId: user.id } : user.role === "admin" ? {} : { professionalId: user.id };
+  const where = isPatientRole(user.role) ? { patientId: user.id } : user.role === "admin" ? {} : { professionalId: user.id };
   const assignments = await Assignment.findAll({
     where,
     include: [
@@ -171,13 +170,13 @@ function nameMatches(fullName: string, search?: string) {
 export async function listContacts(user: CurrentUser, search?: string) {
   let contacts: User[] = [];
   let team: Awaited<ReturnType<typeof careTeam>> = new Map();
-  if (user.role === "patient") {
+  if (isPatientRole(user.role)) {
     contacts = await User.findAll({
-      where: { status: "active", role: { [Op.in]: professionalRoles } },
+      where: { status: "active", role: { [Op.in]: [...professionalRoles] } },
       attributes: ["id", "fullName", "role"],
       order: [["fullName", "ASC"]]
     });
-  } else if (professionalRoles.includes(user.role)) {
+  } else if (isProfessionalRole(user.role)) {
     const assignments = await Assignment.findAll({ where: { professionalId: user.id, status: "active" }, attributes: ["patientId"] });
     const ids = [...new Set(assignments.map((assignment) => assignment.patientId))];
     contacts = ids.length
@@ -204,19 +203,19 @@ export async function startConversation(user: CurrentUser, participantId: string
   const participant = await User.findByPk(participantId, { attributes: ["id", "role", "status", "whatsapp"] });
   if (!participant || participant.status !== "active") throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
 
-  if (user.role === "patient") {
+  if (isPatientRole(user.role)) {
     if (participant.role === "parent") {
       const profile = await PatientProfile.findOne({ where: { userId: user.id }, attributes: ["parentWhatsapp"] });
       if (!profile?.parentWhatsapp || participant.whatsapp !== profile.parentWhatsapp) {
         throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
       }
-    } else if (!professionalRoles.includes(participant.role)) {
+    } else if (!isProfessionalRole(participant.role)) {
       throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
     }
-  } else if (professionalRoles.includes(user.role)) {
-    const existing = participant.role === "patient" ? await findDirectConversationId(user.id, participantId) : null;
+  } else if (isProfessionalRole(user.role)) {
+    const existing = isPatientRole(participant.role) ? await findDirectConversationId(user.id, participantId) : null;
     if (existing) return { conversationId: existing, created: false };
-    const allowed = participant.role === "patient" ? await hasActiveAssignment(participantId, user.id) : (await careTeam(user)).has(String(participantId));
+    const allowed = isPatientRole(participant.role) ? await hasActiveAssignment(participantId, user.id) : (await careTeam(user)).has(String(participantId));
     if (!allowed) throw new HttpError(404, "CONTACT_NOT_FOUND", "Contact not found");
   } else {
     throw new HttpError(403, "FORBIDDEN", "Your role cannot start conversations");
@@ -370,7 +369,7 @@ export async function listCompanions(patientId: string) {
     PatientProfile.findOne({ where: { userId: patientId }, attributes: ["parentWhatsapp"] }),
     User.findAll({
       where: {
-        role: { [Op.in]: professionalRoles },
+        role: { [Op.in]: [...professionalRoles] },
         status: "active"
       },
       attributes: ["id", "fullName", "role"],

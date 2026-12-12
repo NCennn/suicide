@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { HttpError } from "../errors/httpError.js";
+import { isPatientRole } from "../models/roles.js";
 import { ok } from "../utils/apiResponse.js";
 import { optionalSearch, requireId, validateAssignmentInput, validateMessageInput, validateStartConversation } from "../validators/collaborationValidators.js";
 import {
@@ -33,13 +34,13 @@ export async function createAssignmentController(req: Request, res: Response) {
 
 export async function listCompanionsController(req: Request, res: Response) {
   const current = user(req);
-  if (current.role !== "patient") throw new HttpError(403, "FORBIDDEN", "Only patients can view companions");
+  if (!isPatientRole(current.role)) throw new HttpError(403, "FORBIDDEN", "Only patients can view companions");
   res.json(ok(await listCompanions(current.id)));
 }
 
 export async function startParentChatController(req: Request, res: Response) {
   const current = user(req);
-  if (current.role !== "patient") throw new HttpError(403, "FORBIDDEN", "Only patients can start parent chat");
+  if (!isPatientRole(current.role)) throw new HttpError(403, "FORBIDDEN", "Only patients can start parent chat");
   const result = await startParentProfileConversation(current.id);
   res.status(result.created ? 201 : 200).json(ok(result));
 }

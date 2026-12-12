@@ -47,9 +47,9 @@ describe("parent profile identity", () => {
 });
 
 describe("profile password sync with encrypted vault", () => {
-  it("stores encrypted copy when non-admin user changes password", async () => {
+  it.each(["adolescent", "adolescent_cancer"] as const)("stores encrypted copy when %s changes password and allows profile update", async (role) => {
     const oldHash = await argon2.hash("OldPassword123!", { type: argon2.argon2id });
-    userFindByPk.mockResolvedValue({ id: 5, role: "patient", status: "active", passwordHash: oldHash, update });
+    userFindByPk.mockResolvedValue({ id: 5, role, status: "active", passwordHash: oldHash, update });
     await changePassword("5", { currentPassword: "OldPassword123!", newPassword: "NewPassword1234!" });
     expect(update).toHaveBeenCalledTimes(1);
     const payload = update.mock.calls[0][0] as { passwordHash: string; passwordEncrypted: string | null; mustChangePassword: boolean };

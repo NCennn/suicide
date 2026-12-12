@@ -4,6 +4,7 @@ import { RouterLink } from "vue-router";
 import { RiArrowRightSLine, RiSearchLine, RiUserHeartLine } from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
+import PageBackground from "../components/PageBackground.vue";
 import PageHeader from "../components/PageHeader.vue";
 import { api } from "../api";
 import { formatDate } from "../format";
@@ -45,12 +46,14 @@ onMounted(async () => {
 </script>
 
 <template>
-  <PageHeader title-id="patients-title" title="Pasien saya" />
-  <section class="page [&>:first-child]:mt-0" aria-labelledby="patients-title">
+  <div class="relative isolate min-h-[calc(100dvh-4rem)] overflow-x-clip">
+    <PageBackground variant="dashboard" overlay="hero-scrim" />
+    <PageHeader title-id="patients-title" title="Pasien saya" />
+    <section class="page [&>:first-child]:mt-0" aria-labelledby="patients-title">
 
-    <AppLoading v-if="loading" class="mt-8 text-body-lg">Memuat pasien…</AppLoading>
-    <AppAlert v-else-if="error" class="mt-8" tone="danger">{{ error }}</AppAlert>
-    <div v-else-if="patients.length === 0" class="mt-8 flex flex-col items-center gap-2 rounded-surface border border-dashed border-neutral-200 p-10 text-center">
+      <AppLoading v-if="loading" class="hero-text mt-8 text-body-lg">Memuat pasien…</AppLoading>
+      <AppAlert v-else-if="error" class="mt-8" tone="danger">{{ error }}</AppAlert>
+      <div v-else-if="patients.length === 0" class="card mt-8 flex flex-col items-center gap-2 border-dashed border-neutral-200 p-10 text-center">
       <RiUserHeartLine class="h-8 w-8 text-neutral-400" aria-hidden="true" />
       <p class="text-body-lg text-neutral-600">Belum ada pasien yang ditugaskan kepadamu. Hubungi admin untuk penugasan.</p>
     </div>
@@ -81,5 +84,6 @@ onMounted(async () => {
         </li>
       </ul>
     </template>
-  </section>
+    </section>
+  </div>
 </template>

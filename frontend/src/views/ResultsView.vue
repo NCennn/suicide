@@ -4,6 +4,7 @@ import { RouterLink } from "vue-router";
 import { RiArrowRightSLine, RiFileList3Line } from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
+import PageBackground from "../components/PageBackground.vue";
 import PageHeader from "../components/PageHeader.vue";
 import StatusHistory from "../components/StatusHistory.vue";
 import { api } from "../api";
@@ -44,23 +45,25 @@ onMounted(async () => {
 </script>
 
 <template>
-  <PageHeader title-id="results-title" title="Hasil skrining" />
-  <section class="page [&>:first-child]:mt-0" aria-labelledby="results-title">
-    <AppLoading v-if="loading" class="mt-8 text-body-lg">Memuat hasil…</AppLoading>
-    <AppAlert v-else-if="error" class="mt-8" tone="danger">{{ error }}</AppAlert>
+  <div class="relative isolate min-h-[calc(100dvh-4rem)] overflow-x-clip">
+    <PageBackground variant="chat" overlay="hero-scrim" />
+    <PageHeader title-id="results-title" title="Hasil skrining" />
+    <section class="page [&>:first-child]:mt-0" aria-labelledby="results-title">
+      <AppLoading v-if="loading" class="hero-text mt-8 text-body-lg">Memuat hasil…</AppLoading>
+      <AppAlert v-else-if="error" class="mt-8" tone="danger">{{ error }}</AppAlert>
 
-    <div v-else-if="videos.length === 0" class="mt-8 flex flex-col items-center gap-3 rounded-surface border border-dashed border-neutral-200 p-10 text-center">
-      <RiFileList3Line class="h-8 w-8 text-neutral-400" aria-hidden="true" />
-      <p class="text-body-lg text-neutral-600">Belum ada hasil. Ikuti tes untuk melihat hasil pertamamu.</p>
-      <RouterLink to="/tes" class="btn-primary">Mulai tes</RouterLink>
-    </div>
+      <div v-else-if="videos.length === 0" class="card mt-8 flex flex-col items-center gap-3 border-dashed border-neutral-200 p-10 text-center">
+        <RiFileList3Line class="h-8 w-8 text-neutral-400" aria-hidden="true" />
+        <p class="text-body-lg text-neutral-700">Belum ada hasil. Ikuti tes untuk melihat hasil pertamamu.</p>
+        <RouterLink to="/tes" class="btn-primary">Mulai tes</RouterLink>
+      </div>
 
-    <template v-else>
-      <section class="mt-10" aria-labelledby="history-title">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="history-title" class="section-title">Riwayat</h2>
-          <RouterLink to="/tes" class="btn-outline btn-sm">Ulangi tes</RouterLink>
-        </div>
+      <template v-else>
+        <section class="mt-10" aria-labelledby="history-title">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="history-title" class="hero-heading text-headline-sm">Riwayat</h2>
+            <RouterLink to="/tes" class="btn-outline btn-sm bg-white/95 shadow-sm">Ulangi tes</RouterLink>
+          </div>
         <ul class="card mt-4 divide-y divide-neutral-100 overflow-hidden">
           <li v-for="video in videos" :key="video.id">
             <RouterLink
@@ -79,5 +82,6 @@ onMounted(async () => {
         </ul>
       </section>
     </template>
-  </section>
+    </section>
+  </div>
 </template>

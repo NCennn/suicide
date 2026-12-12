@@ -43,11 +43,19 @@
   }
 
   .page-lead {
-    @apply mt-2 max-w-reading text-body-lg text-neutral-600;
+    @apply mt-2 max-w-reading text-body-lg text-neutral-800;
   }
 
   .section-title {
     @apply text-headline-sm text-neutral-950;
+  }
+
+  .hero-heading {
+    @apply font-bold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)];
+  }
+
+  .hero-text {
+    @apply text-white/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.6)];
   }
 
   /* Tombol: tinggi 44–48px, state hover/active/focus/disabled konsisten. */
@@ -88,7 +96,7 @@
   }
 
   .card {
-    @apply rounded-surface border border-neutral-100 bg-white;
+    @apply rounded-surface border border-neutral-100/90 bg-white/95 shadow-sm;
   }
 
   /* Baris kartu: di ponsel/tablet digeser horizontal selebar layar (menembus padding .page, kartu berikut mengintip); grid 3 kolom di desktop. */

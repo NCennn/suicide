@@ -5,7 +5,7 @@ const argon2 = require("argon2");
 const accounts = [
   { email: "admin@lenntera.id", fullName: "Admin Lenntera", role: "admin", whatsapp: null, password: "AdminLenntera123!" },
   { email: "psikiater@lenntera.id", fullName: "Psikiater Lenntera", role: "psychiatrist", whatsapp: "6289650958359", password: "LennteraStaff123!" },
-  { email: "psikolog@lenntera.id", fullName: "Psikolog Lenntera", role: "external_psychologist", whatsapp: "628218144664", password: "LennteraStaff123!" },
+  { email: "psikolog@lenntera.id", fullName: "Psikolog Lenntera", role: "psychologist", whatsapp: "628218144664", password: "LennteraStaff123!" },
   { email: "perawat@lenntera.id", fullName: "Perawat Lenntera", role: "psychiatric_nurse", whatsapp: "6285809230007", password: "LennteraStaff123!" },
   { email: "orangtua@lenntera.id", fullName: "Orang Tua Lenntera", role: "parent", whatsapp: null, password: "LennteraStaff123!" }
 ];

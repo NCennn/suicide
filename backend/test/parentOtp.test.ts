@@ -151,7 +151,7 @@ describe("parent OTP requests", () => {
   });
 
   it.each(["status", "role", "phone", "deleted"])("rechecks %s under the transaction lock before creating a challenge", async (change) => {
-    userFindByPk.mockResolvedValue(change === "deleted" ? null : { ...parent, ...(change === "status" ? { status: "inactive" } : change === "role" ? { role: "patient" } : { whatsapp: "6280000000002" }) });
+    userFindByPk.mockResolvedValue(change === "deleted" ? null : { ...parent, ...(change === "status" ? { status: "inactive" } : change === "role" ? { role: "adolescent" } : { whatsapp: "6280000000002" }) });
     await expect(requestParentOtp(phone)).rejects.toMatchObject({ code: "PARENT_PHONE_NOT_REGISTERED" });
     expect(otpCreate).not.toHaveBeenCalled();
   });
@@ -202,7 +202,7 @@ describe("parent OTP verification", () => {
     const update = row!.update;
     if (kind === "expired") vi.advanceTimersByTime(300_000);
     if (kind === "inactive") parent.status = "inactive";
-    if (kind === "other role") parent.role = "patient";
+    if (kind === "other role") parent.role = "adolescent";
     if (kind === "deleted") userFindByPk.mockResolvedValue(null);
     if (kind === "unknown") userFindAll.mockResolvedValue([]);
     if (kind === "duplicate") userFindAll.mockResolvedValue([parent, { ...parent, id: 8 }]);

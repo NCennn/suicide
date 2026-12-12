@@ -7,13 +7,15 @@ import AppAlert from "../components/AppAlert.vue";
 import AppBottomNav from "../components/AppBottomNav.vue";
 import MediaNotePlayer from "../components/MediaNotePlayer.vue";
 import MediaNoteRecorder from "../components/MediaNoteRecorder.vue";
+import PageBackground from "../components/PageBackground.vue";
 import StatusBadge from "../components/StatusBadge.vue";
+import ThemeMusicToggle from "../components/ThemeMusicToggle.vue";
 import { api } from "../api";
 import { contactGroups, outsideContacts } from "../contactGroups";
 import { formatDateTime } from "../format";
 import { roleNames } from "../roleLabels";
 import { useAuthStore } from "../stores/auth";
-import type { CarePatientSummary, ChatMessage, Contact, ConversationSummary } from "../types";
+import { isPatientRole, isProfessionalRole, type CarePatientSummary, type ChatMessage, type Contact, type ConversationSummary } from "../types";
 import { reportTemplates, type ReportTemplate } from "../videoReportTemplates";
 
 const auth = useAuthStore();
@@ -37,12 +39,12 @@ const selectedId = computed(() => (typeof route.query.c === "string" ? route.que
 const selected = computed(() => conversations.value.find((conversation) => String(conversation.id) === selectedId.value) ?? null);
 const counterpart = computed(() => selected.value?.participants[0] ?? null);
 const contactHint = computed(() =>
-  auth.user?.role === "patient"
+  isPatientRole(auth.user?.role)
     ? "Kamu bisa cerita ke pendamping AI sekarang, atau chat dengan psikologmu."
     : "Kontak dikelompokkan per remaja. Buka grup untuk melihat remaja itu dan rekan yang mendampinginya."
 );
 
-const isProfessional = computed(() => ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"].includes(auth.user?.role ?? ""));
+const isProfessional = computed(() => isProfessionalRole(auth.user?.role));
 // Profesional: kontak per pasien, disaring di sini; pasien: satu daftar tanpa grup, disaring server. Lawan bicara di luar kontak
 // ikut ditampilkan (bagi profesional di grup "Percakapan lain") karena tidak ada lagi menu riwayat chat.
 const groups = computed(() => {
@@ -210,18 +212,20 @@ onBeforeUnmount(() => {
   <main class="flex h-dvh bg-white" aria-labelledby="chat-title">
     <!-- Daftar -->
     <aside
-      class="flex w-full flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:w-[22rem] lg:shrink-0 lg:border-r lg:border-neutral-100 lg:pb-[env(safe-area-inset-bottom)]"
+      class="relative isolate flex w-full flex-col overflow-hidden pb-[calc(4rem+env(safe-area-inset-bottom))] lg:w-[22rem] lg:shrink-0 lg:border-r lg:border-neutral-100 lg:pb-[env(safe-area-inset-bottom)]"
       :class="{ 'max-lg:hidden': selectedId }"
       aria-label="Daftar percakapan"
     >
-      <header class="flex h-16 shrink-0 items-center gap-2 border-b border-neutral-100 px-3">
+      <PageBackground variant="dashboard" overlay="hero-scrim" />
+      <header class="flex h-16 shrink-0 items-center gap-2 border-b border-neutral-100 bg-white/95 px-3 backdrop-blur-sm">
         <RouterLink to="/dashboard" class="icon-btn" aria-label="Kembali ke beranda" title="Kembali">
           <RiArrowLeftLine aria-hidden="true" />
         </RouterLink>
         <h1 id="chat-title" class="text-title-lg text-neutral-950">Chat</h1>
+        <ThemeMusicToggle class="ml-auto" />
       </header>
       <AppAlert v-if="error && !selectedId" class="m-3" tone="danger">{{ error }}</AppAlert>
-      <div class="border-b border-neutral-100 p-3">
+      <div class="border-b border-neutral-100 bg-white/95 p-3 backdrop-blur-sm">
         <label for="chat-search" class="sr-only">Cari nama</label>
         <div class="relative">
           <RiSearchLine class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
@@ -229,12 +233,14 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <AppLoading v-if="listLoading" class="p-5 text-body-md">Memuat…</AppLoading>
+      <div v-if="listLoading" class="p-5">
+        <AppLoading class="hero-text text-body-md">Memuat…</AppLoading>
+      </div>
 
-      <div v-else class="flex-1 overflow-y-auto">
-        <p class="px-4 pt-3 text-body-sm text-neutral-500">{{ contactHint }}</p>
+      <div v-else class="flex-1 overflow-y-auto p-3">
+        <p class="hero-text px-1 py-1 text-body-sm">{{ contactHint }}</p>
         <!-- Profesional: satu grup per pasien (dibuka untuk melihat pasien dan rekan yang mendampinginya); pasien: satu daftar tanpa grup. -->
-        <div class="mt-2 divide-y divide-neutral-100">
+        <div class="card mt-2 divide-y divide-neutral-100 overflow-hidden">
           <component :is="group.fullName ? 'details' : 'div'" v-for="group in groups" :key="group.id" class="group">
             <summary
               v-if="group.fullName"
@@ -279,7 +285,7 @@ onBeforeUnmount(() => {
             </ul>
           </component>
         </div>
-        <p v-if="groups.every((group) => group.contacts.length === 0)" class="p-6 text-center text-body-md text-neutral-600">
+        <p v-if="groups.every((group) => group.contacts.length === 0)" class="hero-text mt-2 p-6 text-center text-body-md">
           {{ search ? "Tidak ada kontak dengan nama itu." : "Belum ada kontak yang tersedia." }}
         </p>
       </div>
@@ -287,15 +293,11 @@ onBeforeUnmount(() => {
 
     <!-- Pesan; relative = batas overlay rekaman video note di desktop. -->
     <section class="relative isolate flex min-w-0 flex-1 flex-col" :class="{ 'max-lg:hidden': !selectedId }" aria-label="Pesan">
-      <picture class="pointer-events-none absolute inset-0 -z-20" aria-hidden="true">
-        <source media="(min-width: 1024px)" srcset="/wallpaper-chat-3.webp" />
-        <source media="(min-width: 768px)" srcset="/wallpaper-chat-1.webp" />
-        <img src="/wallpaper-chat-2.webp" alt="" class="h-full w-full object-cover object-center" />
-      </picture>
-      <div v-if="!selectedId" class="flex flex-1 flex-col items-center justify-center gap-2 bg-neutral-light/50 p-8 text-center">
-        <RiChat3Line class="h-8 w-8 text-neutral-400" aria-hidden="true" />
-        <p class="text-body-lg text-neutral-600">Pilih percakapan untuk membaca pesan.</p>
-        <p class="max-w-reading text-body-sm text-neutral-500">Kirim pesan ke psikolog atau perawat jiwamu. Pesan hanya dibaca oleh kamu dan lawan bicaramu.</p>
+      <PageBackground variant="chat" overlay="hero-scrim" />
+      <div v-if="!selectedId" class="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
+        <RiChat3Line class="hero-text h-8 w-8" aria-hidden="true" />
+        <p class="hero-heading text-body-lg">Pilih percakapan untuk membaca pesan.</p>
+        <p class="hero-text max-w-reading text-body-sm">Kirim pesan ke psikolog atau perawat jiwamu. Pesan hanya dibaca oleh kamu dan lawan bicaramu.</p>
       </div>
       <template v-else>
         <header class="flex h-16 shrink-0 items-center gap-3 bg-white/95 border-b border-neutral-100 px-3 sm:px-5">
@@ -306,19 +308,20 @@ onBeforeUnmount(() => {
             <h2 class="truncate text-title-md text-neutral-950">{{ counterpart?.fullName ?? "Percakapan" }}</h2>
             <p v-if="counterpart" class="text-body-sm text-neutral-500">{{ roleNames[counterpart.role] }}</p>
           </div>
+          <ThemeMusicToggle class="lg:hidden" />
           <button class="btn-ghost btn-sm max-sm:!px-2.5" type="button" aria-label="Muat ulang pesan" @click="loadMessages()">
             <RiRefreshLine aria-hidden="true" /><span class="max-sm:sr-only">Muat ulang</span>
           </button>
         </header>
 
-        <div ref="messageList" class="flex-1 space-y-3 overflow-y-auto bg-neutral-light/50 p-4 sm:p-5" aria-live="polite">
-          <AppLoading v-if="messagesLoading" class="text-body-md">Memuat pesan…</AppLoading>
-          <p v-else-if="messages.length === 0" class="py-8 text-center text-body-md text-neutral-500">Belum ada pesan. Tulis pesan pertama di bawah.</p>
+        <div ref="messageList" class="flex-1 space-y-3 overflow-y-auto p-4 sm:p-5" aria-live="polite">
+          <AppLoading v-if="messagesLoading" class="hero-text text-body-md">Memuat pesan…</AppLoading>
+          <p v-else-if="messages.length === 0" class="hero-text py-8 text-center text-body-md">Belum ada pesan. Tulis pesan pertama di bawah.</p>
           <article
             v-for="item in messages"
             :key="item.id"
-            class="max-w-[85%] rounded-surface px-4 py-2.5 sm:max-w-[70%]"
-            :class="isMine(item) ? 'ml-auto bg-primary-dark text-white' : 'border border-neutral-100 bg-white text-neutral-950'"
+            class="max-w-[85%] rounded-surface px-4 py-2.5 shadow-sm sm:max-w-[70%]"
+            :class="isMine(item) ? 'ml-auto bg-primary-dark text-white' : 'border border-neutral-100 bg-white/95 text-neutral-950'"
           >
             <p class="sr-only">{{ isMine(item) ? "Kamu" : counterpart?.fullName }}:</p>
             <MediaNotePlayer v-if="item.mediaKind" :conversation-id="selectedId" :message="item" />

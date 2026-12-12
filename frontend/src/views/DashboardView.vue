@@ -14,10 +14,11 @@ import {
 } from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
+import PageBackground from "../components/PageBackground.vue";
 import TutorialVideoDialog from "../components/TutorialVideoDialog.vue";
 import { api } from "../api";
 import { formatDate } from "../format";
-import type { CarePatientSummary } from "../types";
+import { isPatientRole, isProfessionalRole, type CarePatientSummary } from "../types";
 import { reportTemplates } from "../videoReportTemplates";
 import { useAuthStore } from "../stores/auth";
 import { dashboardTitle } from "../roleLabels";
@@ -27,7 +28,8 @@ const auth = useAuthStore();
 const title = computed(() => dashboardTitle(auth.user?.role));
 const role = computed(() => auth.user?.role ?? "");
 
-const isProfessional = computed(() => ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"].includes(role.value));
+const isPatient = computed(() => isPatientRole(role.value));
+const isProfessional = computed(() => isProfessionalRole(role.value));
 const canViewCarePatients = computed(() => isProfessional.value);
 
 // Video panduan terbuka otomatis sampai pertama kali ditutup; setelah itu lewat menu "Video panduan".
@@ -43,13 +45,13 @@ function closeTutorial() {
 
 const actions = computed(() =>
   [
-    { to: "/tes", icon: RiFileList3Line, title: "Mulai tes", body: "Rekaman video sambil menjawab pertanyaan, minimal 5 menit dalam satu sesi.", visible: role.value === "patient" },
-    { to: "/hasil", icon: RiBarChartBoxLine, title: "Hasil skrining", body: "Lihat riwayat dan perkembangan hasilmu.", visible: role.value === "patient" },
+    { to: "/tes", icon: RiFileList3Line, title: "Mulai tes", body: "Rekaman video sambil menjawab pertanyaan, minimal 5 menit dalam satu sesi.", visible: isPatient.value },
+    { to: "/hasil", icon: RiBarChartBoxLine, title: "Hasil skrining", body: "Lihat riwayat dan perkembangan hasilmu.", visible: isPatient.value },
     { to: "/pasien", icon: RiUserHeartLine, title: "Remaja saya", body: "Lihat hasil remaja yang ditugaskan dan catat pendampingan.", visible: canViewCarePatients.value },
     { to: "/hasil-tes", icon: RiBarChartBoxLine, title: "Hasil tes", body: "Lihat semua hasil tes pengguna.", visible: role.value === "admin" },
     { to: "/pengguna", icon: RiUserStarLine, title: "Pengguna", body: "Buat akun, lihat dan ganti password pengguna, serta kelola daftar pengguna.", visible: role.value === "admin" },
-    { to: role.value === "patient" ? "/pilih-pendamping" : "/chat", icon: RiChat3Line, title: "Chat", body: role.value === "patient" ? "Pilih pendamping dan mulai konsultasi lewat chat." : "Balas pesan dari pasien.", visible: role.value !== "admin" },
-    { to: "/kelola-artikel", icon: RiEdit2Line, title: "Kelola artikel edukasi", body: "Tulis, perbarui, dan terbitkan artikel.", visible: role.value !== "patient" && role.value !== "parent" },
+    { to: isPatient.value ? "/pilih-pendamping" : "/chat", icon: RiChat3Line, title: "Chat", body: isPatient.value ? "Pilih pendamping dan mulai konsultasi lewat chat." : "Balas pesan dari pasien.", visible: role.value !== "admin" },
+    { to: "/kelola-artikel", icon: RiEdit2Line, title: "Kelola artikel edukasi", body: "Tulis, perbarui, dan terbitkan artikel.", visible: !isPatient.value && role.value !== "parent" },
     { to: "/profil", icon: RiUserSettingsLine, title: "Profil", body: auth.user?.role === "parent" ? "Perbarui data diri dan lihat nomor WhatsApp terdaftar." : "Perbarui data diri dan ganti password.", visible: true }
   ].filter((action) => action.visible)
 );
@@ -65,7 +67,7 @@ const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
 
 onMounted(async () => {
   const token = auth.token;
-  if (!token || role.value === "patient") return;
+  if (!token || isPatient.value) return;
   if (role.value !== "admin" && !canViewCarePatients.value) return;
   loading.value = true;
   try {
@@ -75,10 +77,10 @@ onMounted(async () => {
         api.adminTestResults(token).catch(() => ({ results: [] }))
       ]);
       const active = users.filter((user) => user.status === "active");
-      const patients = active.filter((user) => user.role === "patient");
+      const patients = active.filter((user) => isPatientRole(user.role));
       stats.value = [
         { label: "Pasien aktif", value: patients.length },
-        { label: "Profesional aktif", value: active.filter((user) => ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"].includes(user.role)).length },
+        { label: "Profesional aktif", value: active.filter((user) => isProfessionalRole(user.role)).length },
         { label: "Total hasil tes", value: testResultData.results.length }
       ];
     } else {
@@ -107,17 +109,13 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="relative isolate min-h-[calc(100dvh-4rem)] overflow-hidden">
-    <picture class="pointer-events-none absolute inset-0 -z-20" aria-hidden="true">
-      <source media="(min-width: 1024px)" srcset="/dashboard-illustration-1.webp" />
-      <source media="(min-width: 768px)" srcset="/dashboard-illustration-2.webp" />
-      <img src="/dashboard-illustration-3.webp" alt="" class="h-full w-full object-cover object-center" />
-    </picture>
+  <div class="relative isolate min-h-[calc(100dvh-4rem)] overflow-x-clip">
+    <PageBackground variant="dashboard" overlay="hero-scrim" />
     <section class="page" aria-labelledby="dashboard-title">
-    <h1 id="dashboard-title" class="page-title">{{ title }}</h1>
-    <p v-if="auth.user" class="page-lead">Halo, {{ auth.user.fullName }}.</p>
+    <h1 id="dashboard-title" class="hero-heading text-headline-md md:text-headline-lg">{{ title }}</h1>
+    <p v-if="auth.user" class="hero-text mt-2 max-w-reading text-body-lg">Halo, {{ auth.user.fullName }}.</p>
 
-    <AppLoading v-if="loading" class="mt-8 text-body-lg">Memuat ringkasan…</AppLoading>
+    <AppLoading v-if="loading" class="hero-text mt-8 text-body-lg">Memuat ringkasan…</AppLoading>
     <AppAlert v-if="overviewError" class="mt-8" tone="danger">{{ overviewError }}</AppAlert>
     <AppAlert v-if="newPatients.length" class="mt-8" tone="info" :title="`${newPatients.length} pasien baru ditugaskan kepadamu`">
       <p>{{ newPatients.map((item) => item.patient.fullName).join(", ") }}.</p>
@@ -132,8 +130,8 @@ onMounted(async () => {
 
     <section v-if="isProfessional && recent.length" class="mt-10" aria-labelledby="recent-title">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="recent-title" class="section-title">Hasil terbaru pasien</h2>
-        <RouterLink to="/pasien" class="text-link">Semua pasien</RouterLink>
+        <h2 id="recent-title" class="hero-heading text-headline-sm">Hasil terbaru pasien</h2>
+        <RouterLink to="/pasien" class="hero-text inline-flex items-center gap-1 text-label-lg underline-offset-4 hover:underline">Semua pasien</RouterLink>
       </div>
       <ul class="card mt-4 divide-y divide-neutral-100 overflow-hidden">
         <li v-for="item in recent" :key="item.patient.id">
@@ -155,8 +153,8 @@ onMounted(async () => {
       </ul>
     </section>
 
-    <h2 v-if="role !== 'patient'" class="section-title mt-10">Menu</h2>
-    <ul class="card divide-y divide-neutral-100 overflow-hidden" :class="role === 'patient' ? 'mt-8' : 'mt-4'">
+    <h2 v-if="!isPatient" class="hero-heading mt-10 text-headline-sm">Menu</h2>
+    <ul class="card divide-y divide-neutral-100 overflow-hidden" :class="isPatient ? 'mt-8' : 'mt-4'">
       <li v-for="action in actions" :key="action.to">
         <RouterLink :to="action.to" class="group flex items-center gap-4 p-5 transition-colors hover:bg-primary-light focus-visible:-outline-offset-2">
           <span class="grid h-11 w-11 shrink-0 place-items-center rounded-control bg-primary-light text-primary-dark group-hover:bg-white">

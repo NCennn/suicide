@@ -5,6 +5,7 @@ import { RiKey2Line, RiUserAddLine } from "@remixicon/vue";
 import AdminPasswordDialog from "../components/AdminPasswordDialog.vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
+import PageBackground from "../components/PageBackground.vue";
 import PageHeader from "../components/PageHeader.vue";
 import { api } from "../api";
 import { alertDialog, confirmDialog } from "../dialog";
@@ -25,12 +26,12 @@ const error = ref<string | null>(null);
 const form = reactive({
   fullName: "",
   email: "",
-  role: "external_psychologist" as "external_psychologist" | "psychiatrist" | "psychiatric_nurse" | "parent",
+  role: "psychologist" as "psychologist" | "psychiatrist" | "psychiatric_nurse" | "parent",
   whatsapp: "",
   password: ""
 });
 
-const staffRoles = new Set(["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse", "parent"]);
+const staffRoles = new Set(["psychologist", "psychiatrist", "psychiatric_nurse", "parent"]);
 
 async function load() {
   if (!auth.token) return;
@@ -107,8 +108,10 @@ onMounted(load);
 </script>
 
 <template>
-  <PageHeader title-id="users-title" title="Pengguna" />
-  <section class="page [&>:first-child]:mt-0" aria-labelledby="users-title">
+  <div class="relative isolate min-h-[calc(100dvh-4rem)] overflow-x-clip">
+    <PageBackground variant="dashboard" overlay="hero-scrim" />
+    <PageHeader title-id="users-title" title="Pengguna" />
+    <section class="page [&>:first-child]:mt-0" aria-labelledby="users-title">
 
     <AppAlert v-if="error" class="mt-6" tone="danger">{{ error }}</AppAlert>
 
@@ -126,7 +129,7 @@ onMounted(load);
         <div class="field">
           <label for="staff-role" class="field-label">Peran</label>
           <select id="staff-role" v-model="form.role" class="input">
-            <option value="external_psychologist">Psikolog</option>
+            <option value="psychologist">Psikolog</option>
             <option value="psychiatrist">Psikiater</option>
             <option value="psychiatric_nurse">Perawat Spesialis Jiwa</option>
             <option value="parent">Orang Tua</option>
@@ -146,8 +149,8 @@ onMounted(load);
     </form>
 
     <section class="mt-10" aria-labelledby="user-list-title">
-      <h2 id="user-list-title" class="section-title">Semua pengguna</h2>
-      <AppLoading v-if="loading" class="mt-4 text-body-lg">Memuat…</AppLoading>
+      <h2 id="user-list-title" class="hero-heading text-headline-sm">Semua pengguna</h2>
+      <AppLoading v-if="loading" class="hero-text mt-4 text-body-lg">Memuat…</AppLoading>
       <div v-else class="card mt-4 overflow-x-auto">
         <table class="w-full min-w-[36rem] text-left text-body-md">
           <thead class="border-b border-neutral-100 text-label-md text-neutral-600">
@@ -219,5 +222,6 @@ onMounted(load);
       @close="passwordTarget = null"
       @updated="markStoredPassword"
     />
-  </section>
+    </section>
+  </div>
 </template>

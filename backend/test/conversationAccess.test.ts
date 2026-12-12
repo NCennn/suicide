@@ -33,28 +33,32 @@ const { getMessageMedia, listContacts, listMessages, listMyConversations, sendMe
 
 beforeEach(() => {
   vi.resetAllMocks();
-  userFindByPk.mockResolvedValue({ id: 1, role: "patient", status: "active" });
+  userFindByPk.mockResolvedValue({ id: 1, role: "adolescent", status: "active" });
   memberFindAll.mockResolvedValue([]);
   transaction.mockResolvedValue({ conversationId: "50", created: true });
 });
 
 describe("starting conversations", () => {
-  it("lets a patient contact any active professional role without an assignment", async () => {
-    for (const role of ["psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"]) {
-      userFindByPk.mockResolvedValue({ id: 10, role, status: "active" });
-      assignmentCount.mockResolvedValue(0);
-      await expect(startConversation({ id: "1", role: "patient" }, "10")).resolves.toEqual({ conversationId: "50", created: true });
+  it("lets both adolescent and adolescent_cancer contact any active professional role without an assignment", async () => {
+    for (const patientRole of ["adolescent", "adolescent_cancer"] as const) {
+      for (const role of ["psychologist", "psychiatrist", "psychiatric_nurse"]) {
+        userFindByPk.mockResolvedValue({ id: 10, role, status: "active" });
+        assignmentCount.mockResolvedValue(0);
+        await expect(startConversation({ id: "1", role: patientRole }, "10")).resolves.toEqual({ conversationId: "50", created: true });
+      }
     }
   });
 
   it("does not let a patient start a chat with another patient", async () => {
-    userFindByPk.mockResolvedValue({ id: 2, role: "patient", status: "active" });
-    await expect(startConversation({ id: "1", role: "patient" }, "2")).rejects.toMatchObject({ status: 404 });
+    userFindByPk.mockResolvedValue({ id: 2, role: "adolescent", status: "active" });
+    await expect(startConversation({ id: "1", role: "adolescent" }, "2")).rejects.toMatchObject({ status: 404 });
+    userFindByPk.mockResolvedValue({ id: 2, role: "adolescent_cancer", status: "active" });
+    await expect(startConversation({ id: "1", role: "adolescent_cancer" }, "2")).rejects.toMatchObject({ status: 404 });
     expect(transaction).not.toHaveBeenCalled();
   });
 
   it("does not let a professional contact an unassigned patient", async () => {
-    userFindByPk.mockResolvedValue({ id: 2, role: "patient", status: "active" });
+    userFindByPk.mockResolvedValue({ id: 2, role: "adolescent", status: "active" });
     assignmentCount.mockResolvedValue(0);
     await expect(startConversation({ id: "10", role: "psychologist" }, "2")).rejects.toMatchObject({ status: 404 });
     expect(transaction).not.toHaveBeenCalled();
@@ -64,7 +68,7 @@ describe("starting conversations", () => {
     userFindByPk.mockResolvedValue({ id: 10, role: "psychologist", status: "active" });
     await expect(startConversation({ id: "99", role: "admin" }, "10")).rejects.toMatchObject({ status: 403 });
     userFindByPk.mockResolvedValue({ id: 10, role: "psychologist", status: "inactive" });
-    await expect(startConversation({ id: "1", role: "patient" }, "10")).rejects.toMatchObject({ status: 404 });
+    await expect(startConversation({ id: "1", role: "adolescent" }, "10")).rejects.toMatchObject({ status: 404 });
   });
 });
 
@@ -74,7 +78,7 @@ describe("patient contacts", () => {
       { id: 10, fullName: "Ns. Ani", role: "psychiatric_nurse" },
       { id: 11, fullName: "Dr. Budi", role: "psychiatrist" }
     ]);
-    const contacts = await listContacts({ id: "1", role: "patient" });
+    const contacts = await listContacts({ id: "1", role: "adolescent_cancer" });
     expect(contacts.map((contact) => contact.fullName)).toEqual(["Ns. Ani", "Dr. Budi"]);
     expect(userFindAll).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ status: "active" }) }));
   });
@@ -89,7 +93,7 @@ describe("care team contacts", () => {
   }
 
   beforeEach(() => {
-    userFindAll.mockResolvedValue([{ id: 1, fullName: "Budi", role: "patient" }]);
+    userFindAll.mockResolvedValue([{ id: 1, fullName: "Budi", role: "adolescent" }]);
   });
 
   it("lists colleagues actively assigned to the same patient", async () => {
@@ -195,11 +199,12 @@ describe("parent relationship safeguards", () => {
     memberFindAll.mockResolvedValue([{ conversationId: 50 }]);
     for (const profile of [null, { parentWhatsapp: null }, { parentWhatsapp: "6289999999999" }]) {
       profileFindOne.mockResolvedValue(profile);
-      await expect(startConversation({ id: "1", role: "patient" }, "20")).rejects.toMatchObject({ status: 404 });
+      await expect(startConversation({ id: "1", role: "adolescent" }, "20")).rejects.toMatchObject({ status: 404 });
     }
     expect(transaction).not.toHaveBeenCalled();
     profileFindOne.mockResolvedValue({ parentWhatsapp: phone });
-    await expect(startConversation({ id: "1", role: "patient" }, "20")).resolves.toMatchObject({ conversationId: "50" });
+    await expect(startConversation({ id: "1", role: "adolescent" }, "20")).resolves.toMatchObject({ conversationId: "50" });
+    await expect(startConversation({ id: "1", role: "adolescent_cancer" }, "20")).resolves.toMatchObject({ conversationId: "50" });
   });
 
   function parentMembership() {
@@ -207,7 +212,7 @@ describe("parent relationship safeguards", () => {
     memberFindOne.mockResolvedValue({ update: vi.fn() });
     memberFindAll.mockResolvedValue([
       { userId: 20, conversationId: 50, User: parent },
-      { userId: 1, conversationId: 50, User: { id: 1, role: "patient" } }
+      { userId: 1, conversationId: 50, User: { id: 1, role: "adolescent" } }
     ]);
   }
 
@@ -238,7 +243,7 @@ describe("parent relationship safeguards", () => {
     userFindByPk.mockResolvedValue(parent);
     for (const members of [
       [{ userId: 20, User: parent }, { userId: 2, User: { role: "psychiatric_nurse" } }],
-      [{ userId: 20, User: parent }, { userId: 1, User: { role: "patient" } }, { userId: 2, User: { role: "patient" } }]
+      [{ userId: 20, User: parent }, { userId: 1, User: { role: "adolescent" } }, { userId: 2, User: { role: "adolescent_cancer" } }]
     ]) {
       memberFindAll.mockResolvedValue(members);
       await expect(listMessages("20", "50")).rejects.toMatchObject({ status: 404 });

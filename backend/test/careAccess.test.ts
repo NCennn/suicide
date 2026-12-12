@@ -102,7 +102,7 @@ describe("care access control", () => {
     assignmentFindOne.mockResolvedValue({ id: 3 });
     getReportForPatient.mockResolvedValue({ id: 7 });
     await expect(getPatientVideoReport(nurse, "1", "7")).resolves.toEqual({ id: 7 });
-    await expect(getPatientVideoReport({ id: "13", role: "external_psychologist" }, "1", "7")).resolves.toEqual({ id: 7 });
+    await expect(getPatientVideoReport(psychologist, "1", "7")).resolves.toEqual({ id: 7 });
     await expect(getPatientVideoReport({ id: "11", role: "psychiatrist" }, "1", "7")).resolves.toEqual({ id: 7 });
   });
 

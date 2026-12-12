@@ -3,14 +3,15 @@
 const argon2 = require("argon2");
 const demoUsers = [
   ["admin@kalbu.test", "Admin Demo", "admin"],
-  ["psychologist@kalbu.test", "Psikolog Internal Demo", "psychologist"],
-  ["external-psychologist@kalbu.test", "Psikolog Demo", "external_psychologist"],
+  ["psychologist@kalbu.test", "Psikolog Demo", "psychologist"],
   ["psychiatrist@kalbu.test", "Psikiater Demo", "psychiatrist"],
   ["psychiatric-nurse@kalbu.test", "Perawat Spesialis Jiwa Demo", "psychiatric_nurse"],
   ["parent@kalbu.test", "Orang Tua Demo", "parent"],
-  ["patient@kalbu.test", "Pasien Demo", "patient"]
+  ["patient@kalbu.test", "Remaja Demo", "adolescent"],
+  ["adolescent-cancer@kalbu.test", "Remaja dengan Kanker Demo", "adolescent_cancer"]
 ].map(([email, fullName, role]) => ({ email, fullName, role, whatsapp: null }));
 const demoEmails = new Set(demoUsers.map((user) => user.email));
+const patientRoles = new Set(["adolescent", "adolescent_cancer"]);
 
 
 module.exports = {
@@ -25,9 +26,9 @@ module.exports = {
     } catch {
       throw new Error("CARE_TEAM_ACCOUNTS harus berupa JSON array yang valid");
     }
-    const roles = ["psychiatrist", "external_psychologist", "psychiatric_nurse"];
+    const roles = ["psychiatrist", "psychologist", "psychiatric_nurse"];
     if (!Array.isArray(users) || users.length !== 3 || roles.some((role) => users.filter((user) => user?.role === role).length !== 1)) {
-      throw new Error("CARE_TEAM_ACCOUNTS membutuhkan satu psikiater, psikolog eksternal, dan perawat jiwa");
+      throw new Error("CARE_TEAM_ACCOUNTS membutuhkan satu psikiater, psikolog, dan perawat jiwa");
     }
     const emails = new Set(demoEmails);
     for (const user of users) {
@@ -61,14 +62,18 @@ module.exports = {
         role: user.role, status: "active", must_change_password: !demoEmails.has(user.email),
         password_hash: passwordHash, created_at: now, updated_at: now
       })), { transaction, logging: false });
-      if (missing.some((user) => user.email === "patient@kalbu.test")) {
-        const [patients] = await queryInterface.sequelize.query("SELECT id FROM users WHERE email = :email", {
-          replacements: { email: "patient@kalbu.test" }, transaction, logging: false
+      const missingPatients = missing.filter((user) => patientRoles.has(user.role));
+      if (missingPatients.length > 0) {
+        const patientEmails = missingPatients.map((user) => user.email);
+        const [patients] = await queryInterface.sequelize.query("SELECT id FROM users WHERE email IN (:patientEmails)", {
+          replacements: { patientEmails }, transaction, logging: false
         });
-        if (!patients[0]) throw new Error("Akun pasien uji tidak ditemukan setelah insert");
-        await queryInterface.bulkInsert("patient_profiles", [{
-          user_id: patients[0].id, created_at: now, updated_at: now
-        }], { transaction, logging: false });
+        if (patients.length !== missingPatients.length) throw new Error("Akun pasien uji tidak ditemukan setelah insert");
+        await queryInterface.bulkInsert(
+          "patient_profiles",
+          patients.map((patient) => ({ user_id: patient.id, created_at: now, updated_at: now })),
+          { transaction, logging: false }
+        );
       }
     });
   },

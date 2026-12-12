@@ -21,7 +21,7 @@ it("restricts unread reminders to active professionals with WhatsApp, excluding 
       model: User,
       attributes: ["whatsapp"],
       where: {
-        role: { [Op.in]: ["lecturer", "psychologist", "external_psychologist", "psychiatrist", "psychiatric_nurse"] },
+        role: { [Op.in]: ["psychologist", "psychiatrist", "psychiatric_nurse"] },
         status: "active",
         whatsapp: { [Op.ne]: null }
       }

@@ -1,6 +1,7 @@
 import argon2 from "argon2";
 import { HttpError } from "../errors/httpError.js";
 import { PatientProfile, User, sequelize } from "../models/index.js";
+import { isPatientRole } from "../models/roles.js";
 import type { PasswordChangeInput, ProfileInput } from "../validators/profileValidators.js";
 import { writeAudit } from "./auditService.js";
 import { encryptPassword } from "./passwordVault.js";
@@ -30,24 +31,24 @@ async function requireActiveUser(userId: string) {
 
 export async function getProfile(userId: string) {
   const user = await requireActiveUser(userId);
-  const profile = user.role === "patient" ? await PatientProfile.findOne({ where: { userId } }) : null;
+  const profile = isPatientRole(user.role) ? await PatientProfile.findOne({ where: { userId } }) : null;
   return present(user, profile);
 }
 
 export async function updateProfile(userId: string, input: ProfileInput) {
   const user = await requireActiveUser(userId);
   const touchesPatientFields = patientFields.some((field) => input[field] !== undefined);
-  if (touchesPatientFields && user.role !== "patient") {
+  if (touchesPatientFields && !isPatientRole(user.role)) {
     throw new HttpError(403, "FORBIDDEN", "Only patients have a student profile");
   }
-  if (input.whatsapp !== undefined && (user.role === "patient" || user.role === "admin" || user.role === "parent")) {
+  if (input.whatsapp !== undefined && (isPatientRole(user.role) || user.role === "admin" || user.role === "parent")) {
     throw new HttpError(403, "FORBIDDEN", "Only professionals receive WhatsApp notifications");
   }
 
   const profile = await sequelize.transaction(async (transaction) => {
     if (input.fullName !== undefined) await user.update({ fullName: input.fullName }, { transaction });
     if (input.whatsapp !== undefined) await user.update({ whatsapp: input.whatsapp }, { transaction });
-    if (user.role !== "patient") return null;
+    if (!isPatientRole(user.role)) return null;
     const [record] = await PatientProfile.findOrCreate({ where: { userId }, defaults: { userId }, transaction });
     const changes: Partial<Pick<PatientProfile, (typeof patientFields)[number]>> = {};
     for (const field of patientFields) {

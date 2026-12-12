@@ -66,7 +66,7 @@ export function validateLoginInput(body: unknown): LoginInput {
 }
 
 export type StaffInput = RegisterInput & {
-  role: "psychologist" | "external_psychologist" | "psychiatrist" | "psychiatric_nurse" | "parent";
+  role: "psychologist" | "psychiatrist" | "psychiatric_nurse" | "parent";
   whatsapp?: string | null;
 };
 
@@ -76,12 +76,11 @@ export function validateStaffInput(body: unknown): StaffInput {
   const role = record.role;
   if (
     role !== "psychologist" &&
-    role !== "external_psychologist" &&
     role !== "psychiatrist" &&
     role !== "psychiatric_nurse" &&
     role !== "parent"
   ) {
-    throw new HttpError(400, "VALIDATION_ERROR", "role must be psychologist, external_psychologist, psychiatrist, psychiatric_nurse, or parent");
+    throw new HttpError(400, "VALIDATION_ERROR", "role must be psychologist, psychiatrist, psychiatric_nurse, or parent");
   }
   const whatsapp =
     typeof record.whatsapp === "string" && record.whatsapp.trim() !== ""

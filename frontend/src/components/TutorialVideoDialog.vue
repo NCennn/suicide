@@ -12,7 +12,7 @@ const auth = useAuthStore();
 const dialog = ref<HTMLDialogElement | null>(null);
 // Pemutar YouTube butuh beberapa detik; spinner menutupi kotak hitam sampai iframe selesai dimuat.
 const loaded = ref(false);
-const role = computed(() => auth.user?.role ?? "patient");
+const role = computed(() => auth.user?.role ?? "adolescent");
 
 onMounted(() => dialog.value?.showModal());
 </script>

@@ -6,6 +6,7 @@ import { RouterLink, useRoute, useRouter } from "vue-router";
 import { RiEyeLine, RiEyeOffLine } from "@remixicon/vue";
 import AppAlert from "../components/AppAlert.vue";
 import GoogleSignInButton from "../components/GoogleSignInButton.vue";
+import PageBackground from "../components/PageBackground.vue";
 import { useAuthStore } from "../stores/auth";
 
 const router = useRouter();
@@ -117,11 +118,13 @@ async function submit() {
 </script>
 
 <template>
-  <section class="mx-auto w-full max-w-md px-4 py-12 sm:py-16" aria-labelledby="login-title">
-    <h1 id="login-title" class="page-title">Masuk ke Lenntera</h1>
-    <p class="page-lead">Pilih cara masuk ke akunmu.</p>
-    <div
-      class="mt-6 grid grid-cols-2 gap-1 rounded-control bg-neutral-light p-1" role="tablist" aria-label="Cara masuk"
+  <div class="relative isolate min-h-[calc(100dvh-4rem)] overflow-x-clip">
+    <PageBackground variant="chat" overlay="hero-scrim" />
+    <section class="mx-auto w-full max-w-md px-4 py-12 sm:py-16" aria-labelledby="login-title">
+      <h1 id="login-title" class="hero-heading text-headline-md md:text-headline-lg">Masuk ke Lenntera</h1>
+      <p class="hero-text mt-2 max-w-reading text-body-lg">Pilih cara masuk ke akunmu.</p>
+      <div
+        class="mt-6 grid grid-cols-2 gap-1 rounded-control border border-white/80 bg-white/90 p-1 shadow-sm backdrop-blur-sm" role="tablist" aria-label="Cara masuk"
       @keydown.right.prevent="focusMethod(method === 'email' ? 'parent' : 'email')"
       @keydown.left.prevent="focusMethod(method === 'email' ? 'parent' : 'email')"
       @keydown.home.prevent="focusMethod('email')"
@@ -191,9 +194,10 @@ async function submit() {
       <button class="btn-primary w-full" type="submit" :disabled="auth.loading">{{ auth.loading ? "Memproses…" : "Masuk" }}</button>
     </form>
     <GoogleSignInButton v-if="method === 'email'" text="signin_with" />
-    <p v-if="method === 'email'" class="mt-6 text-center text-body-md text-neutral-600">
-      Belum punya akun? <RouterLink to="/register" class="text-label-md text-primary-800 underline-offset-4 hover:underline">Daftar</RouterLink>
+    <p v-if="method === 'email'" class="hero-text mt-6 text-center text-body-md">
+      Belum punya akun? <RouterLink to="/register" class="font-semibold text-white underline underline-offset-4 hover:text-primary-light">Daftar</RouterLink>
     </p>
     </div>
-  </section>
+    </section>
+  </div>
 </template>

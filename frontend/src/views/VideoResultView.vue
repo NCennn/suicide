@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from "vue-router";
 import { RiArrowLeftLine, RiBookOpenLine, RiChat3Line, RiDownload2Line } from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
 import AppAlert from "../components/AppAlert.vue";
+import PageBackground from "../components/PageBackground.vue";
 import PatientBio from "../components/PatientBio.vue";
 import ReportSheet from "../components/ReportSheet.vue";
 import { api } from "../api";
@@ -180,11 +181,14 @@ onBeforeUnmount(() => {
 
   <!-- Isi slot dari halaman yang menyematkan laporan (halaman pasien: catatan profesional lain) tampil di kanan lembar pada desktop. -->
   <div
-    class="bg-neutral-light px-3 pb-28 pt-6 sm:px-6 sm:pt-8 lg:pb-12 print:bg-white print:p-0"
+    class="relative isolate overflow-x-clip px-3 pb-28 pt-6 sm:px-6 sm:pt-8 lg:pb-12 print:bg-white print:p-0"
     :class="{ 'lg:flex lg:items-start lg:justify-center lg:gap-8': $slots.default && session }"
   >
+    <PageBackground v-if="!embedded && !shared" variant="dashboard" overlay="hero-scrim" />
     <AppAlert v-if="error" class="mx-auto max-w-3xl" tone="danger">{{ error }}</AppAlert>
-    <AppLoading v-else-if="!session" class="mx-auto max-w-3xl text-body-lg">Memuat hasil rekaman…</AppLoading>
+    <div v-else-if="!session" class="mx-auto max-w-3xl">
+      <AppLoading class="hero-text text-body-lg">Memuat hasil rekaman…</AppLoading>
+    </div>
 
     <template v-if="session">
       <AppAlert v-if="justSaved && !patientId" class="mx-auto mb-6 max-w-3xl print:hidden" tone="success">Rekamanmu tersimpan. Berikut hasil tesmu.</AppAlert>
