@@ -21,7 +21,7 @@ describe("LandingView", () => {
     await flushPromises();
 
     const iframe = wrapper.get("section#tentang iframe");
-    expect(iframe.attributes("src")).toBe("https://drive.google.com/file/d/1Rdd9PWcemGNkIRZCK4nqJm_v5WlCCiX_/preview");
+    expect(iframe.attributes("src")).toBe("https://drive.google.com/file/d/1aSd5k1KIsCQz8ZieLzu52ZAZq1et01xS/preview");
     expect(iframe.attributes("title")).toBe("Video pengenalan Lenntera");
   });
 });
