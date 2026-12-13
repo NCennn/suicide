@@ -97,7 +97,7 @@ onMounted(async () => {
       </div>
       <div class="overflow-hidden rounded-surface border border-white/25 bg-black/80 shadow-lg">
         <iframe
-          src="https://drive.google.com/file/d/1Rdd9PWcemGNkIRZCK4nqJm_v5WlCCiX_/preview"
+          src="https://drive.google.com/file/d/1aSd5k1KIsCQz8ZieLzu52ZAZq1et01xS/preview"
           title="Video pengenalan Lenntera"
           class="aspect-video w-full border-0"
           allow="autoplay; fullscreen"
