@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import { RiBookOpenLine, RiFileList3Line, RiInformationLine, RiLineChartLine, RiLightbulbLine } from "@remixicon/vue";
 import AppLoading from "../components/AppLoading.vue";
@@ -7,11 +7,24 @@ import PageBackground from "../components/PageBackground.vue";
 import { api } from "../api";
 import type { Article } from "../types";
 import { useAuthStore } from "../stores/auth";
+import { useThemeMusicStore } from "../stores/themeMusic";
 import { formatDate } from "../format";
 
 const auth = useAuthStore();
+const themeMusic = useThemeMusicStore();
+const INTRO_VIDEO_SUSPEND_REASON = "intro-video";
 const articles = ref<Article[]>([]);
 const articlesLoading = ref(true);
+
+function onIntroVideoPlay() {
+  themeMusic.suspend(INTRO_VIDEO_SUSPEND_REASON);
+}
+
+function onIntroVideoStop() {
+  themeMusic.resume(INTRO_VIDEO_SUSPEND_REASON);
+}
+
+onBeforeUnmount(onIntroVideoStop);
 
 const startTarget = computed(() => (auth.user ? "/tes" : "/register"));
 const startLabel = computed(() => (auth.user ? "Mulai skrining" : "Daftar dan mulai skrining"));
@@ -96,13 +109,16 @@ onMounted(async () => {
         </p>
       </div>
       <div class="overflow-hidden rounded-surface border border-white/25 bg-black/80 shadow-lg">
-        <iframe
-          src="https://drive.google.com/file/d/1aSd5k1KIsCQz8ZieLzu52ZAZq1et01xS/preview"
-          title="Video pengenalan Lenntera"
-          class="aspect-video w-full border-0"
-          allow="autoplay; fullscreen"
-          allowfullscreen
-          loading="lazy"
+        <video
+          src="/intro-lenntera.mp4"
+          controls
+          playsinline
+          preload="metadata"
+          class="aspect-video w-full bg-black object-contain"
+          aria-label="Video pengenalan Lenntera"
+          @play="onIntroVideoPlay"
+          @pause="onIntroVideoStop"
+          @ended="onIntroVideoStop"
         />
       </div>
     </div>
