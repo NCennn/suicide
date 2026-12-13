@@ -26,6 +26,13 @@ module.exports = {
     } catch {
       throw new Error("CARE_TEAM_ACCOUNTS harus berupa JSON array yang valid");
     }
+    if (Array.isArray(users)) {
+      for (const user of users) {
+        if (user && typeof user === "object" && user.role === "external_psychologist") {
+          user.role = "psychologist";
+        }
+      }
+    }
     const roles = ["psychiatrist", "psychologist", "psychiatric_nurse"];
     if (!Array.isArray(users) || users.length !== 3 || roles.some((role) => users.filter((user) => user?.role === role).length !== 1)) {
       throw new Error("CARE_TEAM_ACCOUNTS membutuhkan satu psikiater, psikolog, dan perawat jiwa");

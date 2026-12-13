@@ -88,6 +88,17 @@ describe("combined account seeder (mock database)", () => {
     expect(db.bulkUpdate).not.toHaveBeenCalled();
   });
 
+  it("normalizes legacy external_psychologist role in CARE_TEAM_ACCOUNTS to psychologist", async () => {
+    const legacyAccounts = accounts.map((account) =>
+      account.role === "psychologist" ? { ...account, role: "external_psychologist" } : account
+    );
+    vi.stubEnv("CARE_TEAM_ACCOUNTS", JSON.stringify(legacyAccounts));
+    const db = database();
+    await seed.up(db);
+    const rows = db.bulkInsert.mock.calls[0][1];
+    expect(rows.find((row: { email: string }) => row.email === "psychologist@example.test")?.role).toBe("psychologist");
+  });
+
   it("fails within the transaction if the new patient cannot be read back", async () => {
     vi.stubEnv("CARE_TEAM_ACCOUNTS", JSON.stringify(accounts));
     const db = database();
