@@ -2,11 +2,11 @@ import type { Role } from "./types";
 
 // ID video YouTube panduan per peran (unlisted/public, embed diizinkan).
 export const tutorialVideoIds: Record<Role, string> = {
-  adolescent: "sq_GCXrZ5iY",
-  adolescent_cancer: "sq_GCXrZ5iY",
-  psychologist: "Fb_7r-VZipU",
-  psychiatrist: "jMDBiBOyTtk",
-  psychiatric_nurse: "iDLyce39TW0",
-  parent: "D0N76bLTGmY",
-  admin: "BXq3y2GSo6M"
+  adolescent: "MaLdTk-rllg",
+  adolescent_cancer: "MaLdTk-rllg",
+  psychologist: "H6jC7BHuoFQ",
+  psychiatrist: "Q5biNZfJCtU",
+  psychiatric_nurse: "Pzz4gHWxTgk",
+  parent: "SDTjto3EgV4",
+  admin: "TeFQk4Kdv-8"
 };

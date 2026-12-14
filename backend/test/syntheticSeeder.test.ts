@@ -107,13 +107,23 @@ describe("synthetic data seeder", () => {
         .filter((u) => ["psychologist", "psychiatric_nurse", "psychiatrist"].includes(String(u.role)))
         .map((u) => u.email)
     ).toEqual([
-      "ratna.sari@lenntera.io",
+      "rimas.maretha@lenntera.io",
       "budi.hartono@lenntera.io",
       "nadia.paramita@lenntera.io",
-      "sari.dewi@lenntera.io",
+      "fajar.rinawati@lenntera.io",
       "teguh.prasetyo@lenntera.io",
-      "hendrawan.putra@lenntera.io"
+      "liza.aryani@lenntera.io"
     ]);
+    expect(
+      tables.users
+        .filter((u) => ["rimas.maretha@lenntera.io", "fajar.rinawati@lenntera.io", "liza.aryani@lenntera.io"].includes(String(u.email)))
+        .map((u) => u.full_name)
+    ).toEqual([
+      "Rimas Dian Maretha, M.Psi., Psikolog",
+      "Ns. Fajar Rinawati, S.Kep., M.Kep., Sp.Kep.J",
+      "dr. Liza Aryani, Sp.KJ"
+    ]);
+    expect(tables.messages.every((m) => !String(m.body).includes("undefined"))).toBe(true);
 
     // Password Argon2id dan vault encryption untuk non-parent.
     expect(await argon2.verify(String(tables.users[0].password_hash), "ChangeMe123!")).toBe(true);

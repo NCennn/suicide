@@ -78,12 +78,12 @@ const PARENT_SURNAMES = [
 ];
 
 const PROFESSIONALS = [
-  { email: "ratna.sari@lenntera.io", fullName: "Dr. Ratna Sari, M.Psi., Psikolog", role: "psychologist", whatsapp: "628100003001" },
+  { email: "rimas.maretha@lenntera.io", fullName: "Rimas Dian Maretha, M.Psi., Psikolog", role: "psychologist", whatsapp: "628100003001" },
   { email: "budi.hartono@lenntera.io", fullName: "Budi Hartono, M.Psi., Psikolog", role: "psychologist", whatsapp: "628100003002" },
   { email: "nadia.paramita@lenntera.io", fullName: "Nadia Paramita, M.Psi., Psikolog", role: "psychologist", whatsapp: "628100003003" },
-  { email: "sari.dewi@lenntera.io", fullName: "Ns. Sari Dewi, M.Kep., Sp.Kep.J", role: "psychiatric_nurse", whatsapp: "628100003004" },
+  { email: "fajar.rinawati@lenntera.io", fullName: "Ns. Fajar Rinawati, S.Kep., M.Kep., Sp.Kep.J", role: "psychiatric_nurse", whatsapp: "628100003004" },
   { email: "teguh.prasetyo@lenntera.io", fullName: "Ns. Teguh Prasetyo, M.Kep., Sp.Kep.J", role: "psychiatric_nurse", whatsapp: "628100003005" },
-  { email: "hendrawan.putra@lenntera.io", fullName: "dr. Hendrawan Putra, Sp.KJ", role: "psychiatrist", whatsapp: "628100003006" }
+  { email: "liza.aryani@lenntera.io", fullName: "dr. Liza Aryani, Sp.KJ", role: "psychiatrist", whatsapp: "628100003006" }
 ];
 
 const pad2 = (n) => String(n).padStart(2, "0");
@@ -436,9 +436,10 @@ module.exports = {
       }
 
       // 4. Penugasan aktif & percakapan langsung (profesional <-> remaja, dan orang tua <-> remaja).
-      const psychologists = professionals.filter((p) => p.role === "psychologist").map((p) => userByEmail.get(p.email));
-      const nurses = professionals.filter((p) => p.role === "psychiatric_nurse").map((p) => userByEmail.get(p.email));
-      const psychiatrist = userByEmail.get(professionals.find((p) => p.role === "psychiatrist").email);
+      const psychologists = professionals.filter((p) => p.role === "psychologist").map((p) => ({ ...p, ...userByEmail.get(p.email) }));
+      const nurses = professionals.filter((p) => p.role === "psychiatric_nurse").map((p) => ({ ...p, ...userByEmail.get(p.email) }));
+      const psychiatristDef = professionals.find((p) => p.role === "psychiatrist");
+      const psychiatrist = { ...psychiatristDef, ...userByEmail.get(psychiatristDef.email) };
 
       const [existingAssignments] = await queryInterface.sequelize.query(
         "SELECT patient_id, professional_id FROM assignments WHERE patient_id IN (:teenIds) AND status = 'active'",

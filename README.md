@@ -123,6 +123,16 @@ Untuk mengisi data sintetis pengujian (12 `adolescent_cancer`, 30 `adolescent`, 
 npm run db:seed:synthetic --workspace backend
 ```
 
+Di lingkungan produksi/VPS (Docker, tanpa file `.env` lokal):
+
+```bash
+docker compose run --rm api npm run db:seed:synthetic:deploy
+# Atau untuk memperbarui nama & email 3 profesional sintetis yang sudah terlanjur di-seed:
+docker compose run --rm api npm run db:seed:synthetic:update-professionals:deploy
+# Opsional: tambahkan akun orang tua (role parent) via environment variable tanpa menyimpan nomor nyata di repositori:
+docker compose run --rm -e EXTRA_PARENT_WHATSAPP="0812-0000-0000" api npm run db:seed:synthetic:update-professionals:deploy
+```
+
 Konfigurasi CLI memakai `.sequelizerc.cjs` agar tetap CommonJS di paket backend ESM,
 termasuk pada Node.js 26. Script `npm run db:*` sudah memilih file tersebut.
 Jika menjalankan `npx sequelize-cli` langsung dari `backend`, tambahkan

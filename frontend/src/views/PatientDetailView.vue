@@ -68,7 +68,7 @@ async function changeStatus(session: VideoReportSummary) {
   if (!auth.token || !current) return;
   const picked = await choiceNoteDialog(
     "Ubah status risiko",
-    `Status saat ini: ${reportTemplates[current].label}. Tulis alasan perubahan dari peninjauan rekaman video dan transkrip. Alasan ini dicantumkan di laporan peninjauan yang dapat dilihat pasien dan dikirim ke orang tua/wali serta pimpinan kampus.`,
+    `Status saat ini: ${reportTemplates[current].label}. Tulis alasan perubahan dari peninjauan rekaman video dan transkrip. Alasan ini dicantumkan di laporan peninjauan yang dapat dilihat pasien dan dikirim ke orang tua/wali.`,
     "Status baru",
     depressionStatuses.filter((key) => key !== current).map((value) => ({ value, label: reportTemplates[value].label })),
     "Ubah status"

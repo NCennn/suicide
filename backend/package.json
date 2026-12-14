@@ -17,7 +17,10 @@
     "db:seed:accounts:deploy": "sequelize-cli db:seed --seed 20261204000100-care-team.cjs --env production --options-path .sequelizerc.cjs",
     "db:seed:articles": "sequelize-cli db:seed --seed 20261211000100-articles-lenntera-remaja-v1.cjs --options-path .sequelizerc.cjs",
     "db:seed:articles:deploy": "sequelize-cli db:seed --seed 20261211000100-articles-lenntera-remaja-v1.cjs --env production --options-path .sequelizerc.cjs",
-    "db:seed:synthetic": "node --env-file=.env ../node_modules/sequelize-cli/lib/sequelize db:seed --seed 20261212000100-synthetic-data.cjs --options-path .sequelizerc.cjs"
+    "db:seed:synthetic": "node --env-file=.env ../node_modules/sequelize-cli/lib/sequelize db:seed --seed 20261212000100-synthetic-data.cjs --options-path .sequelizerc.cjs",
+    "db:seed:synthetic:deploy": "sequelize-cli db:seed --seed 20261212000100-synthetic-data.cjs --env production --options-path .sequelizerc.cjs",
+    "db:seed:synthetic:update-professionals": "node --env-file=.env ../node_modules/sequelize-cli/lib/sequelize db:seed --seed 20261214000100-update-synthetic-professionals.cjs --options-path .sequelizerc.cjs",
+    "db:seed:synthetic:update-professionals:deploy": "sequelize-cli db:seed --seed 20261214000100-update-synthetic-professionals.cjs --env production --options-path .sequelizerc.cjs"
   },
   "dependencies": {
     "argon2": "^0.41.1",

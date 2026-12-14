@@ -90,7 +90,7 @@ onMounted(load);
           <div class="field">
             <label for="assign-professional" class="field-label">Profesional</label>
             <select id="assign-professional" v-model="form.professionalId" class="input" required>
-              <option value="" disabled>Pilih dosen atau psikolog</option>
+              <option value="" disabled>Pilih profesional</option>
               <option v-for="user in professionals" :key="user.id" :value="String(user.id)">{{ user.fullName }}, {{ roleNames[user.role] }}</option>
             </select>
           </div>

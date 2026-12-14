@@ -124,7 +124,7 @@ async function runScreening() {
 </script>
 
 <template>
-  <div class="relative isolate min-h-[calc(100dvh-4rem)] overflow-x-clip">
+  <div class="relative isolate min-h-[calc(100dvh-4rem)] overflow-x-clip" :class="{ 'z-50': stage === 'video' }">
     <PageBackground variant="dashboard" overlay="hero-scrim" />
     <PageHeader title-id="test-title" title="Tes kesehatan mental" />
     <section class="page [&>:first-child]:mt-0" aria-labelledby="test-title">

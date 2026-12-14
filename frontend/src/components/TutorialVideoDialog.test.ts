@@ -23,7 +23,7 @@ describe("modal video panduan", () => {
 
     expect(wrapper.get("dialog").attributes("open")).toBeDefined();
     expect(wrapper.get("h2").text()).toBe("Video panduan Psikiater");
-    expect(wrapper.get("iframe").attributes("src")).toBe("https://www.youtube-nocookie.com/embed/jMDBiBOyTtk");
+    expect(wrapper.get("iframe").attributes("src")).toBe("https://www.youtube-nocookie.com/embed/Q5biNZfJCtU");
     expect(wrapper.find("[role='status']").text()).toBe("Memuat video…");
     await wrapper.get("iframe").trigger("load");
     expect(wrapper.find("[role='status']").exists()).toBe(false);
@@ -40,7 +40,7 @@ describe("modal video panduan", () => {
       const wrapper = mount(TutorialVideoDialog, { global: { plugins: [pinia] } });
 
       expect(wrapper.get("h2").text()).toBe(role === "adolescent" ? "Video panduan Remaja" : "Video panduan Remaja dengan Kanker");
-      expect(wrapper.get("iframe").attributes("src")).toBe("https://www.youtube-nocookie.com/embed/sq_GCXrZ5iY");
+      expect(wrapper.get("iframe").attributes("src")).toBe("https://www.youtube-nocookie.com/embed/MaLdTk-rllg");
     }
   });
 });

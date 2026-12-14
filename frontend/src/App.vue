@@ -90,7 +90,7 @@ const navActive = "!text-primary-800 bg-primary-light";
           <div class="mb-3 inline-flex rounded-control bg-white/95 px-3 py-1.5 shadow-sm">
             <BrandLogo />
           </div>
-          <p class="hero-text">&copy; 2026 Lenntera. Pendampingan untuk remaja dengan kanker. Bukan pengganti penilaian psikolog atau psikiater.</p>
+          <p class="hero-text">&copy; 2026 Lenntera. Pendampingan untuk remaja. Bukan pengganti penilaian psikolog atau psikiater.</p>
         </div>
         <nav aria-label="Tautan footer" class="hero-text flex gap-6 font-medium">
           <RouterLink :to="{ path: '/', hash: '#tentang' }" class="hover:text-white hover:underline">Tentang</RouterLink>

@@ -1,6 +1,6 @@
-admin: https://youtu.be/BXq3y2GSo6M
-psikiater: https://youtu.be/jMDBiBOyTtk
-psikolog: https://youtu.be/8negeGOWH38
-perawat: https://youtu.be/iDLyce39TW0
-pasien: https://youtu.be/sq_GCXrZ5iY
-orangtua: https://youtu.be/D0N76bLTGmY
+admin: https://youtu.be/TeFQk4Kdv-8
+psikiater: https://youtu.be/Q5biNZfJCtU
+psikolog: https://youtu.be/H6jC7BHuoFQ
+perawat: https://youtu.be/Pzz4gHWxTgk
+remaja: https://youtu.be/MaLdTk-rllg
+orangtua: https://youtu.be/SDTjto3EgV4
