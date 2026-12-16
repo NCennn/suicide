@@ -168,3 +168,42 @@ describe("phone payload normalization without blur", () => {
     expect(JSON.parse(fetch.mock.lastCall![1].body)).not.toHaveProperty("whatsapp");
   });
 });
+
+describe("penanganan respons non-JSON dan rate limit", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("menampilkan pesan ramah saat server mengembalikan 429 non-JSON", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: false,
+      status: 429,
+      json: async () => {
+        throw new SyntaxError("Unexpected token 'T', \"Too many r\"... is not valid JSON");
+      }
+    }));
+    await expect(api.login("user@example.test", "secret")).rejects.toThrow(
+      "Terlalu banyak percobaan. Silakan coba lagi beberapa menit lagi."
+    );
+  });
+
+  it("meneruskan pesan JSON saat server mengembalikan 429 JSON", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: false,
+      status: 429,
+      json: async () => ({ error: { code: "RATE_LIMITED", message: "Tunggu sebentar" } })
+    }));
+    await expect(api.login("user@example.test", "secret")).rejects.toThrow("Tunggu sebentar");
+  });
+
+  it("menampilkan pesan umum saat server atau proxy mengembalikan 502 non-JSON", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: false,
+      status: 502,
+      json: async () => {
+        throw new SyntaxError("Unexpected token '<'");
+      }
+    }));
+    await expect(api.login("user@example.test", "secret")).rejects.toThrow(
+      "Permintaan gagal diproses. Silakan coba lagi."
+    );
+  });
+});

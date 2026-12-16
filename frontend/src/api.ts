@@ -78,9 +78,20 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
     }
   });
   if (response.status === 401 && token) throw expireSession();
-  const result = (await response.json()) as ApiResult<T>;
-  if (!response.ok || result.error) {
-    throw new Error(result.error?.message ?? "Request failed");
+  let result: ApiResult<T> | null = null;
+  try {
+    const body = (await response.json()) as unknown;
+    if (body && typeof body === "object") {
+      result = body as ApiResult<T>;
+    }
+  } catch {
+    // Respons bukan JSON (mis. halaman galat proxy atau 429 teks biasa): ditangani di bawah.
+  }
+  if (!response.ok || !result || result.error) {
+    if (response.status === 429) {
+      throw new Error(result?.error?.message ?? "Terlalu banyak percobaan. Silakan coba lagi beberapa menit lagi.");
+    }
+    throw new Error(result?.error?.message ?? "Permintaan gagal diproses. Silakan coba lagi.");
   }
   return result.data as T;
 }
@@ -107,8 +118,12 @@ function upload<T>(path: string, body: Blob, token: string, onProgress?: (fracti
       } catch {
         // Bukan JSON (mis. halaman galat proxy): ditolak di bawah.
       }
-      if (xhr.status < 200 || xhr.status >= 300 || result.error) reject(new Error(result.error?.message ?? "Request failed"));
-      else resolve(result.data as T);
+      if (xhr.status < 200 || xhr.status >= 300 || result.error) {
+        const fallback = xhr.status === 429
+          ? "Terlalu banyak percobaan. Silakan coba lagi beberapa menit lagi."
+          : "Permintaan gagal diproses. Silakan coba lagi.";
+        reject(new Error(result.error?.message ?? fallback));
+      } else resolve(result.data as T);
     };
     xhr.onerror = () => reject(new Error("Rekaman gagal diunggah. Periksa koneksi internet, lalu rekam ulang."));
     xhr.send(body);
